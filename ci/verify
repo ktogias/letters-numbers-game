@@ -1,0 +1,141 @@
+#!/bin/sh
+# Project verification adapter (gnostoa `ci/verify` contract).
+#
+#   ./ci/verify {fast|regression|integration|smoke|extended|release}
+#
+# By default the suite runs inside the pinned project runtime declared in
+# .knowledge/verification.yaml (runtime.image), entered with Docker. The CI
+# workflow, which already runs inside that image, sets LNG_VERIFY_IN_RUNTIME=1
+# and the suite runs directly. Setting it locally runs the suite with the host
+# Node.js: quick feedback, but not the authoritative runtime.
+#
+# When gnostoa `adoption-check` invokes this adapter it sets
+# GNOSTOA_ADOPTION_OBSERVATION_PATH and GNOSTOA_ADOPTION_INVOCATION_BINDING;
+# the adapter then also writes a gnostoa-project-runtime-observation/v1
+# sidecar describing the container it entered. Without those variables the
+# behaviour is unchanged.
+set -eu
+
+suite="${1:-}"
+root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+
+usage() {
+  echo "usage: ./ci/verify {fast|regression|integration|smoke|extended|release}" >&2
+  exit 2
+}
+
+case "${suite}" in
+  fast|regression) ;;
+  integration|smoke|extended|release)
+    echo "SKIP: ${suite} capability is not declared"
+    exit 0
+    ;;
+  *) usage ;;
+esac
+
+run_in_runtime() {
+  cd "${root}"
+  case "${suite}" in
+    fast)
+      exec node --test "tests/unit/**/*.test.js"
+      ;;
+    regression)
+      exec node --test "tests/unit/**/*.test.js" "tests/regression/**/*.test.js"
+      ;;
+  esac
+}
+
+if [ "${LNG_VERIFY_IN_RUNTIME:-}" = "1" ]; then
+  run_in_runtime
+fi
+
+# --- Enter the pinned project runtime -------------------------------------
+
+image=$(sed -n 's/^  image:[[:space:]]*\([^[:space:]#]*\).*/\1/p' "${root}/.knowledge/verification.yaml" | head -n 1)
+case "${image}" in
+  *@sha256:*) ;;
+  *)
+    echo "ERROR: runtime.image in .knowledge/verification.yaml is not pinned by digest" >&2
+    exit 2
+    ;;
+esac
+
+if ! command -v docker >/dev/null 2>&1; then
+  echo "ERROR: docker is required to enter the project runtime ${image}" >&2
+  echo "       (LNG_VERIFY_IN_RUNTIME=1 runs with the host Node.js instead)" >&2
+  exit 127
+fi
+
+if ! docker image inspect "${image}" >/dev/null 2>&1; then
+  docker pull --quiet "${image}" >/dev/null
+fi
+
+container=$(docker create \
+  --env LNG_VERIFY_IN_RUNTIME=1 \
+  --network none \
+  --read-only \
+  --tmpfs /tmp \
+  --user "$(id -u):$(id -g)" \
+  --mount "type=bind,source=${root},target=/workspace,readonly" \
+  --workdir /workspace \
+  "${image}" ./ci/verify "${suite}")
+
+cleanup() {
+  docker rm --force "${container}" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT INT TERM
+
+status=0
+docker start --attach "${container}" || status=$?
+
+# --- Runtime observation for gnostoa adoption-check ------------------------
+
+write_observation() {
+  observation_path="$1"
+  binding="$2"
+  config_digest=$(docker inspect --format '{{.Image}}' "${container}")
+  platform_os=$(docker image inspect --format '{{.Os}}' "${image}")
+  platform_arch=$(docker image inspect --format '{{.Architecture}}' "${image}")
+  manifest_digest="sha256:${image##*@sha256:}"
+  raw_manifest=$(docker buildx imagetools inspect --raw "${image}" | tr -d ' \n\t\r')
+  manifest_media_type=$(printf '%s' "${raw_manifest}" | sed -n 's/^{[^{]*"mediaType":"\([^"]*\)".*/\1/p')
+  manifest_config=$(printf '%s' "${raw_manifest}" | sed -n 's/.*"config":{[^}]*"digest":"\(sha256:[0-9a-f]*\)".*/\1/p')
+  if [ "${manifest_config}" != "${config_digest}" ]; then
+    echo "ERROR: entered container configuration ${config_digest} does not match manifest configuration ${manifest_config}" >&2
+    return 1
+  fi
+  directory=$(dirname -- "${observation_path}")
+  temporary=$(mktemp "${directory}/.observation.XXXXXX")
+  cat >"${temporary}" <<JSON
+{
+  "schema": "gnostoa-project-runtime-observation/v1",
+  "suite": "${suite}",
+  "invocation_binding": "${binding}",
+  "route_kind": "container",
+  "runtime_identity": [
+    {
+      "kind": "oci-platform-manifest",
+      "role": "suite-runtime",
+      "subject": "docker-container:${container}",
+      "value": {
+        "manifest_digest": "${manifest_digest}",
+        "manifest_media_type": "${manifest_media_type}",
+        "configuration_digest": "${config_digest}",
+        "platform": {"os": "${platform_os}", "architecture": "${platform_arch}"}
+      },
+      "measurement": {"method": "entered-container-platform-manifest-config-v1"}
+    }
+  ],
+  "origin": {"kind": "project-adapter", "entry": "./ci/verify"}
+}
+JSON
+  # Install without replacing an existing sidecar.
+  ln "${temporary}" "${observation_path}"
+  rm -f "${temporary}"
+}
+
+if [ -n "${GNOSTOA_ADOPTION_OBSERVATION_PATH:-}" ] && [ -n "${GNOSTOA_ADOPTION_INVOCATION_BINDING:-}" ]; then
+  write_observation "${GNOSTOA_ADOPTION_OBSERVATION_PATH}" "${GNOSTOA_ADOPTION_INVOCATION_BINDING}" || status=1
+fi
+
+exit "${status}"

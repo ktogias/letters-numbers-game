@@ -1,0 +1,69 @@
+---
+type: Requirement
+title: Event and audience
+description: The game must fit a one-hour stage slot at the Christmas fair for teams of grade Ε΄–Στ΄ pupils, open to Γ΄–Δ΄ pupils who want to play or when older teams are too few, at two desks with paper, watched by pupils and parents, with one laptop and projector.
+status: draft
+generated:
+  by: claude/claude-opus-5-5
+  at: "2026-11-26T22:00:00Z"
+x-project-knowledge:
+  id: lng.requirement.event-and-audience
+  owners:
+    - human:ktogias
+  relations:
+    - kind: derived-from
+      target: /sources/setup-research-report.md
+---
+
+# Event and audience
+
+Owner statements (2026-11-26):
+
+- Christmas celebration and fair of the Parents' Association, usually near the
+  end; about **1 hour** in total.
+- Players: grades **Ε΄ and Στ΄**; Δ΄ may be considered. **One class per grade**,
+  at most 25 pupils each.
+- On stage: **2 school desks**; each team sits around one desk with sheets of
+  paper and pencils.
+- At the side: a **laptop connected to a projector** showing what is needed:
+  questions, scores, timers, round, winner.
+- The other pupils and the parents sit in the audience and watch.
+- Until now teams played **in pairs, knockout, up to a final**.
+- Grades **Γ΄ and Δ΄** may also play, if they want to or if there are not
+  enough teams from the older grades (owner, 2026-11-26).
+
+## Required behaviour
+
+1. A whole session (opening, matches, final, awards) fits in 60 minutes with
+   the default settings.
+2. Teams answer on paper; an operator types the answers. Nothing requires the
+   children to touch the laptop.
+3. Rules and parameters suit pupils aged 9–12 and can be changed per event.
+4. The audience can follow every step on the projector and play along.
+
+## Recommendations adopted as defaults (to be confirmed by the owner)
+
+From the [setup research report](../sources/setup-research-report.md):
+
+- No official rule sets a minimum or maximum team size (all TV versions are
+  one against one); teams of **4** per desk, 3 or 5 to absorb odd numbers.
+- The stage is voluntary, the game is for everyone: a practice lesson in class
+  the week before, play-along sheets in the audience.
+- Matches are always between teams of the **same grade**; Δ΄ only plays Δ΄,
+  with its own preset. The same applies to Γ΄; see
+  [decision 0006](../decisions/0006-younger-grades-and-mixed-grade-matches.md)
+  for what to do when same-grade pairs cannot be formed.
+- Recommended shape: a **relay of two mixed houses** (each class split in
+  two); each duel is one round between same-grade teams, points go to the
+  house; 6 duels plus a house final (Ε΄+Στ΄) or 9 duels (with Δ΄). In the app:
+  free play with the houses as teams, then a standard match for the final.
+- Fallback: one standard match per grade (two teams of 4 per class).
+- At least 5 adults: presenter, computer operator, words judge, numbers judge,
+  stage manager.
+
+## Open questions
+
+- The owner and teachers choose between the relay and the per-grade finals.
+- Follow-ups suggested by the report and not yet built: a "running order"
+  screen, a "familiar word" next to the best word (needs a separately licensed
+  frequency list), and music during the thinking time.

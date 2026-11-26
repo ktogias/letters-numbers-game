@@ -1,0 +1,120 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+
+const greek = require("../../src/greek.js");
+const letters = require("../../src/letters.js");
+const random = require("../../src/random.js");
+const { createDictionary } = require("../../src/dictionary.js");
+
+test("normalize removes accents, diaeresis and final sigma", () => {
+  assert.equal(greek.normalize("τραπέζι"), "ΤΡΑΠΕΖΙ");
+  assert.equal(greek.normalize("Προϊόντος"), "ΠΡΟΙΟΝΤΟΣ");
+  assert.equal(greek.normalize("  ΐσως "), "ΙΣΩΣ");
+  assert.equal(greek.normalize("ΰ"), "Υ");
+});
+
+test("isGreekWord rejects Latin look-alikes and digits", () => {
+  assert.equal(greek.isGreekWord("ΚΑΛΟ"), true);
+  // Latin K and O look like Greek letters but are not.
+  assert.equal(greek.isGreekWord("KAΛO"), false);
+  assert.equal(greek.isGreekWord("ΑΒ1"), false);
+  assert.equal(greek.isGreekWord(""), false);
+});
+
+test("vowels and consonants partition the 24 letters", () => {
+  assert.equal(greek.VOWELS.length, 7);
+  assert.equal(greek.CONSONANTS.length, 17);
+  for (const v of greek.VOWELS) assert.equal(greek.isVowel(v), true);
+  for (const c of greek.CONSONANTS) assert.equal(greek.isConsonant(c), true);
+});
+
+test("letter bags only produce letters of the requested kind", () => {
+  const source = letters.createLetterSource({ rng: random.seeded(7) });
+  for (let i = 0; i < 200; i += 1) {
+    assert.equal(greek.isVowel(source.drawVowel()), true);
+    assert.equal(greek.isConsonant(source.drawConsonant()), true);
+  }
+});
+
+test("a bag is drawn without replacement until it refills", () => {
+  const bag = letters.createBag({ Α: 2, Ε: 1 }, random.seeded(1));
+  const firstCycle = [bag.draw(), bag.draw(), bag.draw()].sort();
+  assert.deepEqual(firstCycle, ["Α", "Α", "Ε"]);
+  assert.ok(["Α", "Ε"].includes(bag.draw()));
+});
+
+test("allowedKinds keeps the minimum vowels and consonants reachable", () => {
+  const rules = { total: 9, minVowels: 3, minConsonants: 4 };
+  // 5 consonants picked, 4 slots left, 3 vowels still needed: both allowed.
+  assert.deepEqual(letters.allowedKinds([..."ΒΓΔΖΘ"], rules), { vowel: true, consonant: true });
+  // 6 consonants, 3 slots left, 3 vowels needed: only vowels.
+  assert.deepEqual(letters.allowedKinds([..."ΒΓΔΖΘΚ"], rules), { vowel: true, consonant: false });
+  // 5 vowels, 4 slots left, 4 consonants needed: only consonants.
+  assert.deepEqual(letters.allowedKinds([..."ΑΕΗΙΟ"], rules), { vowel: false, consonant: true });
+  // Board full.
+  assert.deepEqual(letters.allowedKinds([..."ΑΕΗΒΓΔΖΘΚ"], rules), { vowel: false, consonant: false });
+});
+
+test("canForm respects how many times each tile appears", () => {
+  const tiles = [..."ΑΡΤΟΠΟΙΕΣ"];
+  assert.equal(letters.canForm("ΠΟΤΟ", tiles), true);
+  assert.equal(letters.canForm("ΠΑΠΑ", tiles), false);
+  assert.equal(letters.canForm("ΟΟΟ", tiles), false);
+});
+
+test("checkWord classifies answers", () => {
+  const dict = createDictionary("ΑΡΤΟΣ\nΠΟΤΟ\nΣΤΟΑ");
+  const tiles = [..."ΑΡΤΟΠΟΙΕΣ"];
+  assert.equal(letters.checkWord("άρτος", tiles, dict).status, "valid");
+  assert.equal(letters.checkWord("", tiles, dict).status, "empty");
+  assert.equal(letters.checkWord("τοστ", tiles, dict).status, "letters");
+  assert.equal(letters.checkWord("ΠΟΡΤΑ", tiles, dict).status, "dictionary");
+  assert.equal(letters.checkWord("porta", tiles, dict).status, "not-greek");
+});
+
+test("a presenter-accepted word becomes valid", () => {
+  const dict = createDictionary("ΑΡΤΟΣ");
+  const tiles = [..."ΑΡΤΟΠΟΙΕΣ"];
+  assert.equal(letters.checkWord("ΠΟΡΤΑ", tiles, dict).status, "dictionary");
+  dict.accept("ΠΟΡΤΑ");
+  assert.equal(letters.checkWord("πόρτα", tiles, dict).status, "valid");
+  dict.reject("ΠΟΡΤΑ");
+  assert.equal(letters.checkWord("πόρτα", tiles, dict).status, "dictionary");
+});
+
+test("findLongestWords returns the longest formable words first", () => {
+  const words = ["ΑΡΤΟΣ", "ΠΟΤΟ", "ΣΤΟΑ", "ΑΡΤΟΠΟΙΕΣ", "ΚΑΛΗΜΕΡΑ", "ΤΟ"];
+  const best = letters.findLongestWords([..."ΑΡΤΟΠΟΙΕΣ"], words, 3);
+  assert.deepEqual(best, ["ΑΡΤΟΠΟΙΕΣ", "ΑΡΤΟΣ", "ΠΟΤΟ"]);
+});
+
+test("classic scoring: only the longest valid word scores, nine letters double", () => {
+  const rules = { total: 9, scoring: "longest" };
+  const valid = (length) => ({ status: "valid", length });
+  assert.deepEqual(letters.awardLetters([valid(6), valid(5)], rules), [6, 0]);
+  assert.deepEqual(letters.awardLetters([valid(6), valid(6)], rules), [6, 6]);
+  assert.deepEqual(letters.awardLetters([valid(9), null], rules), [18, 0]);
+  assert.deepEqual(
+    letters.awardLetters([{ status: "dictionary", length: 8 }, valid(4)], rules),
+    [0, 4]
+  );
+  assert.deepEqual(letters.awardLetters([null, null], rules), [0, 0]);
+});
+
+test("default scoring: every valid word scores its own length", () => {
+  const valid = (length) => ({ status: "valid", length });
+  assert.deepEqual(letters.awardLetters([valid(6), valid(5)], { total: 9 }), [6, 5]);
+  assert.deepEqual(letters.awardLetters([valid(9), { status: "letters", length: 7 }], { total: 9 }), [18, 0]);
+  assert.deepEqual(letters.awardLetters([null, valid(3)], { total: 9 }), [0, 3]);
+});
+
+test("unsuitable words are never offered as the best word", () => {
+  assert.equal(letters.isFitForDisplay("ΠΟΥΤΑΝΑ"), false);
+  assert.equal(letters.isFitForDisplay("ΜΑΛΑΚΑΣ"), false);
+  assert.equal(letters.isFitForDisplay("ΣΚΑΤΑ"), false);
+  assert.equal(letters.isFitForDisplay("ΚΑΛΗΜΕΡΑ"), true);
+  const best = letters.findLongestWords([..."ΠΟΥΤΑΝΑΕΣ"], ["ΠΟΥΤΑΝΑ", "ΠΑΝΤΟΥ"], 5, letters.isFitForDisplay);
+  assert.deepEqual(best, ["ΠΑΝΤΟΥ"]);
+});

@@ -1,0 +1,39 @@
+---
+type: Requirement
+title: Projector display and operation
+description: The projector view must be legible from the back of a school hall, show round, teams, scores, timer, tiles, target, answers, best solution, bracket and winner, and be operable by one adult with buttons or keyboard shortcuts.
+status: draft
+generated:
+  by: claude/claude-opus-5-5
+  at: "2026-11-26T22:00:00Z"
+x-project-knowledge:
+  id: lng.requirement.projector-display
+  owners:
+    - human:ktogias
+  relations:
+    - kind: derived-from
+      target: /sources/setup-research-report.md
+---
+
+# Projector display and operation
+
+## Required behaviour
+
+1. Large type and high contrast on a dark background; team colours blue and
+   orange with fixed left/right positions; valid/invalid shown with ✓/✗ and
+   words, never colour alone.
+2. Each screen fits a 16:9 display without scrolling at 1600×900.
+3. Always visible during a match: team names, scores, stage (e.g. semi-final),
+   round number and round type, and which team chooses.
+4. Countdown timer with a ring, warning colour in the last 10 seconds, ticks in
+   the last 5 and an end chime (generated tones only), and a "silence in the
+   audience" cue.
+5. Operator controls: F vowel, S consonant, 0–4 large numbers, Space start
+   timer, Enter next step; on-screen tiles and keypads to type answers without
+   a Greek keyboard; Latin letters typed in word fields become Greek.
+6. A winner screen per match and a champion banner on the bracket.
+
+## Evidence
+
+Manual headless-Chrome walk-through on 2026-11-26 (all screens 900 px high at
+1600×900, no console errors). Not yet automated.

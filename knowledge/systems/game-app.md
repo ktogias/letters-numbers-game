@@ -1,0 +1,63 @@
+---
+type: System
+title: Presenter game application
+description: Offline single-page browser app (index.html + src/*.js + data/words-el.js) that draws letters and numbers, times rounds, checks words and calculations, keeps match and bracket scores, and shows everything on the projector.
+status: draft
+generated:
+  by: claude/claude-opus-5-5
+  at: "2026-11-26T22:00:00Z"
+x-project-knowledge:
+  id: lng.system.game-app
+  owners:
+    - human:ktogias
+  relations:
+    - kind: implements
+      target: /requirements/letters-round.md
+    - kind: implements
+      target: /requirements/numbers-round.md
+    - kind: implements
+      target: /requirements/matches-and-tournament.md
+    - kind: implements
+      target: /requirements/projector-display.md
+    - kind: governed-by
+      target: /decisions/0002-offline-static-browser-application.md
+    - kind: depends-on
+      target: /decisions/0003-greek-word-list-from-hunspell.md
+    - kind: governed-by
+      target: /decisions/0004-child-friendly-default-parameters.md
+    - kind: verified-by
+      target: /decisions/0005-pinned-runtimes-and-verification-route.md
+---
+
+# Presenter game application
+
+## Boundary
+
+Pure game logic lives in UMD modules that run both as classic browser scripts
+and under Node.js tests; the user interface is one module.
+
+| Module | Responsibility |
+|---|---|
+| [src/greek.js](../../src/greek.js) | Normalisation (no accents, final sigma), vowels and consonants |
+| [src/letters.js](../../src/letters.js) | Letter bags, minimum vowels/consonants, word check, longest words, scoring, display blocklist |
+| [src/numbers.js](../../src/numbers.js) | Number draw, exhaustive solver, exactly reachable targets, calculation checker, scoring |
+| [src/tournament.js](../../src/tournament.js) | Match formats, rounds, tiebreak, knockout bracket with byes |
+| [src/dictionary.js](../../src/dictionary.js) | Word set plus words accepted by the judge |
+| [src/app.js](../../src/app.js) | Presenter/projector UI, timer, sounds, keyboard shortcuts, localStorage persistence |
+| [data/words-el.js](../../data/words-el.js) | Generated word list, built by [tools/build-wordlist.py](../../tools/build-wordlist.py) |
+
+## Evidence
+
+- Unit tests (fast suite):
+  [greek-letters](../../tests/unit/greek-letters.test.js),
+  [numbers](../../tests/unit/numbers.test.js),
+  [tournament](../../tests/unit/tournament.test.js).
+- Regression tests: [word list](../../tests/regression/wordlist.test.js)
+  integrity and [numbers properties](../../tests/regression/numbers-properties.test.js)
+  (solver/checker agreement, performance bound).
+- Run through [ci/verify](../../ci/verify).
+
+## Open questions
+
+- A browser smoke test is not yet a declared CI capability; the UI was checked
+  manually with headless Chrome during development.

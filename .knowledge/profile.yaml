@@ -1,0 +1,14 @@
+id: letters-numbers-game
+version: "0.1.0"
+okf_version: "0.2"
+extends:
+  - ../.knowledge-kit/core/profile.yaml
+
+# Start with the core vocabulary only; add types or relations after repeated
+# project use shows a need (gnostoa bootstrap workflow, step 5).
+concept_types: []
+relation_kinds: []
+
+rules: {}
+
+type_rules: {}
