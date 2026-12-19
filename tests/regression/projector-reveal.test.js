@@ -39,7 +39,7 @@ test("the offline reveal scores answers and filters suggestions on new and resto
   function openGame() {
     const document = {
       title: index.match(/<title>([^<]+)<\/title>/)[1].replaceAll("&amp;", "&"),
-      getElementById: () => app,
+      getElementById: (id) => id === "app" ? app : null,
       addEventListener() {},
     };
     const globals = {
@@ -90,4 +90,91 @@ test("the offline reveal scores answers and filters suggestions on new and resto
   saved = JSON.stringify(after);
   assert.equal(openGame().title, "Τελικός του σχολείου");
   assert.match(app.innerHTML, /Δεν υπάρχει πρόταση για αυτά τα γράμματα/);
+});
+
+function setupBrowser(initial, { confirm = () => false } = {}) {
+  let saved = JSON.stringify(initial);
+  const handlers = {};
+  const app = {
+    innerHTML: "",
+    querySelector: () => null,
+    addEventListener(name, handler) { handlers[name] = handler; },
+  };
+  const globals = {
+    document: {
+      title: "Γράμματα & Αριθμοί",
+      getElementById: (id) => id === "app" ? app : null,
+      addEventListener() {},
+    },
+    localStorage: {
+      getItem: () => saved,
+      setItem(_key, value) { saved = value; },
+    },
+    confirm,
+  };
+  globals.window = globals;
+  const context = vm.createContext(globals);
+  for (const script of scripts) script.runInContext(context);
+  return {
+    app,
+    document: globals.document,
+    state: () => JSON.parse(saved),
+    click(action, attributes = {}) {
+      handlers.click({
+        target: { closest: () => ({ dataset: { action, ...attributes } }) },
+        preventDefault() {},
+      });
+    },
+  };
+}
+
+test("the bracket resumes the same match without losing score, history or current round", () => {
+  const match = tournament.recordRound(tournament.createMatch(["Α", "Β"], "short"),
+    { type: "letters", points: [5, 3] });
+  const round = { type: "numbers", phase: "choose", numbers: [], target: null, answers: ["", ""] };
+  const game = setupBrowser({
+    view: "match", match, round,
+    bracket: tournament.createBracket(["Α", "Β", "Γ", "Δ"]),
+    matchRef: { round: 0, match: 0, teams: [0, 1] },
+  });
+  game.click("show-bracket");
+  assert.match(game.app.innerHTML, /Συνέχεια ματς/);
+  game.click("play-match", { round: "0", match: "1" });
+  assert.equal(game.state().view, "bracket");
+  assert.deepEqual(game.state().match.scores, [5, 3]);
+  game.click("play-match", { round: "0", match: "0" });
+  const state = game.state();
+  assert.equal(state.view, "match");
+  assert.deepEqual(state.match.history, match.history);
+  assert.deepEqual(state.round, round);
+  assert.deepEqual(state.match.scores, [5, 3]);
+});
+
+test("replacing a suspended match requires confirmation and only then resets it", () => {
+  let asked = 0;
+  const game = setupBrowser({
+    view: "bracket",
+    match: tournament.createMatch(["Α", "Β"], "short", [7, 3]),
+    bracket: tournament.createBracket(["Α", "Β", "Γ", "Δ"]),
+    matchRef: { round: 0, match: 0, teams: [0, 1] },
+  }, { confirm: () => { asked += 1; return true; } });
+  game.click("play-match", { round: "0", match: "1" });
+  assert.equal(asked, 1);
+  assert.deepEqual(game.state().match.teams, ["Γ", "Δ"]);
+  assert.deepEqual(game.state().match.scores, [0, 0]);
+});
+
+test("malformed cached fields do not prevent loading, and compatible preferences survive", () => {
+  const game = setupBrowser({
+    view: "match", match: { teams: {} }, round: { type: "numbers", answers: {} },
+    acceptedWords: {}, settings: { title: "Πρόβα", titleIsCustom: true, letterCount: "broken" },
+  });
+  assert.equal(game.document.title, "Πρόβα");
+  assert.match(game.app.innerHTML, /Πρόβα/);
+  game.click("end-timer");
+  game.click("go-home");
+  const saved = game.state();
+  assert.equal(saved.settings.letterCount, 9);
+  assert.deepEqual(saved.acceptedWords, []);
+  assert.equal(saved.match, null);
 });

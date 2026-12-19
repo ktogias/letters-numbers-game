@@ -2,7 +2,7 @@
 okf_version: "0.2"
 ---
 
-# Λεξάριθμοι: γράμματα και αριθμοί για τη σχολική γιορτή
+# Γράμματα & Αριθμοί: γράμματα και αριθμοί για τη σχολική γιορτή
 
 Canonical project knowledge for the letters-and-numbers game of the Parents'
 Association. Everything here is `draft` until the accountable owner verifies it.

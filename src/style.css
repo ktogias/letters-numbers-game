@@ -38,10 +38,28 @@ body {
   font-size: clamp(16px, 1.25vw, 28px);
 }
 
-#app {
+#app,
+.game-screen {
   min-height: 100%;
   display: flex;
   flex-direction: column;
+}
+
+.game-screen { flex: 1; }
+
+.screen-reader-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.title, .team .name, .answer h3, .answer-text, .bracket-team, .winner-banner .who, .stage-area > .message {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .loading {

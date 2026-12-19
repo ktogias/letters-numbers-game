@@ -58,6 +58,12 @@ From the [setup research report](../sources/setup-research-report.md):
   two); each duel is one round between same-grade teams, points go to the
   house; 6 duels plus a house final (Ε΄+Στ΄) or 9 duels (with Δ΄). In the app:
   free play with the houses as teams, then a standard match for the final.
+  Write down both relay totals before starting the final, which opens with
+  new scores. Add each final score to its house's relay total externally;
+  award the cup using the combined totals, not the app's final-match winner.
+  If the combined totals tie, play a separate numbers round before awarding
+  the cup. The judge adds one point to the house with the uniquely closest
+  valid answer, or repeats the round if there is no such answer.
 - Fallback: one standard match per grade (two teams of 4 per class).
 - At least 5 adults: presenter, computer operator, words judge, numbers judge,
   stage manager.

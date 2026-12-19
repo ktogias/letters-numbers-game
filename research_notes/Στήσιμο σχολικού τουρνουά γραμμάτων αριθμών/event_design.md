@@ -154,7 +154,7 @@ Split all players into two houses (for example, "Τάρανδοι" and "Χιον
 | 54–60 | Buffer |
 Variant: drop the all-stars final and have each relay squad play 1L + 1N (6 rounds × about 7 min = 42 min).
 
-*3 classes (about 75 children, about 37 per house):* if every child plays, that is 9 squads of 4 per house, so 9 rounds × about 4.3 min ≈ 39 min, plus opening 5, awards 7 and buffer 9 = 60 min, with no all-stars final. If fewer children volunteer (for example 6 squads per house), use the 2-class timetable unchanged.
+*3 classes (about 75 children, about 37 per house):* nine rounds with four per squad have 72 slots. To include 75 distinct volunteers in balanced houses of 37 and 38, use one five-player squad in the first house and two in the second, with four in the other squads. The same nine rounds × about 4.3 min ≈ 39 min, plus opening 5, awards 7 and buffer 9 = 60 min, with no all-stars final. If fewer children volunteer (for example 6 squads per house), use the 2-class timetable unchanged.
 
 Strengths: up to all 50–75 children on stage, no age unfairness, the audience splits into two cheering halves, and the score builds suspense until the last round. Weaknesses: each child is on stage only about 3–4 min, swaps need a disciplined stage manager and a queue at the side, and there is no class-pride element.
 
@@ -196,7 +196,7 @@ A smooth hour needs at least 5 adults: host, computer operator, two judges (word
 | **Host (παρουσιαστής/-τρια)** | Confident teacher or parent, with a wireless mic | Follows a script with cue cards. Reads every letter, number and target aloud as it appears (this also helps the back rows and stage teams who cannot see the screen). Calls "3-2-1, πάνω!". Keeps comments warm and never mocks |
 | **Computer operator (χειριστής)** | Parent who rehearsed with the app | Draws letters and numbers, starts the clock, types each team's answer, applies the judge's ruling, shows scores, bracket and winner. Keeps a list of the next screens |
 | **Words judge (κριτής λέξεων)** | Teacher (ideally Greek language) | Checks the word against the pre-agreed dictionary or the app's word list. Final say on spelling and accents |
-| **Numbers judge (κριτής αριθμών)** | Teacher | Checks the spoken steps against the app's evaluation or a calculator. Confirms the distance to the target |
+| **Numbers judge (κριτής αριθμών)** | Teacher | Checks the locked written steps against the app's evaluation or a calculator. Confirms the distance to the target |
 | **Stage manager (υπεύθυνος σκηνής)** | Parent or teacher with a printed running order | Has the next team waiting at the steps before the current game ends. Hands out boards and markers. Handles relay swaps in 1 minute or less. Most important for Format B |
 | Timekeeper | The app (automatic clock), with the operator as backup | No separate person needed if the app plays sounds |
 | Scorekeeper (backup) | Judge or parent | Keeps a paper score sheet in case the laptop crashes |
@@ -205,10 +205,10 @@ A smooth hour needs at least 5 adults: host, computer operator, two judges (word
 | Photographer (official) | One designated person | Follows the consent policy (see §7) |
 
 **Answer handling**
-- Each team gets one A3 mini-whiteboard (or laminated card) with a thick marker for the **final answer**, plus scrap paper and pencils for working.
+- Each team gets one A3 mini-whiteboard (or laminated card) with a thick marker for the **final answer and, in numbers rounds, the complete calculation**, plus scrap paper and pencils for rough work.
 - **Simultaneous reveal**: when the clock ends, the host says "3-2-1, πάνω!" and both teams raise their boards together. This prevents either team adjusting its answer after seeing the other's.
 - **Letters**: the εκπρόσωπος spells the word aloud, the operator types it, the judge checks it, and the result appears with a ✓ or ✗ and the word "ΕΓΚΥΡΗ/ΑΚΥΡΗ" (not colour alone).
-- **Numbers**: the board shows the final number. The εκπρόσωπος reads the steps aloud, the operator types the expression, and the app evaluates it, so the judge mostly confirms. Rule: "Μετράει μόνο ό,τι είναι γραμμένο στον πίνακα" (only what is written counts).
+- **Numbers**: lock the full written calculation and final number on the board when time expires. The εκπρόσωπος reads those recorded steps aloud without adding new ones; the operator enters them and the judge verifies against the board. Rule: "Μετράει μόνο ό,τι είναι γραμμένο στον πίνακα" (only what is written counts).
 - Stage teams usually sit beside or in front of the projector and may not see it. Have them write letters and numbers on their scrap sheet as the host reads them out (the TV practice), or put a tablet or printed card on each desk.
 
 **Disputes and pace**

@@ -1,6 +1,6 @@
 ---
 type: Project
-title: Λεξάριθμοι – letters and numbers game for the school Christmas fair
+title: Γράμματα & Αριθμοί – letters and numbers game for the school Christmas fair
 description: An original Greek letters-and-numbers team game that the Parents' Association runs for about one hour on stage at the school Christmas fair, driven from one laptop and a projector.
 status: draft
 generated:
@@ -25,7 +25,7 @@ x-project-knowledge:
       target: /sources/wikipedia-grammata-kai-arithmoi.md
 ---
 
-# Λεξάριθμοι
+# Γράμματα & Αριθμοί
 
 ## Why
 

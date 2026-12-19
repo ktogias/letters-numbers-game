@@ -48,12 +48,22 @@
   const suggestWords = letters.createProjectorSuggestions(LNG.projectorWordsEl, dict);
   const app = document.getElementById("app");
 
+  const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+  const pair = (value, valid) => Array.isArray(value) && value.length === 2 && value.every(valid);
+  const string = (value) => typeof value === "string";
+
   let state = loadState();
   (state.acceptedWords || []).forEach((w) => dict.accept(w));
   let letterSource = letters.createLetterSource({ picked: state.round?.tiles });
   let timer = null;
   let audio = null;
   let settingsDraft = null;
+  let renderedView = null;
+  let modalOpener = null;
+
+  const FOCUSABLE = "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href]";
+  const CONTROL_KEYS = ["id", "name", "data-action", "data-team", "data-answer", "data-round", "data-match",
+    "data-delta", "data-text", "data-value", "data-preset", "data-count"];
 
   // ------------------------------------------------------------------
   // State and persistence
@@ -73,19 +83,75 @@
     };
   }
 
+  function normaliseSettings(saved, defaults = DEFAULT_SETTINGS) {
+    const settings = { ...defaults };
+    if (!isObject(saved)) return settings;
+    for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
+      const candidate = saved[key];
+      if (typeof candidate === typeof value && (typeof value !== "number" || Number.isFinite(candidate))) {
+        settings[key] = candidate;
+      }
+    }
+    if (saved.titleIsCustom === true) settings.titleIsCustom = true;
+    return settings;
+  }
+
+  function validSavedGame(saved) {
+    const { match, bracket, round, matchRef } = saved;
+    if (match != null && (!isObject(match) || !pair(match.teams, string) ||
+        !Object.hasOwn(T.FORMATS, match.format) || !pair(match.scores, Number.isFinite) ||
+        !Array.isArray(match.rounds) || !Array.isArray(match.history) ||
+        match.history.some((entry) => !isObject(entry) || !pair(entry.points, Number.isFinite)))) return false;
+    if (bracket != null && (!isObject(bracket) || !Array.isArray(bracket.teams) || !bracket.teams.every(string) ||
+        !Array.isArray(bracket.rounds) || !bracket.rounds.length || bracket.rounds.some((matches) =>
+          !Array.isArray(matches) || !matches.length || matches.some((m) =>
+            !isObject(m) || !pair(m.slots, (slot) => slot === null || slot === T.BYE ||
+              (Number.isInteger(slot) && slot >= 0 && slot < bracket.teams.length)))))) return false;
+    if (matchRef != null && (!match || !isObject(matchRef) || !pair(matchRef.teams, Number.isInteger) ||
+        !bracket?.rounds[matchRef.round]?.[matchRef.match])) return false;
+    if (round == null) return true;
+    if (!match || !isObject(round) || !pair(round.answers, string) ||
+        !["pick", "choose", "working", "ready", "running", "answers", "reveal"].includes(round.phase) ||
+        (round.results != null && !pair(round.results, (v) => v === null || isObject(v))) ||
+        (round.phase === "reveal" && !pair(round.points, Number.isFinite))) return false;
+    if (round.type === T.LETTERS) return Array.isArray(round.tiles) && round.tiles.every((tile) =>
+      string(tile) && /^[Α-Ω]$/.test(tile)) && (round.overrides == null || pair(round.overrides, (v) =>
+        v === null || v === "accept" || v === "reject"));
+    return round.type === T.NUMBERS && Array.isArray(round.numbers) && round.numbers.every(Number.isFinite) &&
+      (round.target === null || Number.isFinite(round.target)) && (round.solution == null ||
+        (Array.isArray(round.solution.steps) && round.solution.steps.every((step) =>
+          isObject(step) && [step.a, step.b, step.result].every(Number.isFinite) && string(step.op))));
+  }
+
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return initialState();
       const saved = JSON.parse(raw);
-      const s = Object.assign(initialState(), saved);
-      s.settings = Object.assign({}, DEFAULT_SETTINGS, saved.settings);
+      const s = initialState();
+      if (!isObject(saved)) return s;
+      s.settings = normaliseSettings(saved.settings);
+      if (Array.isArray(saved.acceptedWords)) s.acceptedWords = saved.acceptedWords.filter(string);
+      if (validSavedGame(saved)) {
+        for (const key of ["view", "bracket", "matchRef", "match", "round"]) {
+          if (Object.hasOwn(saved, key)) s[key] = saved[key];
+        }
+        for (const key of ["setupTeams", "setupHeadStarts"]) {
+          if (Array.isArray(saved[key])) s[key] = saved[key];
+        }
+        for (const key of ["setupMatchFormat", "setupFinalFormat"]) {
+          if (Object.hasOwn(T.FORMATS, saved[key])) s[key] = saved[key];
+        }
+      }
+      if (!["home", "setup-tournament", "setup-match", "bracket", "match", "result"].includes(s.view)) s.view = "home";
       // Refresh old built-in titles without overriding an explicitly chosen title.
       if (!s.settings.titleIsCustom && ["Λεξάριθμοι", "Λέξεις & αριθμοί"].includes(s.settings.title)) {
         s.settings.title = DEFAULT_SETTINGS.title;
       }
       s.modal = null;
       const round = s.round;
+      if (round?.settings != null) round.settings = normaliseSettings(round.settings, s.settings);
+      if (round?.type === T.LETTERS) round.overrides ||= [null, null];
       if (round?.phase === "running" && !Number.isFinite(round.endsAt)) round.phase = "ready";
       if (round?.phase === "working") {
         round.phase = "choose";
@@ -375,6 +441,7 @@
 
   function endThinking() {
     stopTimer();
+    if (state.round?.phase !== "running") return;
     update((s) => {
       s.round.phase = "answers";
       delete s.round.endsAt;
@@ -482,7 +549,27 @@
   // Rendering
   // ------------------------------------------------------------------
 
+  function controlKey(el) {
+    if (!el?.matches?.(FOCUSABLE)) return null;
+    const attrs = CONTROL_KEYS.map((attr) => el.getAttribute(attr));
+    return attrs.some((v) => v !== null) ? JSON.stringify([el.tagName, ...attrs]) : null;
+  }
+
+  function focusEquivalent(scope, key) {
+    if (!key || !scope) return null;
+    return Array.from(scope.querySelectorAll(FOCUSABLE)).find((el) => controlKey(el) === key);
+  }
+
   function render() {
+    const active = document.activeElement;
+    const oldModal = app.querySelector(".modal");
+    const hadModal = Boolean(oldModal);
+    const inScope = (oldModal || app).contains?.(active);
+    const previousKey = inScope ? controlKey(active) : null;
+    if (state.modal && !hadModal) modalOpener ||= previousKey;
+    const nextView = [state.view, state.round?.type, state.round?.phase, state.modal].join(":");
+    const viewChanged = renderedView !== nextView;
+    renderedView = nextView;
     const views = {
       home: renderHome,
       "setup-tournament": renderSetupTournament,
@@ -491,13 +578,31 @@
       match: renderMatch,
       result: renderResult,
     };
-    app.innerHTML = (views[state.view] || renderHome)() + renderModal();
+    const screen = (views[state.view] || renderHome)();
+    app.innerHTML = state.modal ? '<div class="game-screen" inert>' + screen + '</div>' + renderModal() : screen;
     document.title = state.settings.title;
     if (state.view === "match" && state.round && state.round.phase === "running" && timer) {
       updateTimerDom(Math.max(0, timer.endsAt - Date.now()), timer.duration);
     }
-    const focus = app.querySelector("[data-autofocus]");
-    if (focus) focus.focus();
+    const modal = app.querySelector(".modal");
+    const scope = modal || app;
+    const restoring = hadModal && !modal ? modalOpener : !viewChanged ? previousKey : null;
+    if (!modal) modalOpener = null;
+    const equivalent = focusEquivalent(scope, restoring);
+    const target = equivalent || (viewChanged || previousKey ? scope.querySelector("[data-autofocus]") : null) ||
+      (modal && (viewChanged || previousKey) ? modal : null);
+    if (target) {
+      target.focus();
+      if (equivalent && typeof active?.selectionStart === "number" && typeof target.setSelectionRange === "function") {
+        target.setSelectionRange(active.selectionStart, active.selectionEnd);
+      }
+    }
+    const status = document.getElementById("answer-status");
+    if (status && status !== app) {
+      const results = !modal && state.view === "match" ? Array.from(app.querySelectorAll(".answer .verdict"))
+        .map((verdict, index) => teamNames()[index] + ": " + verdict.textContent).join(". ") : "";
+      if (status.textContent !== results) status.textContent = results;
+    }
   }
 
   function titleHtml() {
@@ -613,9 +718,10 @@
                 return `<div class="bracket-team ${cls}">${esc(b.teams[slot])}</div>`;
               })
               .join("");
+            const active = state.match && state.matchRef?.round === r && state.matchRef.match === m;
             const playable = match.winner === null && match.slots.every((x) => typeof x === "number");
             return `<div class="bracket-match ${playable ? "playable" : ""}">${teamsHtml}
-              ${playable ? `<button class="primary" data-action="play-match" data-round="${r}" data-match="${m}">Έναρξη ματς</button>` : ""}
+              ${playable ? `<button class="primary" data-action="play-match" data-round="${r}" data-match="${m}">${active ? "Συνέχεια ματς" : "Έναρξη ματς"}</button>` : ""}
             </div>`;
           })
           .join("");
@@ -675,7 +781,7 @@
         : `<div class="tile empty"></div>`);
     }
     const compact = round.phase === "answers" || round.phase === "reveal";
-    return `<div class="tiles ${compact ? "compact" : ""}" aria-label="Γράμματα">${tiles.join("")}</div>`;
+    return `<div class="tiles ${compact ? "compact" : ""}" role="group" aria-label="Γράμματα">${tiles.join("")}</div>`;
   }
 
   function numbersTilesHtml(round) {
@@ -683,7 +789,7 @@
       ? round.numbers.map((n) => `<div class="tile number">${n}</div>`)
       : Array.from({ length: roundSettings().numberCount }, () => `<div class="tile number empty"></div>`);
     const compact = round.phase === "answers" || round.phase === "reveal";
-    return `<div class="tiles ${compact ? "compact" : ""}" aria-label="Αριθμοί">${tiles.join("")}</div>`;
+    return `<div class="tiles ${compact ? "compact" : ""}" role="group" aria-label="Αριθμοί">${tiles.join("")}</div>`;
   }
 
   function letterVerdictHtml(result, override) {
@@ -722,7 +828,7 @@
           input = `<div class="answer-text">${esc(round.answers[i]) || "—"}</div>`;
         }
         if (round.type === T.LETTERS) {
-          input = input || `<input data-answer="${i}" value="${esc(round.answers[i])}" placeholder="Λέξη της ομάδας"
+          input = input || `<input data-answer="${i}" value="${esc(round.answers[i])}" placeholder="Λέξη της ομάδας" aria-label="Λέξη: ${esc(names[i])}"
             autocomplete="off" spellcheck="false" ${revealed ? "disabled" : ""} ${i === 0 && !round.results ? "data-autofocus" : ""}>`;
           keypad = revealed ? "" : `<div class="mini-tiles">${round.tiles
             .map((t) => `<button data-action="type" data-team="${i}" data-text="${t}">${t}</button>`)
@@ -737,7 +843,7 @@
             }
           }
         } else {
-          input = input || `<textarea data-answer="${i}" placeholder="π.χ. (75 + 25) × 3 − 7 ή ένα βήμα σε κάθε γραμμή"
+          input = input || `<textarea data-answer="${i}" placeholder="π.χ. (75 + 25) × 3 − 7 ή ένα βήμα σε κάθε γραμμή" aria-label="Πράξεις: ${esc(names[i])}"
             spellcheck="false" ${revealed ? "disabled" : ""} ${i === 0 && !round.results ? "data-autofocus" : ""}>${esc(round.answers[i])}</textarea>`;
           const ops = ["+", "−", "×", "÷", "(", ")", "="];
           keypad = revealed ? "" : `<div class="mini-tiles">${round.numbers
@@ -864,7 +970,7 @@
   }
 
   function confettiHtml() {
-    const colors = ["#f2b33d", "#e2574c", "#3fbf7f", "#4aa3ff", "#fbf3dc"];
+    const colors = ["var(--accent)", "var(--accent-2)", "var(--ok)", "var(--team-a)", "var(--tile)"];
     let pieces = "";
     for (let i = 0; i < 70; i += 1) {
       const left = (i * 37) % 100;
@@ -929,14 +1035,14 @@
         ${help ? `<small>${help}</small>` : ""}</div>`;
     return `
       <div class="modal-backdrop">
-        <form class="modal" id="settings-form" aria-label="Ρυθμίσεις">
-          <h2>Ρυθμίσεις</h2>
+        <form class="modal" id="settings-form" role="dialog" aria-modal="true" aria-labelledby="settings-heading" tabindex="-1">
+          <h2 id="settings-heading">Ρυθμίσεις</h2>
           <div class="field"><span>Έτοιμο επίπεδο</span>
             <div class="controls" style="justify-content:flex-start">${Object.keys(PRESETS)
               .map((key) => `<button type="button" data-action="preset" data-preset="${key}">${PRESETS[key].label}</button>`)
               .join("")}</div>
             <small>Αλλάζει γράμματα, χρόνους και δυσκολία αριθμών. Γύρος που έχει αρχίσει κρατά τις ρυθμίσεις του.</small></div>
-          <div class="field"><label for="title">Τίτλος</label><input id="title" name="title" value="${esc(s.title)}" maxlength="60"></div>
+          <div class="field"><label for="title">Τίτλος</label><input id="title" name="title" data-autofocus value="${esc(s.title)}" maxlength="60"></div>
           <div class="settings-fields">
           ${num("letterCount", "Γράμματα ανά γύρο", s.letterCount, 6, 10)}
           ${num("minVowels", "Ελάχιστα φωνήεντα", s.minVowels, 1, 6)}
@@ -970,8 +1076,8 @@
     const s = state.settings;
     return `
       <div class="modal-backdrop">
-        <div class="modal" role="dialog" aria-label="Κανόνες και πλήκτρα">
-          <h2>Κανόνες</h2>
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="help-heading" tabindex="-1">
+          <h2 id="help-heading">Κανόνες και πλήκτρα</h2>
           <p><strong>Γράμματα:</strong> η ομάδα που διαλέγει ζητά φωνήεν ή σύμφωνο, μέχρι να γίνουν ${s.letterCount} γράμματα
             (τουλάχιστον ${s.minVowels} φωνήεντα και ${s.minConsonants} σύμφωνα). Σε ${s.secondsLetters}″ κάθε ομάδα γράφει τη μεγαλύτερη λέξη που βρίσκει.
             Μετράει κάθε ελληνική λέξη του λεξικού σε οποιαδήποτε μορφή (π.χ. πληθυντικός, ρήμα σε άλλο πρόσωπο). Δεν μετρούν κύρια ονόματα. Οι τόνοι δεν μετράνε.
@@ -1011,21 +1117,27 @@
     update(() => changeAnswer(team, shortened));
   }
 
+  function resumeMatch() {
+    update((s) => { s.view = "match"; });
+    startTimer();
+  }
+
   const actions = {
     "go-home": () => { stopTimer(); update((s) => { s.view = "home"; s.modal = null; }); },
-    "resume-match": () => {
-      update((s) => { s.view = "match"; });
-      startTimer();
-    },
+    "resume-match": resumeMatch,
     "show-bracket": () => { stopTimer(); update((s) => { s.view = "bracket"; }); },
     "setup-tournament": () => update((s) => { s.view = "setup-tournament"; s.setupError = null; }),
     "setup-match": () => update((s) => { s.view = "setup-match"; }),
     "free-play": () => startMatch(["Ομάδα Α", "Ομάδα Β"], "free"),
-    "open-settings": () => {
+    "open-settings": (el) => {
+      modalOpener = controlKey(el);
       settingsDraft = { ...state.settings };
       update((s) => { s.modal = "settings"; s.settingsError = null; });
     },
-    "open-help": () => update((s) => { s.modal = "help"; }),
+    "open-help": (el) => {
+      modalOpener = controlKey(el);
+      update((s) => { s.modal = "help"; });
+    },
     "close-modal": () => update((s) => { s.modal = null; }),
     "reset-settings": () => update((s) => {
       settingsDraft = { ...DEFAULT_SETTINGS };
@@ -1044,7 +1156,14 @@
       const r = Number(el.dataset.round);
       const m = Number(el.dataset.match);
       const b = state.bracket;
-      const slots = b.rounds[r][m].slots;
+      const candidate = b?.rounds[r]?.[m];
+      if (!candidate || candidate.winner !== null || !candidate.slots.every(Number.isInteger)) return;
+      if (state.match && state.matchRef?.round === r && state.matchRef.match === m) {
+        resumeMatch();
+        return;
+      }
+      if (state.match && !window.confirm("Υπάρχει ενεργός αγώνας. Να αντικατασταθεί; Το σκορ και ο γύρος του θα χαθούν.")) return;
+      const slots = candidate.slots;
       startMatch([b.teams[slots[0]], b.teams[slots[1]]], T.formatForRound(b, r), { round: r, match: m, teams: slots.slice() }, T.headStartFor(b, slots));
     },
     vowel: () => pickLetter("vowel"),
@@ -1070,7 +1189,7 @@
 
   app.addEventListener("click", (event) => {
     const el = event.target.closest("[data-action]");
-    if (!el || el.disabled) return;
+    if (!el || el.disabled || (state.modal && !el.closest(".modal"))) return;
     const action = actions[el.dataset.action];
     if (action) {
       event.preventDefault();
@@ -1176,11 +1295,25 @@
   document.addEventListener("keydown", (event) => {
     const tag = (event.target.tagName || "").toLowerCase();
     const typing = tag === "input" || tag === "textarea" || tag === "select";
-    if (event.key === "Escape" && state.modal) {
-      actions["close-modal"]();
+    if (state.modal) {
+      const modal = app.querySelector(".modal");
+      if (event.key === "Escape") {
+        event.preventDefault();
+        actions["close-modal"]();
+      } else if (event.key === "Tab" && modal) {
+        const controls = Array.from(modal.querySelectorAll(FOCUSABLE));
+        const first = controls[0], last = controls.at(-1), active = document.activeElement;
+        if (!first || !controls.includes(active) || (event.shiftKey ? active === first : active === last)) {
+          event.preventDefault();
+          ((event.shiftKey ? last : first) || modal).focus();
+        }
+      } else if (modal && !modal.contains(event.target) && ["Enter", " "].includes(event.key)) {
+        event.preventDefault();
+      }
       return;
     }
-    if (typing || state.modal || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (typing || event.ctrlKey || event.metaKey || event.altKey ||
+        (tag === "button" && ["Enter", " "].includes(event.key))) return;
     const round = state.view === "match" ? state.round : null;
     if (state.view === "result" && event.key === "Enter") {
       event.preventDefault();
