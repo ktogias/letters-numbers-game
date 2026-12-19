@@ -24,10 +24,10 @@ x-project-knowledge:
 ## Context
 
 The owner wants grades Γ΄–Δ΄ to be able to play if they want to, or when the
-older grades do not provide enough teams (2026-11-26). The research estimates
-one school year at about 0.4–0.56 standard deviations in mathematics (US norm
-data), so Γ΄ against Στ΄ is roughly three years apart: a same-draw duel would
-be one-sided.
+older grades do not provide enough teams (2026-11-26). The report cites US
+mathematics norms for the Δ΄–Στ΄ transitions. They motivate same-grade pairing.
+The same-draw disadvantage for Γ΄ against Στ΄ is an inference, and the class
+practice is the basis for setting any head start.
 
 ## Decision
 

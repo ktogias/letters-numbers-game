@@ -22,7 +22,8 @@ x-project-knowledge:
 1. Large type and high contrast on a dark background; team colours blue and
    orange with fixed left/right positions; valid/invalid shown with ✓/✗ and
    words, never colour alone.
-2. Each screen fits a 16:9 display without scrolling at 1600×900.
+2. Standard game screens, including the 16-team bracket and the settings
+   dialog, fit a 16:9 display at 1600×900. Long or unusual text can wrap.
 3. Always visible during a match: team names, scores, stage (e.g. semi-final),
    round number and round type, and which team chooses.
 4. Countdown timer with a ring, warning colour in the last 10 seconds, ticks in
@@ -35,5 +36,5 @@ x-project-knowledge:
 
 ## Evidence
 
-Manual headless-Chrome walk-through on 2026-11-26 (all screens 900 px high at
-1600×900, no console errors). Not yet automated.
+Display and browser behaviour are verified on the offline entry point. The
+repository currently declares Node suites for logic and data integrity.

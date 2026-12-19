@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: Child-friendly default parameters
-description: Defaults for pupils aged 10–12 are 9 letters with at least 4 vowels and 4 consonants, 60 s for letters, 90 s for numbers, targets 101–500 reachable within 3 operations, and every valid answer scoring; presets cover Δ΄, the final and a practice round; all are configurable.
+description: Defaults for Ε΄–Στ΄ are 9 letters with at least 4 vowels and 4 consonants, 60 s for letters, 90 s for numbers, and six numbers with targets 101–500 reachable within 3 operations. Presets cover Γ΄, Δ΄, Ε΄–Στ΄, the final and practice.
 status: draft
 generated:
   by: claude/claude-opus-5-5
@@ -35,11 +35,12 @@ half of the draws, against about 61–63 % for 100–500.
 |---|---|---|
 | Letters per round | 9 | 6–10 |
 | Minimum vowels / consonants | 4 / 4 | 1–6 / 1–7 |
+| Numbers per round | 6 | 4–6 |
 | Thinking time, letters | 60 s | 10–180 s |
 | Thinking time, numbers | 90 s | 10–180 s |
-| Target range | 101–500 | 10–999 |
+| Target range | 101–500 | Lower bound 10–999, upper bound 20–999, lower bound strictly below upper bound |
 | Max operations for the target | 3 (always exactly reachable) | 1–5 |
-| Scoring | every valid answer scores | or classic: only the best |
+| Regular-round scoring | each valid answer eligible | Own score or classic, which restricts scoring to the best answers |
 
 Presets in the settings dialog (from the research report's parameter table):
 
@@ -61,6 +62,10 @@ best words (simulation on el_GR), hence 4 / 4.
 
 ## Consequences
 
-- Every numbers round has a reachable exact answer of at most 3 steps.
-- Matches are less zero-sum; the better answer still earns more points.
+- Every displayed target has an exact answer within the configured maximum,
+  which defaults to 3 operations. If no target is found within the draw retry
+  budget, the presenter can retry or change the settings before drawing again.
+- In own scoring, teams can both earn points. In numbers, distances in the
+  same tier earn the same points. A tiebreak uses the separate rule in
+  [matches and tournament](../requirements/matches-and-tournament.md).
 - The owner should confirm the defaults after a rehearsal with the testers.

@@ -1,0 +1,93 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const vm = require("node:vm");
+const tournament = require("../../src/tournament.js");
+
+const root = path.resolve(__dirname, "../..");
+const index = fs.readFileSync(path.join(root, "index.html"), "utf8");
+const scripts = Array.from(index.matchAll(/<script src="([^"]+)"><\/script>/g), ([, relative]) => {
+  const filename = path.join(root, relative);
+  return new vm.Script(fs.readFileSync(filename, "utf8"), { filename });
+});
+
+test("the offline reveal scores answers and filters suggestions on new and restored rounds", () => {
+  const tiles = [..."ΥΥΡΟΟΩΔΦΠ"];
+  let saved = JSON.stringify({
+    view: "match",
+    settings: { sound: false, title: "Λεξάριθμοι" },
+    match: tournament.createMatch(["Όρκες", "Φλαμίνγκο"], "short"),
+    round: {
+      type: "letters",
+      phase: "answers",
+      tiles,
+      answers: ["ΔΩΡΟΥ", "ΥΔΩΡ"],
+      results: null,
+      overrides: [null, null],
+      recorded: false,
+    },
+  });
+  const handlers = {};
+  const app = {
+    innerHTML: "",
+    querySelector: () => null,
+    addEventListener(name, handler) { handlers[name] = handler; },
+  };
+  function openGame() {
+    const document = {
+      title: index.match(/<title>([^<]+)<\/title>/)[1].replaceAll("&amp;", "&"),
+      getElementById: () => app,
+      addEventListener() {},
+    };
+    const globals = {
+      document,
+      localStorage: {
+        getItem: () => saved,
+        setItem(_key, value) { saved = value; },
+      },
+    };
+    globals.window = globals;
+    const context = vm.createContext(globals);
+    for (const script of scripts) script.runInContext(context);
+    return document;
+  }
+
+  assert.match(index, /<title>Γράμματα &amp; Αριθμοί<\/title>/);
+  assert.equal(openGame().title, "Γράμματα & Αριθμοί");
+  const oldDefault = JSON.parse(saved);
+  oldDefault.settings.title = "Λέξεις & αριθμοί";
+  saved = JSON.stringify(oldDefault);
+  assert.equal(openGame().title, "Γράμματα & Αριθμοί");
+
+  const restoredMatch = saved;
+  saved = null;
+  assert.equal(openGame().title, "Γράμματα & Αριθμοί");
+  assert.match(app.innerHTML, /Γράμματα &amp; Αριθμοί/);
+  saved = restoredMatch;
+  openGame();
+  assert.doesNotMatch(app.innerHTML, /Προτάσεις λέξεων/);
+  handlers.click({
+    target: { closest: () => ({ dataset: { action: "reveal" } }) },
+    preventDefault() {},
+  });
+  assert.match(app.innerHTML, /Προτάσεις λέξεων/);
+  assert.match(app.innerHTML, /δώρου<span/);
+  assert.match(app.innerHTML, /Παλιά λέξη για το νερό/);
+  const after = JSON.parse(saved);
+  assert.deepEqual(after.match.scores, [5, 4]);
+
+  after.round.best = ["ΠΟΡΔΟΥ", "ΦΟΥΡΟΥ"];
+  saved = JSON.stringify(after);
+  openGame();
+  assert.match(app.innerHTML, /δώρου<span/);
+  assert.doesNotMatch(app.innerHTML, /ΠΟΡΔΟΥ|ΦΟΥΡΟΥ/);
+
+  after.round.tiles = [..."ΥΥΩΦΦΞΨ"];
+  after.settings.title = "Τελικός του σχολείου";
+  saved = JSON.stringify(after);
+  assert.equal(openGame().title, "Τελικός του σχολείου");
+  assert.match(app.innerHTML, /Δεν υπάρχει πρόταση για αυτά τα γράμματα/);
+});

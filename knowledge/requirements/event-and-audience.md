@@ -21,24 +21,25 @@ Owner statements (2026-11-26):
 
 - Christmas celebration and fair of the Parents' Association, usually near the
   end; about **1 hour** in total.
-- Players: grades **Ε΄ and Στ΄**; Δ΄ may be considered. **One class per grade**,
-  at most 25 pupils each.
+- Main groups are grades **Ε΄ and Στ΄**, one class per grade with up to 25
+  pupils per class. **Γ΄ and Δ΄** may join by choice or if there are too few
+  older teams.
 - On stage: **2 school desks**; each team sits around one desk with sheets of
   paper and pencils.
 - At the side: a **laptop connected to a projector** showing what is needed:
   questions, scores, timers, round, winner.
 - The other pupils and the parents sit in the audience and watch.
 - Until now teams played **in pairs, knockout, up to a final**.
-- Grades **Γ΄ and Δ΄** may also play, if they want to or if there are not
-  enough teams from the older grades (owner, 2026-11-26).
 
 ## Required behaviour
 
-1. A whole session (opening, matches, final, awards) fits in 60 minutes with
-   the default settings.
+1. The organisers choose a running order that fits opening, matches, final
+   and awards in 60 minutes. The app supports larger brackets for other
+   schedules. The event timetable needs a rehearsal.
 2. Teams answer on paper; an operator types the answers. Nothing requires the
    children to touch the laptop.
-3. Rules and parameters suit pupils aged 9–12 and can be changed per event.
+3. Rules and parameters suit the participating primary grades and can be
+   changed per event.
 4. The audience can follow every step on the projector and play along.
 
 ## Recommendations adopted as defaults (to be confirmed by the owner)
@@ -49,8 +50,8 @@ From the [setup research report](../sources/setup-research-report.md):
   one against one); teams of **4** per desk, 3 or 5 to absorb odd numbers.
 - The stage is voluntary, the game is for everyone: a practice lesson in class
   the week before, play-along sheets in the audience.
-- Matches are always between teams of the **same grade**; Δ΄ only plays Δ΄,
-  with its own preset. The same applies to Γ΄; see
+- Prefer matches between teams of the **same grade**, using that grade's
+  preset. See
   [decision 0006](../decisions/0006-younger-grades-and-mixed-grade-matches.md)
   for what to do when same-grade pairs cannot be formed.
 - Recommended shape: a **relay of two mixed houses** (each class split in

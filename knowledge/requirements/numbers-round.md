@@ -1,7 +1,7 @@
 ---
 type: Requirement
 title: Numbers round
-description: The choosing team picks 0–4 large numbers; six numbers and a target that is always exactly reachable within the configured operations are shown; calculations use + − × ÷ with positive whole intermediate results and each number at most once.
+description: The choosing team picks 0–4 large numbers. A successful draw shows 4–6 numbers and an exact target reachable within the operation limit. Calculations use + − × ÷ with positive whole intermediate results and each tile at most once.
 status: draft
 generated:
   by: claude/claude-opus-5-5
@@ -20,17 +20,21 @@ x-project-knowledge:
 ## Required behaviour
 
 1. Pool: small numbers 1–10 (two of each) and large numbers 25, 50, 75, 100.
-   The choosing team picks how many large numbers (0–4); six numbers are drawn.
+   The choosing team picks how many large numbers (0–4). Six numbers are drawn
+   by default, with 4–6 configurable.
 2. The target lies in the configured range (default 101–500) and can always be
    reached **exactly** with at most the configured number of operations
-   (default 3).
+   (default 3). If the retry limit is reached, the presenter sees an error and
+   can draw again or change settings.
 3. A team's answer may be one expression with parentheses or a list of steps
    (`75 + 25 = 100`, one per line); later steps may reuse earlier results.
 4. Every intermediate result must be a positive whole number; each drawn
    number and each step result is used at most once; a wrong stated result is
    reported with the correct value.
-5. Points by distance from the target: exact 10, up to 5 away 7, up to 10 away
-   5. Default "own": every valid answer scores; classic: only the closest.
+5. Regular-round points by distance from the target: exact 10, up to 5 away
+   7, up to 10 away 5, and 0 otherwise. In own scoring, apply the tiers to
+   every valid answer. In classic scoring, apply them only to the closest
+   valid answers. The match tiebreak has its own scoring rule.
 6. After scoring the app shows a solution with the fewest operations.
 
 ## Evidence

@@ -22,6 +22,8 @@ Association. Everything here is `draft` until the accountable owner verifies it.
   - [0004 Child-friendly default parameters](decisions/0004-child-friendly-default-parameters.md)
   - [0005 Pinned runtimes and verification route](decisions/0005-pinned-runtimes-and-verification-route.md)
   - [0006 Younger grades and mixed-grade matches](decisions/0006-younger-grades-and-mixed-grade-matches.md)
+  - [0007 GitHub repository settings](decisions/0007-github-repository-settings.md)
+  - [0008 Curated projector word suggestions](decisions/0008-curated-projector-word-suggestions.md)
 - Sources
   - [Greek Wikipedia article](sources/wikipedia-grammata-kai-arithmoi.md) - Starting point; a stub with no rules.
   - [Setup research report](sources/setup-research-report.md) - Deep research on rules, ages, event design and Greek word games.

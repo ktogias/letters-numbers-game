@@ -28,21 +28,25 @@ commands.
 - [ci/verify](../../ci/verify) is the single entry point. `fast` runs
   `tests/unit`, `regression` runs unit and regression tests. Other suites are
   declared absent and report `SKIP`.
-- On a workstation `ci/verify` enters the project image itself (no network,
-  read-only workspace). In GitHub Actions the workflow runs the image and sets
-  `LNG_VERIFY_IN_RUNTIME=1`.
+- `ci/verify` enters the same project image locally and in GitHub Actions.
+  The container has no network and the workspace mount is read-only. The
+  central policy job also isolates the Gnostoa tool container. It checks both
+  repository image variables against their declarations.
 - The declared image is the platform manifest
   `docker.io/library/node@sha256:12f54cafa58d0e96554ae05871e29663ff7241836377dc9a7916449b8adb062c`
   (Node.js 22 Alpine, linux/amd64), because gnostoa compares the observed
   platform manifest with the declaration.
-- For `adoption-check`, `ci/verify` writes a container runtime observation
-  (manifest, media type, configuration digest, platform).
+- For `adoption-check`, the host adapter uses Docker Buildx and Python 3 to
+  check the raw registry manifest digest and its binding to the entered
+  container configuration. The invocation-bound observation is published
+  atomically alongside the suite evidence.
 - Capabilities `integration`, `smoke`, `extended` and `deployable_artifact`
   are false until a real suite or deployment exists.
 
 ## Consequences
 
-- Docker is needed for authoritative local runs; `LNG_VERIFY_IN_RUNTIME=1`
-  gives quick host runs that are not evidence.
+- Local OCI suite runs require Docker. `LNG_VERIFY_IN_RUNTIME=1` is available
+  for quick feedback from host Node.js. The optional Git hooks have a
+  30-second budget and use only a cached image.
 - Updating Node.js means a reviewed change to the manifest and the GitHub
   variable `PROJECT_VERIFICATION_IMAGE` together.

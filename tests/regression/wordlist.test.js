@@ -8,6 +8,7 @@ const path = require("node:path");
 const greek = require("../../src/greek.js");
 const letters = require("../../src/letters.js");
 const { createDictionary } = require("../../src/dictionary.js");
+const projectorWords = require("../../data/projector-words-el.js");
 
 const ROOT = path.resolve(__dirname, "../..");
 const WORDS_FILE = path.join(ROOT, "data", "words-el.js");
@@ -43,6 +44,35 @@ test("the list is large enough and contains everyday words", () => {
 test("proper nouns and words longer than ten letters are excluded", () => {
   for (const word of ["ΑΘΗΝΑ", "ΑΑΧΕΝ", "ΑΖΤΕΚΟΙ"]) assert.equal(dict.has(word), false, word);
   assert.equal(dict.has(greek.normalize("ακυμάτιστους")), false); // 12 letters
+});
+
+test("projector forms are distinct dictionary words and explanations are readable", () => {
+  const keys = new Set();
+  for (const word of projectorWords.common.concat(Object.keys(projectorWords.explained))) {
+    const key = greek.normalize(word);
+    assert.ok(dict.has(key), word);
+    assert.ok(!keys.has(key), word);
+    assert.equal(word, word.normalize("NFC").toLocaleLowerCase("el"), word);
+    keys.add(key);
+  }
+  for (const [word, explanation] of Object.entries(projectorWords.explained)) {
+    assert.ok(explanation.trim() && !/[<>\n]/.test(explanation), word);
+  }
+});
+
+test("the reported draw suggests familiar forms without changing dictionary answers", () => {
+  const tiles = [..."ΥΥΡΟΟΩΔΦΠ"];
+  const suggest = letters.createProjectorSuggestions(projectorWords, dict);
+  const suggestions = suggest(tiles, 5);
+  assert.equal(suggestions[0].word, "δώρου");
+  assert.ok(suggestions.some(({ word }) => word === "δώρο"));
+  assert.ok(suggestions.some(({ word, explanation }) => word === "ύδωρ" && explanation.includes("νερό")));
+  for (const word of ["ΦΡΟΥΔΟΥ", "ΟΔΥΡΟΥ", "ΠΟΡΔΟΥ", "ΠΟΥΡΟΥ", "ΦΟΥΡΟΥ"]) {
+    assert.ok(suggestions.every((entry) => greek.normalize(entry.word) !== word), word);
+  }
+  for (const word of ["ΔΩΡΟΥ", "ΥΔΩΡ", "ΦΡΟΥΔΟΥ"]) {
+    assert.equal(letters.checkWord(word, tiles, dict).status, "valid");
+  }
 });
 
 test("the licence notice for the derived word list is present", () => {

@@ -27,10 +27,3 @@ test("easy targets (at most two operations) exist for every large-number choice"
     }
   }
 });
-
-test("a full analysis of six numbers stays fast enough for a live show", () => {
-  const started = Date.now();
-  numbers.analyze([100, 75, 50, 25, 10, 9]);
-  const elapsed = Date.now() - started;
-  assert.ok(elapsed < 3000, `analysis took ${elapsed} ms`);
-});

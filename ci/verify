@@ -4,10 +4,9 @@
 #   ./ci/verify {fast|regression|integration|smoke|extended|release}
 #
 # By default the suite runs inside the pinned project runtime declared in
-# .knowledge/verification.yaml (runtime.image), entered with Docker. The CI
-# workflow, which already runs inside that image, sets LNG_VERIFY_IN_RUNTIME=1
-# and the suite runs directly. Setting it locally runs the suite with the host
-# Node.js: quick feedback, but not the authoritative runtime.
+# .knowledge/verification.yaml (runtime.image), entered with Docker. Setting
+# LNG_VERIFY_IN_RUNTIME=1 locally runs the suite with the host Node.js for quick
+# feedback. The local Git hooks use LNG_VERIFY_USE_CACHED_IMAGE=1 to avoid pulls.
 #
 # When gnostoa `adoption-check` invokes this adapter it sets
 # GNOSTOA_ADOPTION_OBSERVATION_PATH and GNOSTOA_ADOPTION_INVOCATION_BINDING;
@@ -24,6 +23,7 @@ usage() {
   exit 2
 }
 
+[ "$#" -eq 1 ] || usage
 case "${suite}" in
   fast|regression) ;;
   integration|smoke|extended|release)
@@ -66,11 +66,12 @@ if ! command -v docker >/dev/null 2>&1; then
   exit 127
 fi
 
-if ! docker image inspect "${image}" >/dev/null 2>&1; then
-  docker pull --quiet "${image}" >/dev/null
-fi
+pull_policy=missing
+if [ "${LNG_VERIFY_USE_CACHED_IMAGE:-}" = "1" ]; then pull_policy=never; fi
 
 container=$(docker create \
+  --pull "${pull_policy}" \
+  --platform linux/amd64 \
   --env LNG_VERIFY_IN_RUNTIME=1 \
   --network none \
   --read-only \
@@ -83,7 +84,9 @@ container=$(docker create \
 cleanup() {
   docker rm --force "${container}" >/dev/null 2>&1 || true
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 status=0
 docker start --attach "${container}" || status=$?
@@ -91,51 +94,65 @@ docker start --attach "${container}" || status=$?
 # --- Runtime observation for gnostoa adoption-check ------------------------
 
 write_observation() {
-  observation_path="$1"
-  binding="$2"
-  config_digest=$(docker inspect --format '{{.Image}}' "${container}")
-  platform_os=$(docker image inspect --format '{{.Os}}' "${image}")
-  platform_arch=$(docker image inspect --format '{{.Architecture}}' "${image}")
-  manifest_digest="sha256:${image##*@sha256:}"
-  raw_manifest=$(docker buildx imagetools inspect --raw "${image}" | tr -d ' \n\t\r')
-  manifest_media_type=$(printf '%s' "${raw_manifest}" | sed -n 's/^{[^{]*"mediaType":"\([^"]*\)".*/\1/p')
-  manifest_config=$(printf '%s' "${raw_manifest}" | sed -n 's/.*"config":{[^}]*"digest":"\(sha256:[0-9a-f]*\)".*/\1/p')
-  if [ "${manifest_config}" != "${config_digest}" ]; then
-    echo "ERROR: entered container configuration ${config_digest} does not match manifest configuration ${manifest_config}" >&2
-    return 1
-  fi
-  directory=$(dirname -- "${observation_path}")
-  temporary=$(mktemp "${directory}/.observation.XXXXXX")
-  cat >"${temporary}" <<JSON
-{
+  configuration=$(docker container inspect --format '{{.Image}}' "${container}") || return
+  platform=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "${configuration}") || return
+  docker buildx imagetools inspect --raw "${image}" | python3 -c '
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+suite, container, expected_digest, configuration, platform = sys.argv[1:]
+raw = sys.stdin.buffer.read()
+manifest_digest = "sha256:" + hashlib.sha256(raw).hexdigest()
+if manifest_digest != expected_digest:
+    sys.exit("ERROR: registry manifest bytes do not match the project image digest")
+manifest = json.loads(raw)
+media_type = manifest.get("mediaType")
+if media_type not in {
+    "application/vnd.oci.image.manifest.v1+json",
+    "application/vnd.docker.distribution.manifest.v2+json",
+} or manifest.get("config", {}).get("digest") != configuration:
+    sys.exit("ERROR: platform manifest does not bind the entered configuration")
+
+platform_os, platform_arch = platform.split("/")
+observation = {
   "schema": "gnostoa-project-runtime-observation/v1",
-  "suite": "${suite}",
-  "invocation_binding": "${binding}",
+  "suite": suite,
+  "invocation_binding": os.environ["GNOSTOA_ADOPTION_INVOCATION_BINDING"],
   "route_kind": "container",
   "runtime_identity": [
     {
       "kind": "oci-platform-manifest",
       "role": "suite-runtime",
-      "subject": "docker-container:${container}",
+      "subject": f"docker-container:{container}",
       "value": {
-        "manifest_digest": "${manifest_digest}",
-        "manifest_media_type": "${manifest_media_type}",
-        "configuration_digest": "${config_digest}",
-        "platform": {"os": "${platform_os}", "architecture": "${platform_arch}"}
+        "manifest_digest": manifest_digest,
+        "manifest_media_type": media_type,
+        "configuration_digest": configuration,
+        "platform": {"os": platform_os, "architecture": platform_arch},
       },
-      "measurement": {"method": "entered-container-platform-manifest-config-v1"}
+      "measurement": {"method": "entered-container-platform-manifest-config-v1"},
     }
   ],
-  "origin": {"kind": "project-adapter", "entry": "./ci/verify"}
+  "origin": {"kind": "project-adapter", "entry": "./ci/verify"},
 }
-JSON
-  # Install without replacing an existing sidecar.
-  ln "${temporary}" "${observation_path}"
-  rm -f "${temporary}"
+path = Path(os.environ["GNOSTOA_ADOPTION_OBSERVATION_PATH"])
+with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent) as output:
+    json.dump(observation, output)
+    output.flush()
+    os.link(output.name, path)
+' "${suite}" "${container}" "${image##*@}" "${configuration}" "${platform}"
 }
 
 if [ -n "${GNOSTOA_ADOPTION_OBSERVATION_PATH:-}" ] && [ -n "${GNOSTOA_ADOPTION_INVOCATION_BINDING:-}" ]; then
-  write_observation "${GNOSTOA_ADOPTION_OBSERVATION_PATH}" "${GNOSTOA_ADOPTION_INVOCATION_BINDING}" || status=1
+  started_at=$(docker container inspect --format '{{.State.StartedAt}}' "${container}") || started_at=
+  case "${started_at}" in
+    ""|0001-*) ;;  # Docker did not start the suite container.
+    *) write_observation || echo "ERROR: project runtime observation could not be written" >&2 ;;
+  esac
 fi
 
 exit "${status}"

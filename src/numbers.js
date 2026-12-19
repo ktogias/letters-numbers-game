@@ -27,7 +27,7 @@
     targetMax: 500,
     /** Upper bound on the operations needed for the chosen target (1..5). */
     maxOperations: 3,
-    /** "own": every valid answer scores by its distance; "closest": only the closest scores. */
+    /** "own", "closest", or "tiebreak" for a match decider. */
     scoring: "own",
     /** Points by distance from the target: [maxDistance, points] pairs. */
     tiers: Object.freeze([
@@ -225,11 +225,8 @@
       } else if (OPERATOR_ALIASES.has(ch)) {
         tokens.push({ type: "op", value: OPERATOR_ALIASES.get(ch) });
         i += 1;
-      } else if (ch === "(" || ch === "[") {
-        tokens.push({ type: "(" });
-        i += 1;
-      } else if (ch === ")" || ch === "]") {
-        tokens.push({ type: ")" });
+      } else if ("()[]".includes(ch)) {
+        tokens.push({ type: ch });
         i += 1;
       } else {
         throw new CalcError("syntax", `Άγνωστο σύμβολο «${ch}».`);
@@ -250,11 +247,12 @@
         pos += 1;
         return { kind: "num", value: t.value };
       }
-      if (t.type === "(") {
+      if (t.type === "(" || t.type === "[") {
         pos += 1;
         const node = expression();
-        if (!peek() || peek().type !== ")") {
-          throw new CalcError("syntax", "Λείπει μια παρένθεση.");
+        const closing = t.type === "(" ? ")" : "]";
+        if (peek()?.type !== closing) {
+          throw new CalcError("syntax", `Χρειάζεται «${closing}» για να κλείσει το «${t.type}».`);
         }
         pos += 1;
         return node;
@@ -383,7 +381,8 @@
    * Award a numbers round. `results` holds one checkCalculation() result (or
    * null) per team. With scoring "own" every valid answer scores by its
    * distance; with "closest" only the closest valid answer scores (equal
-   * distances both score).
+   * distances both score). A tiebreak awards one point for a unique nearest
+   * valid answer at any distance.
    */
   function awardNumbers(results, target, rules) {
     const scoring = (rules && rules.scoring) || DEFAULT_RULES.scoring;
@@ -392,15 +391,14 @@
         res && res.ok ? pointsForDistance(Math.abs(res.value - target), rules) : 0
       );
     }
-    let best = Infinity;
-    for (const res of results) {
-      if (res && res.ok) best = Math.min(best, Math.abs(res.value - target));
+    const distances = results.map((res) => res && res.ok ? Math.abs(res.value - target) : Infinity);
+    const best = Math.min(...distances);
+    if (!Number.isFinite(best)) return results.map(() => 0);
+    if (scoring === "tiebreak") {
+      const unique = distances.indexOf(best) === distances.lastIndexOf(best);
+      return distances.map((distance) => unique && distance === best ? 1 : 0);
     }
-    return results.map((res) => {
-      if (!res || !res.ok) return 0;
-      const distance = Math.abs(res.value - target);
-      return distance === best ? pointsForDistance(distance, rules) : 0;
-    });
+    return distances.map((distance) => distance === best ? pointsForDistance(best, rules) : 0);
   }
 
   return Object.freeze({

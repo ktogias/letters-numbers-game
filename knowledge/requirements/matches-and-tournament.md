@@ -22,17 +22,19 @@ x-project-knowledge:
 1. Match formats: short (letters, numbers), standard (letters, letters,
    numbers, the repeating block of the 1976–81 Greek show), final (standard
    twice), and free play where the presenter picks every round and nobody wins.
-2. A match tied after its rounds continues with numbers rounds until one team
-   leads.
+2. A match tied after its regular rounds continues with numbers rounds. The
+   uniquely closest valid answer earns one point and wins. Equal distances or
+   two invalid or missing answers lead to another round.
 3. The presenter can undo the last round and correct a score by ±1.
 4. Each team may get a head start ("αβάντζ", starting points) for a match or
    for all its bracket matches; it is shown next to the team name and is not
    removed by undo.
-5. Knockout bracket for 2–16 teams, paired in the order entered; byes go to the
-   first teams and are spread so that a team with a bye meets the winner of a
-   played match. The last round uses the final format.
-6. All state (settings, bracket, current match and round, judge-accepted words)
-   is saved in the browser so a reload during the event loses nothing.
+5. Knockout bracket for 2–16 teams. Byes go to the first teams and are spread
+   so that a team with a bye meets a first-round winner when possible.
+   Remaining teams are paired in entry order. The last round uses the selected
+   final format.
+6. With browser storage available, settings, bracket, current match and round,
+   active countdown deadline and judge-accepted words survive a reload.
 
 ## Evidence
 

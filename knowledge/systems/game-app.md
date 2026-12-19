@@ -38,13 +38,16 @@ and under Node.js tests; the user interface is one module.
 
 | Module | Responsibility |
 |---|---|
+| [index.html](../../index.html), [src/style.css](../../src/style.css) | Offline browser entry point and projector layout |
+| [src/random.js](../../src/random.js) | Random draws and seeded random source for deterministic tests |
 | [src/greek.js](../../src/greek.js) | Normalisation (no accents, final sigma), vowels and consonants |
-| [src/letters.js](../../src/letters.js) | Letter bags, minimum vowels/consonants, word check, longest words, scoring, display blocklist |
+| [src/letters.js](../../src/letters.js) | Letter bags, minimum vowels/consonants, word check, scoring, projector suggestions |
 | [src/numbers.js](../../src/numbers.js) | Number draw, exhaustive solver, exactly reachable targets, calculation checker, scoring |
 | [src/tournament.js](../../src/tournament.js) | Match formats, rounds, tiebreak, knockout bracket with byes |
 | [src/dictionary.js](../../src/dictionary.js) | Word set plus words accepted by the judge |
 | [src/app.js](../../src/app.js) | Presenter/projector UI, timer, sounds, keyboard shortcuts, localStorage persistence |
 | [data/words-el.js](../../data/words-el.js) | Generated word list, built by [tools/build-wordlist.py](../../tools/build-wordlist.py) |
+| [data/projector-words-el.js](../../data/projector-words-el.js) | Approved spellings and plain Greek explanations for automatic projector suggestions |
 
 ## Evidence
 
@@ -54,7 +57,7 @@ and under Node.js tests; the user interface is one module.
   [tournament](../../tests/unit/tournament.test.js).
 - Regression tests: [word list](../../tests/regression/wordlist.test.js)
   integrity and [numbers properties](../../tests/regression/numbers-properties.test.js)
-  (solver/checker agreement, performance bound).
+  (seeded solver/checker agreement and target constraints).
 - Run through [ci/verify](../../ci/verify).
 
 ## Open questions

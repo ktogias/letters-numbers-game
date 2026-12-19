@@ -15,6 +15,8 @@ x-project-knowledge:
       target: /decisions/0003-greek-word-list-from-hunspell.md
     - kind: governed-by
       target: /decisions/0004-child-friendly-default-parameters.md
+    - kind: governed-by
+      target: /decisions/0008-curated-projector-word-suggestions.md
 ---
 
 # Letters round
@@ -27,21 +29,29 @@ x-project-knowledge:
 2. The app refuses a call that would make the minimum number of vowels or
    consonants unreachable (defaults: 4 and 4).
 3. Letters come from two finite bags (vowels, consonants) drawn without
-   replacement within a round; rare letters are possible but rare.
+   replacement within a round, including after reload. The code defines each
+   letter's tile multiplicity.
 4. After the thinking time each team's word is checked:
    - only Greek letters, no accents or diaeresis needed, final sigma = sigma;
    - each tile used at most as many times as it appears;
-   - the word appears in the word list in any inflected form; proper nouns,
-     acronyms and abbreviations are not in the list.
-5. The judge can accept a word missing from the list or reject a listed word;
-   accepted words stay accepted for the rest of the session.
+   - dictionary forms in any case or number and conjugated verbs are
+     eligible. Proper nouns, including names of people and places, acronyms
+     and abbreviations are excluded. The judge resolves ambiguous entries
+     missed by the lexical filter.
+5. The judge can accept a formable word missing from the list or reject a
+   listed answer. An answer edit clears its provisional ruling. Accepted
+   words are remembered for later rounds once scoring is revealed.
 6. Scoring (default "own"): every valid word scores one point per letter;
    using all letters doubles it. The classic alternative scores only the
    longest valid word (ties both score).
-7. After scoring the app shows the longest possible words, never showing a
-   vulgar or offensive word as a suggestion.
+7. After scoring, the app shows formable, approved word forms from the
+   [projector list](../../data/projector-words-el.js). Familiar words appear
+   first, then any less familiar words with short Greek explanations. Each
+   group is ordered longest first. The list can be shorter than the
+   configured maximum, including empty.
 
 ## Evidence
 
 [tests/unit/greek-letters.test.js](../../tests/unit/greek-letters.test.js),
-[tests/regression/wordlist.test.js](../../tests/regression/wordlist.test.js).
+[tests/regression/wordlist.test.js](../../tests/regression/wordlist.test.js),
+[tests/regression/projector-reveal.test.js](../../tests/regression/projector-reveal.test.js).

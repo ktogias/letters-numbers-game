@@ -17,6 +17,8 @@ x-project-knowledge:
       target: /systems/game-app.md
     - kind: governed-by
       target: /decisions/0001-bootstrap-baseline-with-gnostoa.md
+    - kind: governed-by
+      target: /decisions/0007-github-repository-settings.md
     - kind: references
       target: /requirements/event-and-audience.md
     - kind: derived-from
@@ -40,7 +42,7 @@ of any television show.
 ## Scope
 
 - Greek language, for pupils of grades Ε΄ and Στ΄ (one class of at most 25 per
-  grade), with grade Δ΄ as an option. See
+  grade), with Γ΄ and Δ΄ as options. See
   [event and audience](requirements/event-and-audience.md).
 - One laptop with a projector, operated by an adult; teams work on paper.
 - Works offline: open `index.html` in a browser.
@@ -50,8 +52,18 @@ of any television show.
 - No online multiplayer, accounts or data about children.
 - No recorded music or imagery from any television programme.
 
+## Source authority
+
+Owner-confirmed constraints govern event intent. Owner-reviewed decisions and
+requirements govern the desired application behaviour. Code, executable tests
+and provider observations show current behaviour and configuration. Conflicts
+between intent and current behaviour are recorded and corrected through change
+control. The setup research and Wikipedia are background sources for draft
+claims. See [the decision index](index.md) for the applicable records.
+
 ## Open questions
 
 - Who besides the owner will maintain the repository after the event?
-- Repository host owner and visibility (pending owner decision).
+- GitHub branch protection and the published candidate run are pending. See
+  [decision 0007](decisions/0007-github-repository-settings.md).
 - Licence for the application code (the word list keeps its MPL/GPL/LGPL terms).

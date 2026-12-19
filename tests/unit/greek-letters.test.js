@@ -45,6 +45,17 @@ test("a bag is drawn without replacement until it refills", () => {
   assert.ok(["Α", "Ε"].includes(bag.draw()));
 });
 
+test("restoring a partial draw consumes the already drawn tiles", () => {
+  const source = letters.createLetterSource({
+    vowelTiles: { Α: 2, Ε: 1 },
+    consonantTiles: { Β: 1, Γ: 1 },
+    picked: ["Α", "Β", "Α"],
+    rng: () => 0,
+  });
+  assert.equal(source.drawVowel(), "Ε");
+  assert.equal(source.drawConsonant(), "Γ");
+});
+
 test("allowedKinds keeps the minimum vowels and consonants reachable", () => {
   const rules = { total: 9, minVowels: 3, minConsonants: 4 };
   // 5 consonants picked, 4 slots left, 3 vowels still needed: both allowed.
@@ -110,11 +121,18 @@ test("default scoring: every valid word scores its own length", () => {
   assert.deepEqual(letters.awardLetters([null, valid(3)], { total: 9 }), [0, 3]);
 });
 
-test("unsuitable words are never offered as the best word", () => {
-  assert.equal(letters.isFitForDisplay("ΠΟΥΤΑΝΑ"), false);
-  assert.equal(letters.isFitForDisplay("ΜΑΛΑΚΑΣ"), false);
-  assert.equal(letters.isFitForDisplay("ΣΚΑΤΑ"), false);
-  assert.equal(letters.isFitForDisplay("ΚΑΛΗΜΕΡΑ"), true);
-  const best = letters.findLongestWords([..."ΠΟΥΤΑΝΑΕΣ"], ["ΠΟΥΤΑΝΑ", "ΠΑΝΤΟΥ"], 5, letters.isFitForDisplay);
-  assert.deepEqual(best, ["ΠΑΝΤΟΥ"]);
+test("projector suggestions show only approved forms, with everyday words first", () => {
+  const dict = createDictionary("ΔΩΡΟ\nΔΩΡΟΥ\nΥΔΩΡ\nΦΡΟΥΔΟΥ\nΠΟΡΔΟΥ\nΠΟΡΟ");
+  const suggest = letters.createProjectorSuggestions({
+    common: ["δώρο", "δώρου", "πυρ", "πόρο"],
+    explained: { ύδωρ: "Παλιά λέξη για το νερό." },
+  }, dict);
+  const tiles = [..."ΥΥΡΟΟΩΔΦΠ"];
+  const suggestions = suggest(tiles, 5);
+  assert.deepEqual(suggestions.map((entry) => entry.word), ["δώρου", "δώρο", "πόρο", "ύδωρ"]);
+  assert.equal(suggestions.at(-1).explanation, "Παλιά λέξη για το νερό.");
+  assert.deepEqual(suggest(tiles, 1).map((entry) => entry.word), ["δώρου"]);
+  assert.deepEqual(suggest([..."ΠΟΡΔΟΥ"], 5).map((entry) => entry.word), ["πόρο"]);
+  assert.deepEqual(suggest([..."ΦΦΦΥΥ"], 5), []);
+  assert.equal(letters.checkWord("ΦΡΟΥΔΟΥ", tiles, dict).status, "valid");
 });

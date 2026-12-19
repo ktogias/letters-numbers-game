@@ -17,6 +17,7 @@
   const LETTERS = "letters";
   const NUMBERS = "numbers";
   const BYE = "BYE";
+  const MAX_TEAMS = 16;
 
   const FORMATS = Object.freeze({
     short: Object.freeze({ id: "short", label: "Σύντομο", rounds: Object.freeze([LETTERS, NUMBERS]) }),
@@ -83,8 +84,8 @@
   }
 
   /** The team that picks letters / large numbers this round (alternates). */
-  function chooserOf(match) {
-    return match.history.length % 2;
+  function chooserOf(match, recorded = false) {
+    return (match.history.length - Number(recorded)) % 2;
   }
 
   function recordRound(match, entry) {
@@ -133,7 +134,7 @@
   /**
    * Single-elimination bracket. Teams are paired in the order given; when the
    * number of teams is not a power of two, the first teams get byes, spread
-   * so that a team with a bye meets the winner of a played match.
+   * so that a team with a bye meets a first-round winner when possible.
    */
   function createBracket(teamNames, options) {
     const kept = teamNames
@@ -141,7 +142,7 @@
       .filter((t) => t.name);
     const names = kept.map((t) => t.name);
     if (names.length < 2) throw new Error("Χρειάζονται τουλάχιστον 2 ομάδες.");
-    if (names.length > 16) throw new Error("Το πολύ 16 ομάδες.");
+    if (names.length > MAX_TEAMS) throw new Error(`Το πολύ ${MAX_TEAMS} ομάδες.`);
     const opts = Object.assign({ matchFormat: "standard", finalFormat: "final" }, options);
     const headStarts = kept.map((t) => Math.max(0, Math.round(Number((opts.headStarts || [])[t.i]) || 0)));
     const size = nextPowerOfTwo(names.length);
@@ -245,6 +246,7 @@
     LETTERS,
     NUMBERS,
     BYE,
+    MAX_TEAMS,
     FORMATS,
     formatById,
     isOpenEnded,

@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: Greek word list from Hunspell el_GR
-description: Words are checked against a normalised list derived from Hunspell el_GR 0.9 (313,699 words of 2–10 letters, no proper nouns or abbreviations), redistributed in its own file under the dictionary's MPL 1.1 / GPL 2.0 / LGPL 2.1 terms.
+description: Words are checked against 313,699 normalised 2–10-letter entries from Hunspell el_GR 0.9. The generator filters capitalised entries and vowel-less forms, and the derived list carries the upstream licence notice.
 status: draft
 generated:
   by: claude/claude-opus-5-5
@@ -35,9 +35,11 @@ MPL 1.1 / GPL 2.0+ / LGPL 2.1+ and available as the `hunspell-el` package.
 - The derived list stays a separate file with its notice and change list in
   [data/LICENSE-words-el.txt](../../data/LICENSE-words-el.txt), so the
   application code can carry its own licence.
-- Judge decisions override the list for the session.
-- Suggestions shown on the projector pass a broad display blocklist; answers
-  are still judged against the full list.
+- The judge can reject a listed answer for the round and admit a formable
+  unlisted word. An admission takes effect for later rounds when scoring is
+  revealed.
+- Current projector suggestions use the set of forms described in
+  [decision 0008](0008-curated-projector-word-suggestions.md).
 
 ## Consequences
 
@@ -45,4 +47,8 @@ MPL 1.1 / GPL 2.0+ / LGPL 2.1+ and available as the `hunspell-el` package.
   wrong (ι/η/υ, ο/ω) are rejected, which matches school spelling.
 - Common words written with a capital in el_GR (for example Χριστούγεννα) are
   missing; the judge can accept them.
+- Capitalisation and vowel filtering are heuristics. The judge rules on
+  ambiguous names and abbreviations.
+- The generated header records the input SHA-256. With that input, the
+  generator reproduces the checked-in bytes.
 - The full MPL 1.1 text is kept in [data/MPL-1.1.txt](../../data/MPL-1.1.txt).

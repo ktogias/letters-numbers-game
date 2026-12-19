@@ -18,7 +18,7 @@
 
   /*
    * Tile counts for the two bags. They follow the letter frequencies of the
-   * Greek word list (see knowledge/decisions/0004-letter-distribution.md),
+   * Greek word list (see knowledge/requirements/letters-round.md),
    * rounded, with rare letters kept at one or two tiles so that every letter
    * can appear but seldom does.
    */
@@ -48,9 +48,13 @@
   }
 
   /** A bag that is drawn without replacement and refilled when empty. */
-  function createBag(counts, rng) {
+  function createBag(counts, rng, picked = []) {
     const full = expandTiles(counts);
     let remaining = random.shuffle(rng, full);
+    for (const tile of picked) {
+      const index = remaining.indexOf(tile);
+      if (index !== -1) remaining.splice(index, 1);
+    }
     return {
       draw() {
         if (remaining.length === 0) remaining = random.shuffle(rng, full);
@@ -65,10 +69,12 @@
   function createLetterSource(options) {
     const opts = options || {};
     const rng = opts.rng || random.system;
-    const vowels = createBag(opts.vowelTiles || DEFAULT_VOWEL_TILES, rng);
+    const picked = opts.picked || [];
+    const vowels = createBag(opts.vowelTiles || DEFAULT_VOWEL_TILES, rng, picked);
     const consonants = createBag(
       opts.consonantTiles || DEFAULT_CONSONANT_TILES,
-      rng
+      rng,
+      picked
     );
     return {
       drawVowel: () => vowels.draw(),
@@ -139,27 +145,6 @@
     return { status: "valid", word, length: word.length };
   }
 
-  /*
-   * Word beginnings that must never be shown on the projector as "the best
-   * word" (vulgar or offensive words). This only affects what the computer
-   * suggests; a team's answer is still judged against the full dictionary.
-   * The list is deliberately broad: hiding an innocent word from the
-   * suggestions costs nothing.
-   */
-  const DISPLAY_BLOCKED_PREFIXES = Object.freeze([
-    "ΓΑΜΗ", "ΓΑΜΙ", "ΓΑΜΩ", "ΓΑΜΟΥ", "ΓΑΜΙΕ", "ΠΟΥΤΑΝ", "ΚΑΡΙΟΛ", "ΠΟΥΣΤ", "ΣΚΑΤ",
-    "ΑΡΧΙΔ", "ΜΟΥΝ", "ΨΩΛ", "ΜΑΛΑΚ", "ΚΑΥΛ", "ΚΩΛ", "ΞΕΚΩΛ", "ΒΥΖ", "ΤΣΙΜΠΟΥΚ",
-    "ΠΙΠΑ", "ΧΕΣ", "ΧΕΖ", "ΚΛΑΝ", "ΚΕΡΑΤΑ", "ΗΛΙΘΙ", "ΒΛΑΚ", "ΚΟΠΡΟΣΚΥΛ",
-    "ΜΠΑΣΤΑΡΔ", "ΠΗΔΗΧΤ", "ΠΗΔΙΕ", "ΓΚΟΜΕΝ", "ΣΙΧΑΜ",
-  ]);
-
-  function isFitForDisplay(word) {
-    for (const prefix of DISPLAY_BLOCKED_PREFIXES) {
-      if (word.startsWith(prefix)) return false;
-    }
-    return true;
-  }
-
   /**
    * The longest dictionary words that can be formed from the tiles,
    * longest first, then alphabetically; at most `limit` words. An optional
@@ -183,6 +168,31 @@
     }
     found.sort((a, b) => b.length - a.length || a.localeCompare(b, "el"));
     return found.slice(0, max);
+  }
+
+  /** Suggest approved forms only, ordering each group by length. */
+  function createProjectorSuggestions(list, dictionary) {
+    const common = new Map();
+    const explained = new Map();
+    for (const word of list?.common || []) {
+      const key = greek.normalize(word);
+      if (dictionary.has(key)) common.set(key, Object.freeze({ word, length: key.length }));
+    }
+    for (const [word, explanation] of Object.entries(list?.explained || {})) {
+      const key = greek.normalize(word);
+      if (dictionary.has(key) && explanation && !common.has(key)) {
+        explained.set(key, Object.freeze({ word, length: key.length, explanation }));
+      }
+    }
+    return function suggest(tiles, limit = 5) {
+      if (!Number.isInteger(limit) || limit < 1) return [];
+      const familiar = findLongestWords(tiles, common.keys(), limit).map((key) => common.get(key));
+      const remaining = limit - familiar.length;
+      if (remaining === 0) return familiar;
+      const withExplanations = findLongestWords(tiles, explained.keys(), remaining)
+        .map((key) => explained.get(key));
+      return familiar.concat(withExplanations);
+    };
   }
 
   /** Points for a valid word of the given length. */
@@ -223,8 +233,8 @@
     allowedKinds,
     canForm,
     checkWord,
-    isFitForDisplay,
     findLongestWords,
+    createProjectorSuggestions,
     wordPoints,
     awardLetters,
   });

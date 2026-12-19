@@ -14,11 +14,17 @@ x-project-knowledge:
 
 # Setup research report
 
-Raw notes stay outside the bundle, in the folder
-`research_notes/Στήσιμο σχολικού τουρνουά γραμμάτων αριθμών/` (format rules,
-age and curriculum, event design, Greek word games). The synthesised report is
-`reports/Στήσιμο σχολικού τουρνουά γραμμάτων αριθμών.md`. Both paths contain
-spaces, so they are named here rather than linked.
+The [setup report][report] synthesises four raw notes kept outside the bundle.
+The notes cover [format rules][format], [age and curriculum][age],
+[event design][event] and [Greek word games][wordgame]. The source revision
+is the baseline commit `cac7f4879874fb3f5e734e8b01fd503776bb3a3b`.
 
-They are model-generated research with cited URLs, not verified project
-decisions; decisions that use them link here.
+These are model-generated background sources with cited URLs. The project
+requirements and decisions record how the research is applied, including the
+rules for younger grades and the match tiebreak.
+
+[report]: <../../reports/Στήσιμο σχολικού τουρνουά γραμμάτων αριθμών.md>
+[format]: <../../research_notes/Στήσιμο σχολικού τουρνουά γραμμάτων αριθμών/format_rules.md>
+[age]: <../../research_notes/Στήσιμο σχολικού τουρνουά γραμμάτων αριθμών/age_curriculum.md>
+[event]: <../../research_notes/Στήσιμο σχολικού τουρνουά γραμμάτων αριθμών/event_design.md>
+[wordgame]: <../../research_notes/Στήσιμο σχολικού τουρνουά γραμμάτων αριθμών/greek_wordgame.md>

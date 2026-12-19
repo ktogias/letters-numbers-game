@@ -155,12 +155,12 @@ textarea {
 }
 
 .setup {
-  margin: 2rem auto;
+  margin: 1rem auto;
   width: min(60rem, 94vw);
   background: var(--bg-2);
   border: 2px solid var(--line);
   border-radius: var(--radius);
-  padding: 1.5rem 2rem;
+  padding: 1rem 2rem;
 }
 
 .setup h2 {
@@ -183,13 +183,17 @@ textarea {
 .team-list {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
-  gap: 0.5rem 1rem;
+  gap: 0.3rem 1rem;
 }
 
 .team-row {
   display: grid;
   grid-template-columns: 1fr 5.5rem;
   gap: 0.4rem;
+}
+
+.team-row input {
+  min-width: 0;
 }
 
 .team .head-start {
@@ -561,20 +565,31 @@ textarea {
   text-align: center;
 }
 
-.best-words {
+.word-suggestions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.6rem 1.4rem;
   justify-content: center;
-  font-size: 1.8rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 1.65rem;
   font-weight: 700;
-  letter-spacing: 0.06em;
 }
 
-.best-words .len {
+.word-suggestions .len {
   color: var(--muted);
   font-size: 0.7em;
-  margin-left: 0.25em;
+  margin-inline-start: 0.3em;
+}
+
+.word-explanation {
+  display: block;
+  max-width: 22ch;
+  margin-inline: auto;
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 400;
 }
 
 .solution {
@@ -677,6 +692,42 @@ textarea {
   margin-top: 0.4rem;
 }
 
+.bracket-large {
+  gap: 1rem;
+}
+
+.bracket-large .bracket-round {
+  flex: 1;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.bracket-large .bracket-match {
+  padding: 0.2rem 0.6rem;
+}
+
+.bracket-large .bracket-match.playable {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 0.5rem;
+}
+
+.bracket-large .bracket-team {
+  padding: 0.1rem 0;
+  font-size: 1.1rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+
+.bracket-large .bracket-match button {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  margin: 0;
+  padding: 0.15rem 0.4rem;
+  font-size: 0.85rem;
+}
+
 /* Winner overlay */
 
 .winner-banner {
@@ -739,6 +790,22 @@ textarea {
 
 .modal h2 {
   margin-top: 0;
+}
+
+.settings-fields {
+  display: grid;
+  gap: 0 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+}
+
+.settings-fields .field {
+  grid-template-columns: minmax(0, 1fr) minmax(5rem, 0.6fr);
+  margin: 0.25rem 0;
+}
+
+.settings-fields .field small,
+.settings-fields .field select {
+  grid-column: 1 / -1;
 }
 
 @media (prefers-reduced-motion: reduce) {

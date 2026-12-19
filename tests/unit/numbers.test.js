@@ -116,6 +116,7 @@ test("checkCalculation rejects illegal calculations with a reason", () => {
     ["75 + 25 = 99", "arithmetic"],
     ["75 +", "syntax"],
     ["(75 + 25", "syntax"],
+    ["[75 + 25)", "syntax"],
     ["75 # 2", "syntax"],
     ["", "empty"],
   ];
@@ -149,4 +150,14 @@ test("default numbers scoring: every valid answer scores by its distance", () =>
   assert.deepEqual(numbers.awardNumbers([ok(500), ok(497)], 500), [10, 7]);
   assert.deepEqual(numbers.awardNumbers([ok(509), ok(520)], 500), [5, 0]);
   assert.deepEqual(numbers.awardNumbers([{ ok: false }, null], 500), [0, 0]);
+});
+
+test("a tiebreak awards one point for the uniquely closest valid answer", () => {
+  const ok = (value) => ({ ok: true, value });
+  const rules = { scoring: "tiebreak" };
+  assert.deepEqual(numbers.awardNumbers([ok(502), ok(505)], 500, rules), [1, 0]);
+  assert.deepEqual(numbers.awardNumbers([ok(520), ok(483)], 500, rules), [0, 1]);
+  assert.deepEqual(numbers.awardNumbers([null, ok(530)], 500, rules), [0, 1]);
+  assert.deepEqual(numbers.awardNumbers([ok(496), ok(504)], 500, rules), [0, 0]);
+  assert.deepEqual(numbers.awardNumbers([{ ok: false }, null], 500, rules), [0, 0]);
 });

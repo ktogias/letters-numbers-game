@@ -14,7 +14,7 @@
 
   const STORAGE_KEY = "lng-state-v1";
   const DEFAULT_SETTINGS = Object.freeze({
-    title: "Λεξάριθμοι",
+    title: document.title,
     letterCount: 9,
     minVowels: 4,
     minConsonants: 4,
@@ -45,13 +45,15 @@
   };
 
   const dict = LNG.dictionary.createDictionary(LNG.wordsEl || "");
+  const suggestWords = letters.createProjectorSuggestions(LNG.projectorWordsEl, dict);
   const app = document.getElementById("app");
 
   let state = loadState();
   (state.acceptedWords || []).forEach((w) => dict.accept(w));
-  let letterSource = letters.createLetterSource();
+  let letterSource = letters.createLetterSource({ picked: state.round?.tiles });
   let timer = null;
   let audio = null;
+  let settingsDraft = null;
 
   // ------------------------------------------------------------------
   // State and persistence
@@ -78,9 +80,21 @@
       const saved = JSON.parse(raw);
       const s = Object.assign(initialState(), saved);
       s.settings = Object.assign({}, DEFAULT_SETTINGS, saved.settings);
+      // Refresh old built-in titles without overriding an explicitly chosen title.
+      if (!s.settings.titleIsCustom && ["Λεξάριθμοι", "Λέξεις & αριθμοί"].includes(s.settings.title)) {
+        s.settings.title = DEFAULT_SETTINGS.title;
+      }
       s.modal = null;
-      if (s.round && s.round.phase === "running") s.round.phase = "ready";
-      if (s.round && s.round.phase === "working") s.round.phase = "choose";
+      const round = s.round;
+      if (round?.phase === "running" && !Number.isFinite(round.endsAt)) round.phase = "ready";
+      if (round?.phase === "working") {
+        round.phase = "choose";
+        delete round.settings;
+      }
+      if (round && !round.settings && (round.tiles?.length || round.numbers?.length)) {
+        round.settings = { ...s.settings };
+        if (round.tiles?.length && round.phase !== "pick") round.settings.letterCount = round.tiles.length;
+      }
       return s;
     } catch (err) {
       return initialState();
@@ -102,8 +116,12 @@
     render();
   }
 
+  function roundSettings() {
+    return state.round?.settings || state.settings;
+  }
+
   function lettersRules() {
-    const s = state.settings;
+    const s = roundSettings();
     return {
       total: s.letterCount,
       minVowels: s.minVowels,
@@ -114,7 +132,7 @@
   }
 
   function numbersRules() {
-    const s = state.settings;
+    const s = roundSettings();
     return {
       count: s.numberCount,
       targetMin: s.targetMin,
@@ -124,9 +142,9 @@
     };
   }
 
-  function roundSeconds(round) {
-    const s = state.settings;
-    return round && round.type === T.NUMBERS ? s.secondsNumbers : s.secondsLetters;
+  function roundSeconds() {
+    const s = roundSettings();
+    return state.round.type === T.NUMBERS ? s.secondsNumbers : s.secondsLetters;
   }
 
   // ------------------------------------------------------------------
@@ -194,8 +212,9 @@
 
   function startTimer() {
     stopTimer();
-    const duration = roundSeconds(state.round) * 1000;
-    timer = { endsAt: Date.now() + duration, duration, lastSecond: null };
+    if (state.round?.phase !== "running") return;
+    const duration = roundSeconds() * 1000;
+    timer = { endsAt: state.round.endsAt, duration, lastSecond: null };
     timer.handle = setInterval(tickTimer, 100);
     tickTimer();
   }
@@ -215,11 +234,8 @@
     }
     updateTimerDom(left, timer.duration);
     if (left <= 0) {
-      stopTimer();
       sounds.end();
-      update((s) => {
-        if (s.round) s.round.phase = "answers";
-      });
+      endThinking();
     }
   }
 
@@ -262,7 +278,6 @@
       results: null,
       overrides: [null, null],
       points: null,
-      best: null,
       recorded: false,
     };
   }
@@ -281,10 +296,14 @@
     };
   }
 
+  function makeRound(type) {
+    return type === T.NUMBERS ? newNumbersRound() : newLettersRound();
+  }
+
   function startRound(type) {
     stopTimer();
     update((s) => {
-      s.round = type === T.NUMBERS ? newNumbersRound() : newLettersRound();
+      s.round = makeRound(type);
     });
   }
 
@@ -294,8 +313,8 @@
       s.match = T.createMatch(names, formatId, headStart);
       s.matchRef = matchRef || null;
       s.view = "match";
-      const type = T.nextRoundType(s.match) || T.LETTERS;
-      s.round = type === T.NUMBERS ? newNumbersRound() : newLettersRound();
+      const type = T.nextRoundType(s.match);
+      s.round = type ? makeRound(type) : null;
     });
   }
 
@@ -307,20 +326,24 @@
     const letter = kind === "vowel" ? letterSource.drawVowel() : letterSource.drawConsonant();
     sounds.tile();
     update((s) => {
+      s.round.settings ||= { ...s.settings };
       s.round.tiles.push(letter);
       s.round.justAdded = s.round.tiles.length - 1;
-      if (s.round.tiles.length >= s.settings.letterCount) s.round.phase = "ready";
+      if (s.round.tiles.length >= s.round.settings.letterCount) s.round.phase = "ready";
     });
   }
 
   function chooseLarge(count) {
     const round = state.round;
     if (!round || round.type !== T.NUMBERS || round.phase !== "choose") return;
+    if (!Number.isInteger(count) || count < 0 || count > Math.min(numbers.LARGE.length, roundSettings().numberCount)) return;
     update((s) => {
       s.round.phase = "working";
+      s.round.settings = { ...s.settings };
     });
     // Let the browser paint the "working" message before the search.
     setTimeout(() => {
+      if (state.round !== round) return;
       try {
         const created = numbers.createRound(count, numbersRules());
         sounds.tile();
@@ -335,6 +358,7 @@
         update((s) => {
           s.round.phase = "choose";
           s.round.error = err.message;
+          delete s.round.settings;
         });
       }
     }, 30);
@@ -344,6 +368,7 @@
     if (!state.round || state.round.phase !== "ready") return;
     update((s) => {
       s.round.phase = "running";
+      s.round.endsAt = Date.now() + roundSeconds() * 1000;
     });
     startTimer();
   }
@@ -351,7 +376,8 @@
   function endThinking() {
     stopTimer();
     update((s) => {
-      if (s.round) s.round.phase = "answers";
+      s.round.phase = "answers";
+      delete s.round.endsAt;
     });
   }
 
@@ -381,8 +407,6 @@
     update((s) => {
       const round = s.round;
       round.overrides[team] = round.overrides[team] === value ? null : value;
-      const result = round.results && round.results[team];
-      if (result && value === "accept" && round.overrides[team] === "accept") dict.accept(result.word);
     });
   }
 
@@ -397,10 +421,13 @@
       if (r.type === T.LETTERS) {
         const effective = r.results.map((res, i) => effectiveLetterResult(res, r.overrides[i]));
         points = letters.awardLetters(effective, lettersRules());
-        r.best = letters.findLongestWords(r.tiles, dict.words, s.settings.bestWords, letters.isFitForDisplay);
+        for (const result of effective) {
+          if (result?.accepted) dict.accept(result.word);
+        }
         detail = { tiles: r.tiles.join(""), words: effective.map((e) => (e ? e.word : "")) };
       } else {
-        points = numbers.awardNumbers(r.results, r.target, numbersRules());
+        const rules = T.isTiebreak(s.match) ? { scoring: "tiebreak" } : numbersRules();
+        points = numbers.awardNumbers(r.results, r.target, rules);
         detail = { numbers: r.numbers.slice(), target: r.target, values: r.results.map((e) => (e && e.ok ? e.value : null)) };
       }
       r.points = points;
@@ -447,7 +474,7 @@
       s.match = T.undoRound(s.match);
       s.view = "match";
       const type = T.nextRoundType(s.match) || (s.round ? s.round.type : T.LETTERS);
-      s.round = type === T.NUMBERS ? newNumbersRound() : newLettersRound();
+      s.round = makeRound(type);
     });
   }
 
@@ -479,8 +506,8 @@
   }
 
   function renderHome() {
-    const hasMatch = state.match && state.round;
-    const hasBracket = state.bracket && T.championOf(state.bracket) === null;
+    const hasMatch = Boolean(state.match);
+    const hasBracket = Boolean(state.bracket);
     return `
       <main class="home">
         ${titleHtml()}
@@ -518,23 +545,23 @@
     const saved = state.setupTeams || ["Ε΄ – Ομάδα 1", "Ε΄ – Ομάδα 2", "Στ΄ – Ομάδα 1", "Στ΄ – Ομάδα 2"];
     const savedHs = state.setupHeadStarts || [];
     const rows = [];
-    for (let i = 0; i < 8; i += 1) {
+    for (let i = 0; i < T.MAX_TEAMS; i += 1) {
       rows.push(`<div class="team-row"><input name="team" value="${esc(saved[i] || "")}" placeholder="Ομάδα ${i + 1}" aria-label="Ομάδα ${i + 1}">
         <input name="headStart" type="number" min="0" max="50" value="${Number(savedHs[i]) || 0}" aria-label="Αβάντζ ομάδας ${i + 1}" title="Αβάντζ (πόντοι εκκίνησης)"></div>`);
     }
     return `
       <main class="setup">
         <h2>Νέο τουρνουά (νοκ-άουτ)</h2>
-        <p class="hint">Γράψτε τις ομάδες με τη σειρά των ζευγαριών: 1η με 2η, 3η με 4η κ.ο.κ.
-          Αν οι ομάδες δεν είναι 2, 4 ή 8, οι πρώτες περνούν απευθείας στον επόμενο γύρο.
+        <p class="hint">Γράψτε 2–${T.MAX_TEAMS} ομάδες. Αν χρειάζονται απευθείας προκρίσεις, τις παίρνουν οι πρώτες ομάδες.
+          Οι υπόλοιπες παίζουν σε ζευγάρια με τη σειρά που γράφτηκαν.
           Ο αριθμός δίπλα σε κάθε ομάδα είναι το <strong>αβάντζ</strong>: πόντοι με τους οποίους ξεκινά κάθε ματς της,
           όταν μικρότερη τάξη παίζει με μεγαλύτερη (π.χ. Γ΄–Δ΄ με Ε΄–Στ΄). Αφήστε 0 όταν παίζουν ίδιες τάξεις.</p>
         <form id="tournament-form">
           <div class="team-list">${rows.join("")}</div>
           <div class="field"><label for="matchFormat">Ματς πριν τον τελικό</label>
-            <select id="matchFormat" name="matchFormat">${formatOptions("standard")}</select></div>
+            <select id="matchFormat" name="matchFormat">${formatOptions(state.setupMatchFormat || "standard")}</select></div>
           <div class="field"><label for="finalFormat">Τελικός</label>
-            <select id="finalFormat" name="finalFormat">${formatOptions("final")}</select></div>
+            <select id="finalFormat" name="finalFormat">${formatOptions(state.setupFinalFormat || "final")}</select></div>
           ${state.setupError ? `<p class="error-text">${esc(state.setupError)}</p>` : ""}
           <div class="actions">
             <button type="button" data-action="go-home">Πίσω</button>
@@ -581,7 +608,7 @@
             }
             const teamsHtml = match.slots
               .map((slot) => {
-                if (typeof slot !== "number") return `<div class="bracket-team pending">;</div>`;
+                if (typeof slot !== "number") return `<div class="bracket-team pending" aria-label="Εκκρεμεί ομάδα">—</div>`;
                 const cls = match.winner === null ? "" : match.winner === slot ? "winner" : "loser";
                 return `<div class="bracket-team ${cls}">${esc(b.teams[slot])}</div>`;
               })
@@ -601,20 +628,20 @@
       : `<div class="message">${esc(state.settings.title)} · Ταμπλό · απομένουν περίπου ${T.remainingRounds(b)} γύροι</div>`;
     return `
       <div class="stage-area">${banner}</div>
-      <div class="bracket">${columns}</div>
+      <div class="bracket ${b.rounds.length === 4 ? "bracket-large" : ""}">${columns}</div>
       ${footerHtml()}`;
   }
 
   function scoreboardHtml() {
     const match = state.match;
     const names = teamNames();
-    const chooser = state.round && ["pick", "choose"].includes(state.round.phase) ? T.chooserOf(match) : -1;
+    const chooser = state.round && state.view === "match" ? T.chooserOf(match, state.round.recorded) : -1;
     const format = T.formatById(match.format);
     let stage = "";
     if (state.bracket && state.matchRef) stage = T.roundName(state.bracket, state.matchRef.round);
     else stage = format.id === "free" ? "Ελεύθερο παιχνίδι" : "Ματς";
     const index = T.currentRoundIndex(match) + (state.round && state.round.recorded ? 0 : 1);
-    let progress = "";
+    let progress = state.round ? ` · Γύρος ${index}` : "";
     if (format.id !== "free") {
       progress = T.isTiebreak(match) && !(state.round && state.round.recorded && index <= match.rounds.length)
         ? " · Γύρος ισοπαλίας"
@@ -639,7 +666,7 @@
   }
 
   function lettersTilesHtml(round) {
-    const total = state.settings.letterCount;
+    const total = roundSettings().letterCount;
     const tiles = [];
     for (let i = 0; i < total; i += 1) {
       const letter = round.tiles[i];
@@ -654,7 +681,7 @@
   function numbersTilesHtml(round) {
     const tiles = round.numbers.length
       ? round.numbers.map((n) => `<div class="tile number">${n}</div>`)
-      : Array.from({ length: state.settings.numberCount }, () => `<div class="tile number empty"></div>`);
+      : Array.from({ length: roundSettings().numberCount }, () => `<div class="tile number empty"></div>`);
     const compact = round.phase === "answers" || round.phase === "reveal";
     return `<div class="tiles ${compact ? "compact" : ""}" aria-label="Αριθμοί">${tiles.join("")}</div>`;
   }
@@ -732,17 +759,18 @@
     const names = teamNames();
     const parts = [lettersTilesHtml(round)];
     if (round.phase === "pick") {
-      const allowed = letters.allowedKinds(round.tiles, lettersRules());
-      parts.unshift(`<div class="message">Διαλέγει: <strong>${esc(names[T.chooserOf(match)])}</strong> · γράμμα ${round.tiles.length + 1} από ${state.settings.letterCount}</div>`);
+      const rules = lettersRules();
+      const allowed = letters.allowedKinds(round.tiles, rules);
+      parts.unshift(`<div class="message">Διαλέγει: <strong>${esc(names[T.chooserOf(match)])}</strong> · γράμμα ${round.tiles.length + 1} από ${rules.total}</div>`);
       parts.push(`<div class="controls">
         <button class="big primary" data-action="vowel" ${allowed.vowel ? "" : "disabled"}>Φωνήεν<kbd>F</kbd></button>
         <button class="big primary" data-action="consonant" ${allowed.consonant ? "" : "disabled"}>Σύμφωνο<kbd>S</kbd></button>
       </div>
-      <div class="hint">Τουλάχιστον ${state.settings.minVowels} φωνήεντα και ${state.settings.minConsonants} σύμφωνα</div>`);
+      <div class="hint">Τουλάχιστον ${rules.minVowels} φωνήεντα και ${rules.minConsonants} σύμφωνα</div>`);
     } else if (round.phase === "ready") {
       parts.push(`<div class="controls"><button class="big primary" data-action="start-timer" data-autofocus>Έναρξη χρόνου<kbd>Space</kbd></button></div>`);
     } else if (round.phase === "running") {
-      parts.push(timerHtml(roundSeconds(round)));
+      parts.push(timerHtml(roundSeconds()));
       parts.push(`<div class="message silence">🤫 Σιωπή στην κερκίδα: γράψτε κι εσείς στο χαρτί σας!</div>`);
       parts.push(`<div class="controls"><button data-action="end-timer">Τέλος χρόνου</button></div>`);
     } else if (round.phase === "answers") {
@@ -753,10 +781,14 @@
         <button class="big primary" data-action="reveal">Βαθμολογία και λύση<kbd>Enter</kbd></button></div>`);
     } else if (round.phase === "reveal") {
       parts.push(answerPanelsHtml(round));
-      const best = round.best || [];
-      const max = best.length ? best[0].length : 0;
-      parts.push(`<section class="reveal"><div class="message">Οι μεγαλύτερες λέξεις (${max} γράμματα)</div>
-        <div class="best-words">${best.map((w) => `<span>${w}<span class="len">${w.length}</span></span>`).join("")}</div></section>`);
+      const suggestions = suggestWords(round.tiles, roundSettings().bestWords);
+      parts.push(suggestions.length
+        ? `<section class="reveal"><h2 class="message">Προτάσεις λέξεων</h2>
+           <ul class="word-suggestions">${suggestions.map(({ word, length, explanation }) =>
+             `<li>${esc(word)}<span class="len" aria-label="${length} γράμματα">${length}</span>
+               ${explanation ? `<span class="word-explanation">${esc(explanation)}</span>` : ""}</li>`
+           ).join("")}</ul></section>`
+        : `<p class="message">Δεν υπάρχει πρόταση για αυτά τα γράμματα.</p>`);
       parts.push(nextControlsHtml());
     }
     return parts.join("");
@@ -768,7 +800,7 @@
     const parts = [];
     if (round.phase === "choose" || round.phase === "working") {
       parts.push(`<div class="message">Διαλέγει: <strong>${esc(names[T.chooserOf(match)])}</strong> · πόσοι μεγάλοι αριθμοί (25, 50, 75, 100);</div>`);
-      const maxLarge = Math.min(4, state.settings.numberCount);
+      const maxLarge = Math.min(numbers.LARGE.length, roundSettings().numberCount);
       parts.push(numbersTilesHtml(round));
       if (round.phase === "working") {
         parts.push(`<div class="message">Ετοιμάζεται ο στόχος…</div>`);
@@ -788,7 +820,7 @@
     if (round.phase === "ready") {
       parts.push(`<div class="controls"><button class="big primary" data-action="start-timer" data-autofocus>Έναρξη χρόνου<kbd>Space</kbd></button></div>`);
     } else if (round.phase === "running") {
-      parts.push(timerHtml(roundSeconds(round)));
+      parts.push(timerHtml(roundSeconds()));
       parts.push(`<div class="message silence">🤫 Σιωπή στην κερκίδα: γράψτε κι εσείς στο χαρτί σας!</div>`);
       parts.push(`<div class="controls"><button data-action="end-timer">Τέλος χρόνου</button></div>`);
     } else if (round.phase === "answers") {
@@ -825,9 +857,9 @@
   }
 
   function renderMatch() {
-    if (!state.match || !state.round) return renderHome();
+    if (!state.match) return renderHome();
     const round = state.round;
-    const stage = round.type === T.LETTERS ? renderLettersStage(round) : renderNumbersStage(round);
+    const stage = !round ? nextControlsHtml() : round.type === T.LETTERS ? renderLettersStage(round) : renderNumbersStage(round);
     return `${scoreboardHtml()}<main class="stage-area">${stage}</main>${footerHtml()}`;
   }
 
@@ -890,10 +922,10 @@
   }
 
   function renderSettings() {
-    const s = state.settings;
+    const s = settingsDraft;
     const num = (name, label, value, min, max, help) => `
       <div class="field"><label for="${name}">${label}</label>
-        <input type="number" id="${name}" name="${name}" value="${value}" min="${min}" max="${max}" required>
+        <input type="number" id="${name}" name="${name}" value="${esc(value)}" min="${min}" max="${max}" required>
         ${help ? `<small>${help}</small>` : ""}</div>`;
     return `
       <div class="modal-backdrop">
@@ -903,9 +935,10 @@
             <div class="controls" style="justify-content:flex-start">${Object.keys(PRESETS)
               .map((key) => `<button type="button" data-action="preset" data-preset="${key}">${PRESETS[key].label}</button>`)
               .join("")}</div>
-            <small>Αλλάζει γράμματα, χρόνους και δυσκολία αριθμών· τα υπόλοιπα μένουν.</small></div>
+            <small>Αλλάζει γράμματα, χρόνους και δυσκολία αριθμών. Γύρος που έχει αρχίσει κρατά τις ρυθμίσεις του.</small></div>
           <div class="field"><label for="title">Τίτλος</label><input id="title" name="title" value="${esc(s.title)}" maxlength="60"></div>
-          ${num("letterCount", "Γράμματα ανά γύρο", s.letterCount, 6, 10, "Προεπιλογή 9· η εκπομπή της ΕΡΤ είχε, κατά μαρτυρίες, 8")}
+          <div class="settings-fields">
+          ${num("letterCount", "Γράμματα ανά γύρο", s.letterCount, 6, 10)}
           ${num("minVowels", "Ελάχιστα φωνήεντα", s.minVowels, 1, 6)}
           ${num("minConsonants", "Ελάχιστα σύμφωνα", s.minConsonants, 1, 7)}
           ${num("numberCount", "Αριθμοί ανά γύρο", s.numberCount, 4, 6, "Κανονικά 6· για Γ΄ προτείνονται 5")}
@@ -913,15 +946,16 @@
           ${num("secondsNumbers", "Χρόνος για αριθμούς (δευτ.)", s.secondsNumbers, 10, 180)}
           ${num("targetMin", "Στόχος αριθμών από", s.targetMin, 10, 999)}
           ${num("targetMax", "Στόχος αριθμών έως", s.targetMax, 20, 999)}
-          ${num("maxOperations", "Το πολύ πράξεις για τον στόχο", s.maxOperations, 1, 5, "Ο στόχος βγαίνει πάντα ακριβώς με τόσες πράξεις ή λιγότερες. Μικρότερο = ευκολότερο")}
+          ${num("maxOperations", "Το πολύ πράξεις για τον στόχο", s.maxOperations, 1, 5, "Αν δεν βρεθεί στόχος με αυτές τις ρυθμίσεις, δοκιμάστε άλλη κλήρωση ή αλλάξτε τις ρυθμίσεις.")}
           <div class="field"><label for="scoring">Βαθμολογία</label>
             <select id="scoring" name="scoring">
               <option value="own" ${s.scoring !== "classic" ? "selected" : ""}>Κάθε ομάδα παίρνει τους πόντους της σωστής απάντησής της</option>
               <option value="classic" ${s.scoring === "classic" ? "selected" : ""}>Κλασική: πόντους παίρνει μόνο η καλύτερη απάντηση</option>
             </select></div>
-          ${num("bestWords", "Πόσες λέξεις στη λύση", s.bestWords, 1, 20)}
+          ${num("bestWords", "Μέγιστες προτάσεις λέξεων", s.bestWords, 1, 20)}
           <div class="field"><label for="sound">Ήχοι</label>
             <input type="checkbox" id="sound" name="sound" ${s.sound ? "checked" : ""}></div>
+          </div>
           ${state.settingsError ? `<p class="error-text">${esc(state.settingsError)}</p>` : ""}
           <div class="actions">
             <button type="button" data-action="reset-settings">Προεπιλογές</button>
@@ -949,7 +983,7 @@
             Σε ${s.secondsNumbers}″ πλησιάζετε τον στόχο με + − × ÷. Κάθε αριθμός χρησιμοποιείται το πολύ μία φορά, και κάθε αποτέλεσμα πρέπει να είναι θετικός ακέραιος.
             ${s.scoring === "classic" ? "Πόντους παίρνει μόνο όποιος είναι πιο κοντά:" : "Κάθε σωστή πράξη παίρνει πόντους ανάλογα με την απόσταση από τον στόχο:"}
             ακριβώς 10, έως 5 μακριά 7, έως 10 μακριά 5.</p>
-          <p><strong>Ισοπαλία:</strong> ένας ακόμη γύρος αριθμών· κερδίζει όποιος πλησιάσει περισσότερο.</p>
+          <p><strong>Ισοπαλία:</strong> η ομάδα με τη μοναδική πιο κοντινή έγκυρη απάντηση κερδίζει με έναν πόντο. Αν δεν υπάρχει, παίζεται άλλος γύρος αριθμών.</p>
           <h2>Πλήκτρα</h2>
           <p><kbd>F</kbd> φωνήεν · <kbd>S</kbd> σύμφωνο · <kbd>0</kbd>–<kbd>4</kbd> μεγάλοι αριθμοί ·
             <kbd>Space</kbd> έναρξη χρόνου · <kbd>Enter</kbd> επόμενο βήμα (εκτός πεδίων κειμένου).
@@ -963,38 +997,43 @@
   // Events
   // ------------------------------------------------------------------
 
-  function typeInto(team, text) {
+  function changeAnswer(team, value) {
     const round = state.round;
-    if (!round) return;
-    update((s) => {
-      s.round.answers[team] = (s.round.answers[team] || "") + text;
-      s.round.results = null;
-    });
+    if (round.answers[team] === value) return;
+    round.answers[team] = value;
+    round.results = null;
+    if (round.overrides) round.overrides[team] = null;
   }
 
   function backspace(team) {
-    update((s) => {
-      const value = s.round.answers[team] || "";
-      s.round.answers[team] = value.replace(/\s*\S\s*$/, "").replace(/\s+$/, (m) => (m.includes("\n") ? "" : m));
-      s.round.results = null;
-    });
+    const value = state.round.answers[team];
+    const shortened = value.replace(/\s*\S\s*$/, "").replace(/\s+$/, (space) => space.includes("\n") ? "" : space);
+    update(() => changeAnswer(team, shortened));
   }
 
   const actions = {
     "go-home": () => { stopTimer(); update((s) => { s.view = "home"; s.modal = null; }); },
-    "resume-match": () => update((s) => { s.view = "match"; }),
+    "resume-match": () => {
+      update((s) => { s.view = "match"; });
+      startTimer();
+    },
     "show-bracket": () => { stopTimer(); update((s) => { s.view = "bracket"; }); },
     "setup-tournament": () => update((s) => { s.view = "setup-tournament"; s.setupError = null; }),
     "setup-match": () => update((s) => { s.view = "setup-match"; }),
     "free-play": () => startMatch(["Ομάδα Α", "Ομάδα Β"], "free"),
-    "open-settings": () => update((s) => { s.modal = "settings"; s.settingsError = null; }),
+    "open-settings": () => {
+      settingsDraft = { ...state.settings };
+      update((s) => { s.modal = "settings"; s.settingsError = null; });
+    },
     "open-help": () => update((s) => { s.modal = "help"; }),
     "close-modal": () => update((s) => { s.modal = null; }),
-    "reset-settings": () => update((s) => { s.settings = Object.assign({}, DEFAULT_SETTINGS); s.modal = null; }),
+    "reset-settings": () => update((s) => {
+      settingsDraft = { ...DEFAULT_SETTINGS };
+      s.settingsError = null;
+    }),
     preset: (el) => update((s) => {
-      const preset = Object.assign({}, PRESETS[el.dataset.preset]);
-      delete preset.label;
-      s.settings = Object.assign({}, s.settings, preset);
+      const { label, ...preset } = PRESETS[el.dataset.preset];
+      Object.assign(settingsDraft, preset);
       s.settingsError = null;
     }),
     fullscreen: () => {
@@ -1022,7 +1061,10 @@
     "finish-match": finishMatch,
     undo: undoLastRound,
     adjust: (el) => update((s) => { s.match = T.adjustScore(s.match, Number(el.dataset.team), Number(el.dataset.delta)); }),
-    type: (el) => typeInto(Number(el.dataset.team), el.dataset.text),
+    type: (el) => {
+      const team = Number(el.dataset.team);
+      update((s) => changeAnswer(team, s.round.answers[team] + el.dataset.text));
+    },
     backspace: (el) => backspace(Number(el.dataset.team)),
   };
 
@@ -1038,6 +1080,10 @@
 
   app.addEventListener("input", (event) => {
     const el = event.target;
+    if (el.form?.id === "settings-form") {
+      settingsDraft[el.name] = el.type === "checkbox" ? el.checked : el.value;
+      return;
+    }
     if (!el.dataset || el.dataset.answer === undefined || !state.round) return;
     const team = Number(el.dataset.answer);
     if (state.round.type === T.LETTERS) {
@@ -1048,18 +1094,16 @@
         el.setSelectionRange(pos, pos);
       }
     }
-    state.round.answers[team] = el.value;
-    if (state.round.results) {
-      state.round.results = null;
-      saveState();
+    const hadResults = state.round.results;
+    changeAnswer(team, el.value);
+    saveState();
+    if (hadResults && !state.round.results) {
       render();
       const again = app.querySelector(`[data-answer="${team}"]`);
       if (again) {
         again.focus();
         again.setSelectionRange(again.value.length, again.value.length);
       }
-    } else {
-      saveState();
     }
   });
 
@@ -1070,23 +1114,33 @@
     if (form.id === "tournament-form") {
       const rawNames = data.getAll("team").map((n) => String(n).trim());
       const rawHs = data.getAll("headStart").map((n) => Number(n) || 0);
+      const matchFormat = data.get("matchFormat");
+      const finalFormat = data.get("finalFormat");
       try {
         const bracket = T.createBracket(rawNames, {
-          matchFormat: data.get("matchFormat"),
-          finalFormat: data.get("finalFormat"),
+          matchFormat,
+          finalFormat,
           headStarts: rawHs,
         });
         update((s) => {
           s.bracket = bracket;
           s.setupTeams = rawNames;
           s.setupHeadStarts = rawHs;
+          s.setupMatchFormat = matchFormat;
+          s.setupFinalFormat = finalFormat;
           s.view = "bracket";
           s.match = null;
           s.round = null;
           s.setupError = null;
         });
       } catch (err) {
-        update((s) => { s.setupError = err.message; });
+        update((s) => {
+          s.setupTeams = rawNames;
+          s.setupHeadStarts = rawHs;
+          s.setupMatchFormat = matchFormat;
+          s.setupFinalFormat = finalFormat;
+          s.setupError = err.message;
+        });
       }
     } else if (form.id === "match-form") {
       const names = data.getAll("team").map((n) => String(n).trim() || "Ομάδα");
@@ -1094,8 +1148,10 @@
       update((s) => { s.bracket = null; });
       startMatch(names, data.get("format"), null, headStart);
     } else if (form.id === "settings-form") {
+      const title = String(data.get("title") || "").trim() || DEFAULT_SETTINGS.title;
       const next = {
-        title: String(data.get("title") || DEFAULT_SETTINGS.title).trim() || DEFAULT_SETTINGS.title,
+        title,
+        titleIsCustom: title !== DEFAULT_SETTINGS.title,
         sound: data.get("sound") === "on",
         scoring: data.get("scoring") === "classic" ? "classic" : "own",
       };
@@ -1148,4 +1204,5 @@
   });
 
   render();
+  if (state.view === "match") startTimer();
 })();

@@ -1,0 +1,77 @@
+---
+type: Decision
+title: GitHub repository settings
+description: Records the observed GitHub setup and the planned protection of main. The public personal-account repository is empty and has no active ruleset as of 2026-12-01. Strict candidate checks compensate for the unavailable merge queue once protection is activated.
+status: draft
+generated:
+  by: claude/claude-opus-5-5
+  at: "2026-11-26T22:20:00Z"
+x-project-knowledge:
+  id: lng.decision.0007-github-settings
+  owners:
+    - human:ktogias
+  relations:
+    - kind: governs
+      target: /project.md
+---
+
+# GitHub repository settings
+
+## Context
+
+The owner selected a public GitHub repository under the personal account
+`ktogias` and is its accountable maintainer. The inherited policies are
+mapped through the [kit checklist](../../.knowledge-kit/templates/repository-settings-checklist.md).
+
+## Observed state on 2026-12-01
+
+- `github.com/ktogias/letters-numbers-game` is public and empty. The default
+  branch setting is `main`. There is no `main` ref, ruleset, pull request or
+  verification run yet. The owner has deferred publication.
+- GitHub enables automatic head branch deletion and the Update branch button.
+  Auto-merge is disabled. Actions are enabled with full-SHA pinning required,
+  read-only default token permissions and pull-request approval disabled.
+- `KNOWLEDGE_KIT_IMAGE` and `PROJECT_VERIFICATION_IMAGE` match the two checked-in
+  image declarations. The workflow `policy` job checks both on each candidate.
+- Read-only evidence was obtained through the repository-scoped GitHub CLI
+  configuration in [AGENTS.md](../../AGENTS.md). Queries covered the repository,
+  rulesets, Actions permissions, variables, pull requests and runs.
+
+## Decision
+
+Activate these settings during publication.
+
+- On `main`, activate one ruleset with no bypass actors. Block deletion and
+  non-fast-forward updates. Require a pull request and resolved conversations,
+  with zero required approvals and dismissal of stale approvals on new commits.
+- Require the `policy`, `fast` and `regression` checks from the GitHub Actions
+  app with strict up-to-date enforcement. The [workflow](../../.github/workflows/verification.yml)
+  publishes separate advisory names on topic branch pushes. The PR workflow
+  checks the GitHub-generated test merge commit. Keep Actions token permissions
+  read-only and the workflow free of path filters.
+- Exercise an intentionally failing candidate and a corrected candidate. Check
+  that failure blocks integration and associate the passing checks with the
+  latest merge candidate. Record the PR, commit and check URLs with the
+  baseline review. [CODEOWNERS](../../.github/CODEOWNERS) identifies the
+  maintainer of governed surfaces. Independent approval is optional under
+  the inherited policy.
+
+## Provider limitation and compensating controls
+
+- **Merge queue.** GitHub supports it on eligible organisation repositories.
+  Use strict checks against the current `main` and verify candidate check
+  ownership in the PR before merging. Squash and rebase produce a different
+  commit ID, so retain the tested candidate ID and its integrated revision
+  separately. The workflow keeps the `merge_group` trigger for an organisation
+  migration. [GitHub merge queue documentation](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue).
+- **Emergency bypass.** The ruleset will have no bypass actors. An emergency
+  change requires the accountable human to document the bypass and scope.
+  Use the [emergency record](../../.github/emergency-change-record.md), restore
+  the ruleset as soon as the incident allows, and complete the follow-up Work
+  Item and Change Request. GitHub keeps the ruleset history.
+
+## Consequences
+
+- Every change, including agent work, reaches `main` through a passing Change
+  Request after the seed exception in [decision 0001](0001-bootstrap-baseline-with-gnostoa.md).
+- Recheck these settings after a change of plan, ownership or provider.

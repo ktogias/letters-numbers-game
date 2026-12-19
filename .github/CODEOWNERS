@@ -1,0 +1,15 @@
+# Accountable owner of the governed surfaces, adapted from the gnostoa
+# CODEOWNERS template. The effective change-control policy does not require
+# code-owner approval; this file makes ownership visible in review.
+/AGENTS.md @ktogias
+/CLAUDE.md @ktogias
+/.gitmodules @ktogias
+/.knowledge-kit @ktogias
+/.knowledge/ @ktogias
+/knowledge/ @ktogias
+/ci/verify @ktogias
+/.githooks/ @ktogias
+/.github/workflows/ @ktogias
+/.github/pull_request_template.md @ktogias
+/.github/emergency-change-record.md @ktogias
+/.github/CODEOWNERS @ktogias
