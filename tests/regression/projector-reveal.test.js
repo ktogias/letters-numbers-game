@@ -194,7 +194,7 @@ test("replacing a tournament persists a reloadable bracket before its first matc
   const game = setupBrowser({
     view: "match", match, matchRef,
     bracket: tournament.createBracket(["Α", "Β", "Γ", "Δ"]),
-  });
+  }, { confirm: () => true });
   game.click("go-home");
   game.click("setup-tournament");
   game.submit("tournament-form", {
@@ -239,4 +239,50 @@ test("a stale tab cannot replace an already-saved score or resume writing before
   const reloaded = setupBrowser(before, { storage });
   reloaded.click("adjust", { team: "0", delta: "1" });
   assert.deepEqual(reloaded.state().match.scores, [2, 0]);
+});
+
+test("starting a standalone match asks before discarding a saved tournament", () => {
+  const match = tournament.createMatch(["Α", "Β"], "short", [7, 3]);
+  const bracket = tournament.createBracket(["Α", "Β", "Γ", "Δ"]);
+  const matchRef = { round: 0, match: 0, teams: [0, 1] };
+  let allow = false;
+  const prompts = [];
+  const game = setupBrowser({ view: "home", bracket, match, matchRef }, {
+    confirm(message) { prompts.push(message); return allow; },
+  });
+  const form = { team: ["Ένα", "Δύο"], format: "short" };
+  game.click("setup-match");
+  assert.equal(prompts.length, 0);
+  game.submit("match-form", form);
+  assert.match(prompts[0], /ταμπλό και η πρόοδός του/);
+  assert.deepEqual(game.state().bracket, bracket);
+  assert.deepEqual(game.state().match.scores, [7, 3]);
+  assert.match(setupBrowser({ ...game.state(), view: "bracket" }).app.innerHTML, /Συνέχεια ματς/);
+  allow = true;
+  game.submit("match-form", form);
+  assert.equal(prompts.length, 2);
+  assert.equal(game.state().bracket, null);
+  assert.equal(game.state().matchRef, null);
+  assert.deepEqual(game.state().match.teams, ["Ένα", "Δύο"]);
+});
+
+test("canceling a new tournament or free play preserves the active tournament match", () => {
+  const match = tournament.createMatch(["Α", "Β"], "short", [5, 2]);
+  const bracket = tournament.createBracket(["Α", "Β", "Γ", "Δ"]);
+  const matchRef = { round: 0, match: 0, teams: [0, 1] };
+  const prompts = [];
+  const game = setupBrowser({ view: "home", bracket, match, matchRef }, {
+    confirm(message) { prompts.push(message); return false; },
+  });
+  game.click("free-play");
+  game.click("setup-tournament");
+  game.submit("tournament-form", {
+    team: ["Ένα", "Δύο", "Τρία", "Τέσσερα"], matchFormat: "short", finalFormat: "standard",
+  });
+  assert.equal(prompts.length, 2);
+  assert.match(prompts[0], /Το σκορ και ο γύρος/);
+  assert.match(prompts[1], /ταμπλό και η πρόοδός του/);
+  assert.deepEqual(game.state().bracket, bracket);
+  assert.deepEqual(game.state().match.scores, [5, 2]);
+  assert.deepEqual(game.state().matchRef, matchRef);
 });

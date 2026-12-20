@@ -1140,13 +1140,22 @@
     startTimer();
   }
 
+  function confirmReplacement({ discardBracket = false } = {}) {
+    if (discardBracket && state.bracket) {
+      return window.confirm("Υπάρχει αποθηκευμένο τουρνουά. Να αντικατασταθεί; Το ταμπλό και η πρόοδός του θα χαθούν.");
+    }
+    return !state.match || window.confirm("Υπάρχει ενεργός αγώνας. Να αντικατασταθεί; Το σκορ και ο γύρος του θα χαθούν.");
+  }
+
   const actions = {
     "go-home": () => { stopTimer(); update((s) => { s.view = "home"; s.modal = null; }); },
     "resume-match": resumeMatch,
     "show-bracket": () => { stopTimer(); update((s) => { s.view = "bracket"; }); },
     "setup-tournament": () => update((s) => { s.view = "setup-tournament"; s.setupError = null; }),
     "setup-match": () => update((s) => { s.view = "setup-match"; }),
-    "free-play": () => startMatch(["Ομάδα Α", "Ομάδα Β"], "free"),
+    "free-play": () => {
+      if (confirmReplacement()) startMatch(["Ομάδα Α", "Ομάδα Β"], "free");
+    },
     "open-settings": (el) => {
       modalOpener = controlKey(el);
       settingsDraft = { ...state.settings };
@@ -1180,7 +1189,7 @@
         resumeMatch();
         return;
       }
-      if (state.match && !window.confirm("Υπάρχει ενεργός αγώνας. Να αντικατασταθεί; Το σκορ και ο γύρος του θα χαθούν.")) return;
+      if (!confirmReplacement()) return;
       const slots = candidate.slots;
       startMatch([b.teams[slots[0]], b.teams[slots[1]]], T.formatForRound(b, r), { round: r, match: m, teams: slots.slice() }, T.headStartFor(b, slots));
     },
@@ -1260,6 +1269,7 @@
           finalFormat,
           headStarts: rawHs,
         });
+        if (!confirmReplacement({ discardBracket: true })) return;
         update((s) => {
           s.bracket = bracket;
           s.setupTeams = rawNames;
@@ -1284,6 +1294,7 @@
     } else if (form.id === "match-form") {
       const names = data.getAll("team").map((n) => String(n).trim() || "Ομάδα");
       const headStart = data.getAll("headStart").map((n) => Number(n) || 0);
+      if (!confirmReplacement({ discardBracket: true })) return;
       startMatch(names, data.get("format"), null, headStart, { clearBracket: true });
     } else if (form.id === "settings-form") {
       const title = String(data.get("title") || "").trim() || DEFAULT_SETTINGS.title;
