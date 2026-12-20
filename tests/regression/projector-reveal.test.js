@@ -97,18 +97,21 @@ function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.
   const app = {
     innerHTML: "",
     querySelector: () => null,
-    insertAdjacentHTML(_position, html) { this.innerHTML += html; },
     addEventListener(name, handler) { handlers[name] = handler; },
   };
+  const notice = { textContent: "", hidden: true };
   const globals = {
     document: {
       title: "Γράμματα & Αριθμοί",
-      getElementById: (id) => id === "app" ? app : null,
+      getElementById: (id) => id === "app" ? app : id === "save-notice" ? notice : null,
       addEventListener() {},
     },
     localStorage: {
       getItem: () => storage.value,
-      setItem(_key, value) { storage.value = value; },
+      setItem(_key, value) {
+        if (storage.error) throw storage.error;
+        storage.value = value;
+      },
     },
     confirm,
     FormData: class {
@@ -122,6 +125,7 @@ function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.
   for (const script of scripts) script.runInContext(context);
   return {
     app,
+    notice,
     document: globals.document,
     state: () => JSON.parse(storage.value),
     submit(id, values) {
@@ -233,7 +237,8 @@ test("a stale tab cannot replace an already-saved score or resume writing before
   const newer = storage.value;
   stale.click("open-help");
   assert.equal(storage.value, newer);
-  assert.match(stale.app.innerHTML, /Οι αλλαγές εδώ δεν αποθηκεύονται/);
+  assert.equal(stale.notice.hidden, false);
+  assert.match(stale.notice.textContent, /Οι αλλαγές εδώ δεν αποθηκεύονται/);
   stale.click("close-modal");
   assert.equal(storage.value, newer);
   const reloaded = setupBrowser(before, { storage });
@@ -297,20 +302,36 @@ test("replacing a saved bracket warns about a coexisting independent match", () 
       team: ["Ένα", "Δύο", "Τρία", "Τέσσερα"], matchFormat: "short", finalFormat: "standard",
     }],
   ]) {
-    let prompted = 0;
+    const prompts = [];
     const game = setupBrowser({ view: "home", bracket, match, round, matchRef: null }, {
-      confirm(message) {
-        prompted++;
-        assert.match(message, /ταμπλό του τουρνουά/);
-        assert.match(message, /σκορ και ο γύρος του ξεχωριστού αγώνα/);
-        return false;
-      },
+      confirm(message) { prompts.push(message); return false; },
     });
     game.click(action);
     game.submit(formId, values);
-    assert.equal(prompted, 1);
+    assert.equal(prompts.length, 1);
+    assert.match(prompts[0], /ταμπλό του τουρνουά/);
+    assert.match(prompts[0], /σκορ και ο γύρος του ξεχωριστού αγώνα/);
     assert.deepEqual(game.state().bracket, bracket);
     assert.deepEqual(game.state().match, match);
     assert.deepEqual(game.state().round, round);
   }
+});
+
+test("a failed winner save is visible until the in-memory bracket is saved successfully", () => {
+  let match = tournament.createMatch(["Α", "Β"], "short");
+  for (const type of match.rounds) match = tournament.recordRound(match, { type, points: [5, 3] });
+  const bracket = tournament.createBracket(["Α", "Β", "Γ", "Δ"]);
+  const before = { view: "result", bracket, match, matchRef: { round: 0, match: 0, teams: [0, 1] } };
+  const storage = { value: JSON.stringify(before), error: new Error("QuotaExceeded") };
+  const game = setupBrowser(before, { storage });
+  game.click("finish-match");
+  assert.equal(game.state().bracket.rounds[0][0].winner, null);
+  assert.equal(game.notice.hidden, false);
+  assert.match(game.notice.textContent, /δεν αποθήκευσε τις τελευταίες αλλαγές/);
+  storage.error = null;
+  game.click("go-home");
+  assert.equal(game.state().bracket.rounds[0][0].winner, 0);
+  assert.equal(game.state().match, null);
+  assert.equal(game.notice.hidden, true);
+  assert.equal(game.notice.textContent, "");
 });

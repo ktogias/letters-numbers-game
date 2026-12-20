@@ -54,6 +54,7 @@
 
   let lastSavedSnapshot = null;
   let staleSnapshot = false;
+  let saveFailed = false;
   let state = loadState();
   (state.acceptedWords || []).forEach((w) => dict.accept(w));
   let letterSource = letters.createLetterSource({ picked: state.round?.tiles });
@@ -185,8 +186,26 @@
       const snapshot = JSON.stringify(persisted);
       localStorage.setItem(STORAGE_KEY, snapshot);
       lastSavedSnapshot = snapshot;
+      saveFailed = false;
     } catch (err) {
-      /* storage full or disabled: the game still works without saving */
+      // Keep playing in memory but never imply that the current state was saved.
+      saveFailed = true;
+    } finally {
+      showSaveNotice();
+    }
+  }
+
+  function showSaveNotice() {
+    const notice = document.getElementById("save-notice");
+    if (!notice || notice === app) return;
+    const message = staleSnapshot
+      ? "Άλλη καρτέλα άλλαξε την αποθήκευση. Οι αλλαγές εδώ δεν αποθηκεύονται. Ανανεώστε τη σελίδα για να φορτώσετε το αποθηκευμένο παιχνίδι."
+      : saveFailed
+        ? "Ο browser δεν αποθήκευσε τις τελευταίες αλλαγές. Σημειώστε το σκορ και το ταμπλό πριν κλείσετε ή ανανεώσετε τη σελίδα."
+        : "";
+    if (notice.textContent !== message) {
+      notice.hidden = !message;
+      notice.textContent = message;
     }
   }
 
@@ -596,9 +615,6 @@
     const screen = (views[state.view] || renderHome)();
     app.innerHTML = state.modal ? '<div class="game-screen" inert>' + screen + '</div>' + renderModal() : screen;
     document.title = state.settings.title;
-    if (staleSnapshot) {
-      app.insertAdjacentHTML?.("beforeend", '<p class="error-text" role="alert">Άλλη καρτέλα άλλαξε την αποθήκευση. Οι αλλαγές εδώ δεν αποθηκεύονται. Ανανεώστε τη σελίδα για να φορτώσετε το αποθηκευμένο παιχνίδι.</p>');
-    }
     if (state.view === "match" && state.round && state.round.phase === "running" && timer) {
       updateTimerDom(Math.max(0, timer.endsAt - Date.now()), timer.duration);
     }
@@ -1246,7 +1262,6 @@
     const hadResults = state.round.results;
     changeAnswer(team, el.value);
     saveState();
-    if (staleSnapshot) { render(); return; }
     if (hadResults && !state.round.results) {
       render();
       const again = app.querySelector(`[data-answer="${team}"]`);
