@@ -1142,6 +1142,9 @@
 
   function confirmReplacement({ discardBracket = false } = {}) {
     if (discardBracket && state.bracket) {
+      if (state.match && !state.matchRef) {
+        return window.confirm("Υπάρχουν αποθηκευμένο τουρνουά και ξεχωριστός ενεργός αγώνας. Να αντικατασταθούν; Θα χαθούν το ταμπλό του τουρνουά και το σκορ και ο γύρος του ξεχωριστού αγώνα.");
+      }
       return window.confirm("Υπάρχει αποθηκευμένο τουρνουά. Να αντικατασταθεί; Το ταμπλό και η πρόοδός του θα χαθούν.");
     }
     return !state.match || window.confirm("Υπάρχει ενεργός αγώνας. Να αντικατασταθεί; Το σκορ και ο γύρος του θα χαθούν.");

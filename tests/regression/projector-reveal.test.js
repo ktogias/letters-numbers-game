@@ -286,3 +286,31 @@ test("canceling a new tournament or free play preserves the active tournament ma
   assert.deepEqual(game.state().match.scores, [5, 2]);
   assert.deepEqual(game.state().matchRef, matchRef);
 });
+
+test("replacing a saved bracket warns about a coexisting independent match", () => {
+  const bracket = tournament.createBracket(["Α", "Β", "Γ", "Δ"]);
+  const match = tournament.createMatch(["Ομάδα Α", "Ομάδα Β"], "free", [6, 4]);
+  const round = { type: "numbers", phase: "choose", numbers: [], target: null, answers: ["", ""] };
+  for (const [action, formId, values] of [
+    ["setup-match", "match-form", { team: ["Ένα", "Δύο"], format: "short" }],
+    ["setup-tournament", "tournament-form", {
+      team: ["Ένα", "Δύο", "Τρία", "Τέσσερα"], matchFormat: "short", finalFormat: "standard",
+    }],
+  ]) {
+    let prompted = 0;
+    const game = setupBrowser({ view: "home", bracket, match, round, matchRef: null }, {
+      confirm(message) {
+        prompted++;
+        assert.match(message, /ταμπλό του τουρνουά/);
+        assert.match(message, /σκορ και ο γύρος του ξεχωριστού αγώνα/);
+        return false;
+      },
+    });
+    game.click(action);
+    game.submit(formId, values);
+    assert.equal(prompted, 1);
+    assert.deepEqual(game.state().bracket, bracket);
+    assert.deepEqual(game.state().match, match);
+    assert.deepEqual(game.state().round, round);
+  }
+});
