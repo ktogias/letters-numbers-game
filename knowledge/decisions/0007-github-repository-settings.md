@@ -58,6 +58,15 @@ Activate these settings during publication.
 
 ## Provider limitation and compensating controls
 
+- **Candidate-controlled verification.** The app identity and check names
+  authenticate the publisher, not the test definition. Where a change affects
+  workflows, verifier scripts, runtime pins or policy, green candidate checks
+  are not sufficient. Before integrating, the accountable maintainer compares
+  the verification changes against trusted main, verifies the intended checks
+  using a trusted verification definition outside the candidate's control, and
+  records the exact revisions and results. The GitHub ruleset does not enforce
+  that additional review.
+
 - **Merge queue.** GitHub supports it on eligible organisation repositories.
   Use strict checks against the current `main` and verify candidate check
   ownership in the PR before merging. Squash and rebase produce a different

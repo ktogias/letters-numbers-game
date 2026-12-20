@@ -92,12 +92,12 @@ test("the offline reveal scores answers and filters suggestions on new and resto
   assert.match(app.innerHTML, /Δεν υπάρχει πρόταση για αυτά τα γράμματα/);
 });
 
-function setupBrowser(initial, { confirm = () => false } = {}) {
-  let saved = JSON.stringify(initial);
+function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.stringify(initial) } } = {}) {
   const handlers = {};
   const app = {
     innerHTML: "",
     querySelector: () => null,
+    insertAdjacentHTML(_position, html) { this.innerHTML += html; },
     addEventListener(name, handler) { handlers[name] = handler; },
   };
   const globals = {
@@ -107,10 +107,15 @@ function setupBrowser(initial, { confirm = () => false } = {}) {
       addEventListener() {},
     },
     localStorage: {
-      getItem: () => saved,
-      setItem(_key, value) { saved = value; },
+      getItem: () => storage.value,
+      setItem(_key, value) { storage.value = value; },
     },
     confirm,
+    FormData: class {
+      constructor(form) { this.values = form.values; }
+      get(key) { return this.values[key] ?? null; }
+      getAll(key) { return this.values[key] ?? []; }
+    },
   };
   globals.window = globals;
   const context = vm.createContext(globals);
@@ -118,10 +123,13 @@ function setupBrowser(initial, { confirm = () => false } = {}) {
   return {
     app,
     document: globals.document,
-    state: () => JSON.parse(saved),
+    state: () => JSON.parse(storage.value),
+    submit(id, values) {
+      handlers.submit({ target: { id, values }, preventDefault() {} });
+    },
     click(action, attributes = {}) {
       handlers.click({
-        target: { closest: () => ({ dataset: { action, ...attributes } }) },
+        target: { closest: () => ({ dataset: { action, ...attributes }, closest: () => true }) },
         preventDefault() {},
       });
     },
@@ -177,4 +185,58 @@ test("malformed cached fields do not prevent loading, and compatible preferences
   assert.equal(saved.settings.letterCount, 9);
   assert.deepEqual(saved.acceptedWords, []);
   assert.equal(saved.match, null);
+});
+
+
+test("replacing a tournament persists a reloadable bracket before its first match", () => {
+  const match = tournament.createMatch(["Α", "Β"], "short");
+  const matchRef = { round: 0, match: 0, teams: [0, 1] };
+  const game = setupBrowser({
+    view: "match", match, matchRef,
+    bracket: tournament.createBracket(["Α", "Β", "Γ", "Δ"]),
+  });
+  game.click("go-home");
+  game.click("setup-tournament");
+  game.submit("tournament-form", {
+    team: ["Ένα", "Δύο", "Τρία", "Τέσσερα"], matchFormat: "short", finalFormat: "standard",
+  });
+  const saved = game.state();
+  assert.equal(saved.matchRef, null);
+  assert.equal(saved.match, null);
+  assert.match(setupBrowser(saved).app.innerHTML, /Τέσσερα/);
+  const oldSave = { ...saved, matchRef };
+  assert.match(setupBrowser(oldSave).app.innerHTML, /Τέσσερα/);
+});
+
+test("saved letter totals outside the Settings range fall back in games and active rounds", () => {
+  const game = setupBrowser({
+    view: "match", settings: { letterCount: 0, sound: false },
+    match: tournament.createMatch(["Α", "Β"], "short"),
+    round: { type: "letters", phase: "pick", tiles: [], answers: ["", ""], settings: { letterCount: -1 } },
+  });
+  game.click("vowel");
+  assert.equal(game.state().settings.letterCount, 9);
+  assert.equal(game.state().round.settings.letterCount, 9);
+  assert.equal(game.state().round.tiles.length, 1);
+});
+
+test("a stale tab cannot replace an already-saved score or resume writing before reload", () => {
+  const before = {
+    view: "match", match: tournament.createMatch(["Α", "Β"], "short"),
+    round: { type: "numbers", phase: "choose", numbers: [], target: null, answers: ["", ""] },
+  };
+  const storage = { value: JSON.stringify(before) };
+  const stale = setupBrowser(before, { storage });
+  const current = setupBrowser(before, { storage });
+  current.click("adjust", { team: "0", delta: "1" });
+  assert.deepEqual(current.state().match.scores, [1, 0]);
+  const newer = storage.value;
+  stale.click("open-help");
+  assert.equal(storage.value, newer);
+  assert.match(stale.app.innerHTML, /Οι αλλαγές εδώ δεν αποθηκεύονται/);
+  stale.click("close-modal");
+  assert.equal(storage.value, newer);
+  const reloaded = setupBrowser(before, { storage });
+  reloaded.click("adjust", { team: "0", delta: "1" });
+  assert.deepEqual(reloaded.state().match.scores, [2, 0]);
 });

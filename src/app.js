@@ -52,6 +52,8 @@
   const pair = (value, valid) => Array.isArray(value) && value.length === 2 && value.every(valid);
   const string = (value) => typeof value === "string";
 
+  let lastSavedSnapshot = null;
+  let staleSnapshot = false;
   let state = loadState();
   (state.acceptedWords || []).forEach((w) => dict.accept(w));
   let letterSource = letters.createLetterSource({ picked: state.round?.tiles });
@@ -88,6 +90,7 @@
     if (!isObject(saved)) return settings;
     for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
       const candidate = saved[key];
+      if (key === "letterCount" && (!Number.isInteger(candidate) || candidate < 6 || candidate > 10)) continue;
       if (typeof candidate === typeof value && (typeof value !== "number" || Number.isFinite(candidate))) {
         settings[key] = candidate;
       }
@@ -126,12 +129,15 @@
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
+      lastSavedSnapshot = raw;
       if (!raw) return initialState();
       const saved = JSON.parse(raw);
       const s = initialState();
       if (!isObject(saved)) return s;
       s.settings = normaliseSettings(saved.settings);
       if (Array.isArray(saved.acceptedWords)) s.acceptedWords = saved.acceptedWords.filter(string);
+      // Older versions could leave the previous match reference on a new bracket.
+      if (saved.match == null && saved.round == null) saved.matchRef = null;
       if (validSavedGame(saved)) {
         for (const key of ["view", "bracket", "matchRef", "match", "round"]) {
           if (Object.hasOwn(saved, key)) s[key] = saved[key];
@@ -170,7 +176,15 @@
   function saveState() {
     try {
       state.acceptedWords = dict.accepted;
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      // Detect a newer snapshot before writing. This is not a cross-tab lock.
+      if (staleSnapshot || localStorage.getItem(STORAGE_KEY) !== lastSavedSnapshot) {
+        staleSnapshot = true;
+        return;
+      }
+      const persisted = { ...state, modal: null, settingsError: null };
+      const snapshot = JSON.stringify(persisted);
+      localStorage.setItem(STORAGE_KEY, snapshot);
+      lastSavedSnapshot = snapshot;
     } catch (err) {
       /* storage full or disabled: the game still works without saving */
     }
@@ -373,10 +387,11 @@
     });
   }
 
-  function startMatch(names, formatId, matchRef, headStart) {
+  function startMatch(names, formatId, matchRef, headStart, { clearBracket = false } = {}) {
     stopTimer();
     update((s) => {
       s.match = T.createMatch(names, formatId, headStart);
+      if (clearBracket) s.bracket = null;
       s.matchRef = matchRef || null;
       s.view = "match";
       const type = T.nextRoundType(s.match);
@@ -581,12 +596,15 @@
     const screen = (views[state.view] || renderHome)();
     app.innerHTML = state.modal ? '<div class="game-screen" inert>' + screen + '</div>' + renderModal() : screen;
     document.title = state.settings.title;
+    if (staleSnapshot) {
+      app.insertAdjacentHTML?.("beforeend", '<p class="error-text" role="alert">Άλλη καρτέλα άλλαξε την αποθήκευση. Οι αλλαγές εδώ δεν αποθηκεύονται. Ανανεώστε τη σελίδα για να φορτώσετε το αποθηκευμένο παιχνίδι.</p>');
+    }
     if (state.view === "match" && state.round && state.round.phase === "running" && timer) {
       updateTimerDom(Math.max(0, timer.endsAt - Date.now()), timer.duration);
     }
     const modal = app.querySelector(".modal");
     const scope = modal || app;
-    const restoring = hadModal && !modal ? modalOpener : !viewChanged ? previousKey : null;
+    const restoring = hadModal && !modal ? modalOpener : (hadModal && modal) || !viewChanged ? previousKey : null;
     if (!modal) modalOpener = null;
     const equivalent = focusEquivalent(scope, restoring);
     const target = equivalent || (viewChanged || previousKey ? scope.querySelector("[data-autofocus]") : null) ||
@@ -1216,6 +1234,7 @@
     const hadResults = state.round.results;
     changeAnswer(team, el.value);
     saveState();
+    if (staleSnapshot) { render(); return; }
     if (hadResults && !state.round.results) {
       render();
       const again = app.querySelector(`[data-answer="${team}"]`);
@@ -1248,6 +1267,7 @@
           s.setupMatchFormat = matchFormat;
           s.setupFinalFormat = finalFormat;
           s.view = "bracket";
+          s.matchRef = null;
           s.match = null;
           s.round = null;
           s.setupError = null;
@@ -1264,8 +1284,7 @@
     } else if (form.id === "match-form") {
       const names = data.getAll("team").map((n) => String(n).trim() || "Ομάδα");
       const headStart = data.getAll("headStart").map((n) => Number(n) || 0);
-      update((s) => { s.bracket = null; });
-      startMatch(names, data.get("format"), null, headStart);
+      startMatch(names, data.get("format"), null, headStart, { clearBracket: true });
     } else if (form.id === "settings-form") {
       const title = String(data.get("title") || "").trim() || DEFAULT_SETTINGS.title;
       const next = {

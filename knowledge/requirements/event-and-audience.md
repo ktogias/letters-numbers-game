@@ -59,8 +59,10 @@ From the [setup research report](../sources/setup-research-report.md):
   house; 6 duels plus a house final (Ε΄+Στ΄) or 9 duels (with Δ΄). In the app:
   free play with the houses as teams, then a standard match for the final.
   Write down both relay totals before starting the final, which opens with
-  new scores. Add each final score to its house's relay total externally;
-  award the cup using the combined totals, not the app's final-match winner.
+  new scores. Record the final's regulation scores after its last scheduled
+  round. If the final is tied, return Home without starting its in-app
+  tiebreak. Add only the regulation points to the relay totals on paper;
+  the app's final-match winner and any in-app tiebreak point do not count.
   If the combined totals tie, play a separate numbers round before awarding
   the cup. The judge adds one point to the house with the uniquely closest
   valid answer, or repeats the round if there is no such answer.
