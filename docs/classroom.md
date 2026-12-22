@@ -14,8 +14,12 @@ English | [Ελληνικά](classroom.el.md)
   The judge resolves spelling and name ambiguities consistently; the
   dictionary is an aid, not a complete authority. If a name-list-only form
   is used as an ordinary word, it may be accepted as ordinary for that round
-  only. Unlisted word approvals are separate for each language and names
-  mode. Agree the scoring mode
+  only. For an unlisted answer choose round-only acceptance, or explicitly
+  remember an approval for that language and names mode. Rejecting normally
+  affects only the answer; use Reject and forget to revoke a remembered
+  approval in the current mode when scoring the round. Undo round reverses
+  recorded approval changes from the last round. Spaces and ASCII hyphens
+  do not consume tiles; other punctuation is invalid. Agree the scoring mode
   and what to do if a round is interrupted before play.
 - A one-hour event can include six short relay rounds and a final, but rehearse
   the timing. Larger tournaments need more time. One standard match per grade

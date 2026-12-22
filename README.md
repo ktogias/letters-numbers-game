@@ -49,10 +49,19 @@ this option is enabled. Word-list filtering is heuristic; identical spellings
 used as both common words and proper names need human judgement. If a form
 found only in the name list is used as an ordinary word, the judge may accept
 it as an ordinary word for that round, without learning it for later rounds.
-Names must still respect the drawn tiles. Unlisted entries approved by the
-judge are remembered separately by language and name mode: approval in
-either mode does not carry over to the other.
-Old saved games without language information are Greek.
+All answers, including names, must respect the drawn tiles. Spaces and the
+ASCII hyphen (`-`) are ignored in both languages and do not consume tiles;
+other punctuation is invalid. English uses unaccented A–Z letters.
+
+For a formable word absent from the lists, the judge can choose **Accept
+this round only** or **Accept and remember**. Approvals are remembered when the round is scored and are
+separate by language and name mode: approval in either mode does not carry
+over to the other. **Reject** affects only the current answer. For an entry
+remembered in the current language and name mode, **Reject and forget**
+also removes that approval when the round is scored. Undoing the last round
+reverses that round’s recorded changes to remembered approvals as well as
+its points. Older saved rounds without a record of these changes cannot
+undo them. Old saved games without language information are Greek.
 
 Saving settings does not change the language or word rules of a round already
 started. Settings also control the number of tiles, countdowns, target range,

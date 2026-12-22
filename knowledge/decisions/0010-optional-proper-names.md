@@ -53,7 +53,13 @@ This record is draft; it does not claim human verification of every edge case.
   absent from the ordinary base dictionary remains rejected by default in
   standard mode. The judge may explicitly accept its ordinary meaning for
   that round, without learning the ambiguous spelling for future rounds.
-  This distinguishes contextual judgement from a persistent admission.
+  This distinguishes contextual judgement from a persistent admission. The
+  judge may also choose a round-only admission for any formable unlisted
+  answer, or explicitly reject and forget a previously learned spelling.
+  A plain rejection is contextual; it does not change the learned list.
+  Persist only actual membership changes on scoring and reverse the last
+  round’s recorded changes on undo, in its original language and mode.
+  Do not retroactively infer older changes from historical scores.
 - Curated automatic projector suggestions remain ordinary-word educational
   lists; proper names do not enter those lists through judge approval.
 - Persist only the existing local browser game state, not pupil records or
@@ -89,6 +95,13 @@ common-word homographs, tile and alphabet rules, and fresh adjudication.
 The [entry-point regressions](../../tests/regression/projector-reveal.test.js)
 cover legacy names-off behavior, enabled acceptance, reload, disabled next
 round and preserved past scores; the [data tests](../../tests/regression/wordlist-en.test.js)
-cover both proper-name lists. The fdcd826 candidate passed 71 regression and
-45 fast tests in the pinned runtime. Passing tests do not alone establish
+cover both proper-name lists. Historical evidence: fdcd826 passed 71 regression
+and 45 fast tests; 3356d0b passed 75 regression and 46 fast tests in the pinned
+runtime, plus all [required PR jobs](https://github.com/ktogias/letters-numbers-game/actions/runs/51052637334).
+[Independent Claude CLI review of 3356d0b](https://github.com/ktogias/letters-numbers-game/pull/1#issuecomment-7952757024)
+identified the contextual-admission and undo gaps. The subsequent revision
+adds round-only, duplicate-approval, explicit-forget, undo-after-language-switch
+and legacy-metadata regressions. Its pinned local result was 80 regression and
+47 fast tests; the exact published candidate and CI are recorded in PR #1.
+Passing tests do not alone establish
 owner approval or the completeness of a dictionary.

@@ -192,3 +192,23 @@ test("ordinary and names-mode extra approvals are isolated, unlike shared listed
     assert.equal(check(word, mode).properName, undefined);
   }
 });
+
+test("English proper names ignore whitespace and ASCII hyphens, but not other punctuation or non-ASCII letters", () => {
+  const ordinary = createDictionary("APPLE");
+  const names = createDictionary("NEWYORK"); // representative normalized multiword name
+  const tiles = [..."NEWYORK"];
+  const opts = { language: "en", properNames: names };
+  for (const spelling of ["New York", "New-York", " New  York ", "NEWYORK"]) {
+    assert.equal(letters.checkWord(spelling, tiles, ordinary, opts).status, "proper-name");
+    const result = letters.checkWord(spelling, tiles, ordinary, { ...opts, allowProperNames: true });
+    assert.equal(result.status, "valid");
+    assert.equal(result.properName, true);
+    assert.equal(result.word, "NEWYORK");
+    assert.equal(result.length, 7);
+  }
+  for (const spelling of ["New.York", "New–York", "Néw York", "NΕw York"]) {
+    assert.equal(letters.checkWord(spelling, tiles, ordinary, { ...opts, allowProperNames: true }).status, "not-greek");
+  }
+  assert.equal(letters.checkWord("New York", [..."NEWYOR"], ordinary, { ...opts, allowProperNames: true }).status, "letters");
+  assert.equal(letters.checkWord("ap-ple", [..."APPLE"], ordinary, opts).status, "valid");
+});

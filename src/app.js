@@ -152,7 +152,7 @@
         (round.phase === "reveal" && !pair(round.points, Number.isFinite))) return false;
     if (round.type === T.LETTERS) return Array.isArray(round.tiles) && round.tiles.every((tile) =>
       string(tile) && (round.settings?.language === "en" ? /^[A-Z]$/ : /^[Α-Ω]$/).test(tile)) && (round.overrides == null || pair(round.overrides, (v) =>
-        v === null || v === "accept" || v === "accept-ordinary" || v === "reject"));
+        v === null || ["accept", "accept-once", "accept-ordinary", "reject", "reject-forget"].includes(v)));
     return round.type === T.NUMBERS && Array.isArray(round.numbers) && round.numbers.every(Number.isFinite) &&
       (round.target === null || Number.isFinite(round.target)) && (round.solution == null ||
         (Array.isArray(round.solution.steps) && round.solution.steps.every((step) =>
@@ -526,9 +526,11 @@
 
   function effectiveLetterResult(result, override) {
     if (!result || result.status === "empty") return null;
-    if (override === "reject") return Object.assign({}, result, { status: "rejected" });
-    if (override === "accept" && result.status === "dictionary") {
-      return Object.assign({}, result, { status: "valid", accepted: true });
+    if (override === "reject" || (override === "reject-forget" && result.status === "valid" && result.accepted)) {
+      return Object.assign({}, result, { status: "rejected" });
+    }
+    if (["accept", "accept-once"].includes(override) && result.status === "dictionary") {
+      return Object.assign({}, result, { status: "valid", accepted: true, roundOnly: override === "accept-once" });
     }
     // A name-list-only spelling can have a genuine common-word meaning (e.g.
     // chile, a pepper). A judge must explicitly confirm that meaning each
@@ -539,10 +541,12 @@
     return result;
   }
 
-  function canOverride(status, value, allowProperNames) {
-    return value === "accept" ? status === "dictionary"
+  function canOverride(result, value, allowProperNames) {
+    const status = result?.status;
+    return ["accept", "accept-once"].includes(value) ? status === "dictionary"
       : value === "accept-ordinary" ? status === "proper-name" && !allowProperNames
-        : value === "reject" && ["valid", "dictionary", "proper-name"].includes(status);
+        : value === "reject-forget" ? status === "valid" && result.accepted === true
+          : value === "reject" && ["valid", "dictionary", "proper-name"].includes(status);
   }
 
   function checkLetterAnswers(round) {
@@ -552,7 +556,7 @@
     }));
     round.overrides = round.results.map((result, i) => {
       const override = round.overrides?.[i];
-      return canOverride(result.status, override, allowProperNames) ? override : null;
+      return canOverride(result, override, allowProperNames) ? override : null;
     });
   }
 
@@ -572,11 +576,61 @@
   function setOverride(team, value) {
     const round = state.round;
     if (round?.type !== T.LETTERS || round.phase !== "answers" || ![0, 1].includes(team)) return;
-    const status = round.results?.[team]?.status;
-    if (!canOverride(status, value, roundSettings().allowProperNames)) return;
+    const result = round.results?.[team];
+    if (!canOverride(result, value, roundSettings().allowProperNames)) return;
     update(() => {
       round.overrides[team] = round.overrides[team] === value ? null : value;
     });
+  }
+
+  // Knowledge mutations occur only with the recorded score, so undo can
+  // reverse the exact changes instead of guessing from the winning answer.
+  function applyLearning(round) {
+    const { language, allowProperNames } = roundSettings();
+    const dict = (allowProperNames ? names : dictionaries)[language];
+    const changes = [];
+    round.results.forEach((result, i) => {
+      const override = round.overrides[i];
+      if (!canOverride(result, override, allowProperNames)) return;
+      const word = result.word;
+      if (override === "accept" && !dict.has(word)) {
+        dict.accept(word);
+        changes.push({ word, added: true });
+      } else if (override === "reject-forget" && dict.has(word) && !dict.hasListed(word)) {
+        dict.reject(word);
+        changes.push({ word, added: false });
+      }
+    });
+    return { language, allowProperNames, changes };
+  }
+
+  function undoLearning(entry) {
+    const detail = entry?.detail;
+    const learning = detail?.learning;
+    if (entry?.type !== T.LETTERS || !isObject(learning)) return;
+    const { language, allowProperNames, changes } = learning;
+    if (!["el", "en"].includes(language) || typeof allowProperNames !== "boolean" ||
+        !Array.isArray(changes) || changes.length > 2 || !pair(detail.words, string) ||
+        typeof detail.tiles !== "string") return;
+    const alphabet = language === "en" ? /^[A-Z]+$/ : /^[Α-Ω]+$/;
+    if (!alphabet.test(detail.tiles) || detail.tiles.length > 10) return;
+    const dict = (allowProperNames ? names : dictionaries)[language];
+    const seen = new Set();
+    // Reject malformed or inconsistent metadata as a whole; never infer or
+    // mutate a bundled word or a name-list spelling from a corrupted save.
+    for (const change of changes) {
+      if (!isObject(change) || !string(change.word) || !alphabet.test(change.word) ||
+          change.word.length > 10 || typeof change.added !== "boolean" ||
+          seen.has(change.word) || !detail.words.includes(change.word) ||
+          !letters.canForm(change.word, [...detail.tiles]) ||
+          dictionaries[language].hasListed(change.word) || names[language].hasListed(change.word) ||
+          dict.has(change.word) !== change.added) return;
+      seen.add(change.word);
+    }
+    for (const { word, added } of changes) {
+      if (added) dict.reject(word);
+      else dict.accept(word);
+    }
   }
 
   function reveal() {
@@ -590,13 +644,8 @@
       if (r.type === T.LETTERS) {
         const effective = r.results.map((res, i) => effectiveLetterResult(res, r.overrides[i]));
         points = letters.awardLetters(effective, lettersRules());
-        for (const result of effective) {
-          if (result?.accepted && !result.ordinarySense) {
-            const { language, allowProperNames } = roundSettings();
-            (allowProperNames ? names : dictionaries)[language].accept(result.word);
-          }
-        }
-        detail = { tiles: r.tiles.join(""), words: effective.map((e) => (e ? e.word : "")) };
+        detail = { tiles: r.tiles.join(""), words: effective.map((e) => (e ? e.word : "")),
+          learning: applyLearning(r) };
       } else {
         const rules = T.isTiebreak(s.match) ? { scoring: "tiebreak" } : numbersRules();
         points = numbers.awardNumbers(r.results, r.target, rules);
@@ -640,9 +689,10 @@
 
   function undoLastRound() {
     if (!state.match || state.match.history.length === 0) return;
-    if (!window.confirm(tr("Αναίρεση του τελευταίου γύρου; Οι πόντοι του αφαιρούνται.", "Undo the last round? Its points will be removed."))) return;
+    if (!window.confirm(tr("Αναίρεση του τελευταίου γύρου; Οι πόντοι του και οι αλλαγές στις αποθηκευμένες λέξεις αναιρούνται.", "Undo the last round? Its points and learned-word changes will be reversed."))) return;
     stopTimer();
     update((s) => {
+      undoLearning(s.match.history.at(-1));
       s.match = T.undoRound(s.match);
       s.view = "match";
       const type = T.nextRoundType(s.match) || (s.round ? s.round.type : T.LETTERS);
@@ -907,12 +957,16 @@
     const eff = effectiveLetterResult(result, override);
     const n = result.length;
     const messages = {
-      valid: [`✓ ${tr("ΕΓΚΥΡΗ", "VALID")} · ${result.word} · ${n} ${tr("γράμματα", "letters")}`, eff.ordinarySense ? tr("Κοινή σημασία δεκτή από τον κριτή", "Ordinary sense accepted by the judge") : eff.accepted ? tr("Δεκτή από τον κριτή", "Accepted by the judge") : result.properName ? tr("Κύριο όνομα", "Proper name") : tr("Υπάρχει στο λεξικό", "Found in the dictionary")],
+      valid: [`✓ ${tr("ΕΓΚΥΡΗ", "VALID")} · ${result.word} · ${n} ${tr("γράμματα", "letters")}`, eff.ordinarySense ? tr("Κοινή σημασία δεκτή από τον κριτή", "Ordinary sense accepted by the judge") : eff.roundOnly ? tr("Δεκτή μόνο για τον γύρο", "Accepted this round only") : eff.accepted ? tr("Δεκτή από τον κριτή", "Accepted by the judge") : result.properName ? tr("Κύριο όνομα", "Proper name") : tr("Υπάρχει στο λεξικό", "Found in the dictionary")],
       letters: [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${result.word}`, tr("Χρησιμοποιεί γράμματα που δεν υπάρχουν στα πλακίδια", "Uses letters not available on the tiles")],
       dictionary: [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${result.word}`, tr("Δεν βρέθηκε στο λεξικό · ο κριτής μπορεί να τη δεχτεί", "Not found in the dictionary; the judge may accept it")],
       "proper-name": [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${result.word}`, tr("Τα κύρια ονόματα δεν επιτρέπονται. Ο κριτής μπορεί να δεχτεί μόνο κοινή σημασία.", "Proper names are not allowed. The judge may accept an ordinary meaning only.")],
       "not-greek": [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${result.word}`, roundSettings().language === "el" ? tr("Μόνο ελληνικά γράμματα", "Greek letters only") : tr("Μόνο αγγλικά γράμματα", "English letters only")],
-      rejected: [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${result.word}`, tr("Απορρίφθηκε από τον κριτή", "Rejected by the judge")],
+      rejected: [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${result.word}`, override === "reject-forget"
+        ? state.round?.recorded
+          ? tr("Απορρίφθηκε και διαγράφηκε από τις αποθηκευμένες λέξεις", "Rejected and forgotten")
+          : tr("Απορρίφθηκε· διαγραφή από τις αποθηκευμένες λέξεις κατά τη βαθμολόγηση", "Rejected; forget learned word when scored")
+        : tr("Απορρίφθηκε από τον κριτή", "Rejected by the judge")],
     };
     const [main, detail] = messages[eff.status] || ["", ""];
     return `<div class="verdict ${eff.status === "valid" ? "ok" : "bad"}">${esc(main)}<span class="detail">${esc(detail)}</span></div>`;
@@ -948,7 +1002,9 @@
             verdict = letterVerdictHtml(result, round.overrides[i]);
             if (!revealed && result && result.status !== "empty" && result.status !== "letters" && result.status !== "not-greek") {
               verdict += `<div class="controls">
-                ${result.status === "dictionary" ? `<button data-action="override" data-team="${i}" data-value="accept">${round.overrides[i] === "accept" ? "✓ " : ""}${tr("Δεκτή", "Accept")}</button>` : ""}
+                ${result.status === "dictionary" ? `<button data-action="override" data-team="${i}" data-value="accept">${round.overrides[i] === "accept" ? "✓ " : ""}${tr("Δεκτή και αποθήκευση", "Accept and remember")}</button>` : ""}
+                ${result.status === "dictionary" ? `<button data-action="override" data-team="${i}" data-value="accept-once">${round.overrides[i] === "accept-once" ? "✓ " : ""}${tr("Δεκτή μόνο για τον γύρο", "Accept this round only")}</button>` : ""}
+                ${result.status === "valid" && result.accepted ? `<button data-action="override" data-team="${i}" data-value="reject-forget">${round.overrides[i] === "reject-forget" ? "✓ " : ""}${tr("Απόρριψη και διαγραφή από τις αποθηκευμένες λέξεις", "Reject and forget")}</button>` : ""}
                 ${result.status === "proper-name" ? `<button data-action="override" data-team="${i}" data-value="accept-ordinary">${round.overrides[i] === "accept-ordinary" ? "✓ " : ""}${tr("Δεκτή ως κοινή λέξη", "Accept as ordinary word")}</button>` : ""}
                 <button data-action="override" data-team="${i}" data-value="reject">${round.overrides[i] === "reject" ? "✓ " : ""}${tr("Απορρίπτεται", "Reject")}</button>
               </div>`;

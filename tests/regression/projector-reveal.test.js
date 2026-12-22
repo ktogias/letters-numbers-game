@@ -443,3 +443,94 @@ test("ordinary-sense ruling on a name-only spelling applies to that round across
   assert.deepEqual(enabled.state().match.scores, [10, 3]);
   assert.equal(enabled.state().round.results[1].status, "dictionary");
 });
+
+function judgeRound(answers, allowProperNames = false, extra = {}) {
+  const settings = { sound: false, language: "en", allowProperNames, letterCount: 9 };
+  return { view: "match", settings, match: tournament.createMatch(["Red", "Blue"], "free"),
+    round: { type: "letters", phase: "answers", settings, tiles: [..."XONXENABC"], answers,
+      results: null, overrides: [null, null], recorded: false }, ...extra };
+}
+
+test("unlisted words may score once without being remembered; invalid answers cannot override", () => {
+  const game = setupBrowser(judgeRound(["XON", "X1N"]));
+  game.click("check");
+  assert.match(game.app.innerHTML, /Accept this round only/);
+  game.click("override", { team:"0", value:"accept-once" });
+  game.click("override", { team:"1", value:"accept" });
+  game.click("override", { team:"1", value:"accept-once" });
+  assert.equal(game.state().round.overrides[1], null);
+  const restored = setupBrowser(game.state());
+  assert.match(restored.app.innerHTML, /Accepted this round only/);
+  restored.click("reveal");
+  const scored = restored.state();
+  assert.deepEqual(scored.match.scores, [3,0]);
+  assert.ok(!scored.acceptedWordsEn.includes("XON"));
+  assert.deepEqual(scored.match.history.at(-1).detail.learning.changes, []);
+});
+
+test("duplicate remember adds once; undo after reload removes only that round's new learning", () => {
+  const initial = judgeRound(["XON", "XON"], false, {acceptedWordsEn:["XEN"], acceptedNamesEn:["XON"]});
+  const game = setupBrowser(initial);
+  game.click("check");
+  assert.match(game.app.innerHTML, /Accept and remember/);
+  game.click("override", {team:"0",value:"accept"});
+  game.click("override", {team:"1",value:"accept"});
+  game.click("reveal");
+  const scored = game.state();
+  assert.deepEqual(scored.match.scores, [3,3]);
+  assert.deepEqual(scored.match.history.at(-1).detail.learning, {
+    language:"en",allowProperNames:false,changes:[{word:"XON",added:true}],
+  });
+  const restored = setupBrowser(scored, {confirm:()=>true});
+  restored.click("open-settings");
+  restored.submit("settings-form", settingsForm(restored.state().settings, {allowProperNames: true, language: "el"}));
+  assert.equal(restored.state().settings.allowProperNames,true);
+  restored.click("undo");
+  const after = restored.state();
+  assert.deepEqual(after.match.scores,[0,0]);
+  assert.deepEqual(after.acceptedWordsEn,["XEN"]);
+  assert.deepEqual(after.acceptedNamesEn,["XON"]);
+});
+
+test("contextual rejection keeps learned entries; explicit forget and undo only affect the recorded language/mode", () => {
+  const initial = judgeRound(["XON", "XON"], true, {acceptedWordsEn:["XON"], acceptedNamesEn:["XON"]});
+  const contextual = setupBrowser(initial);
+  contextual.click("check");
+  contextual.click("override", {team:"0",value:"reject"});
+  contextual.click("override", {team:"1",value:"reject"});
+  contextual.click("reveal");
+  assert.deepEqual(contextual.state().acceptedNamesEn,["XON"]);
+  const game = setupBrowser(initial);
+  game.click("check");
+  assert.match(game.app.innerHTML,/Reject and forget/);
+  game.click("override", {team:"0",value:"reject-forget"});
+  game.click("override", {team:"1",value:"reject-forget"});
+  const pending = setupBrowser(game.state());
+  assert.match(pending.app.innerHTML,/forget learned word when scored/);
+  pending.click("reveal");
+  const scored = pending.state();
+  assert.deepEqual(scored.match.scores,[0,0]);
+  assert.deepEqual(scored.acceptedNamesEn,[]);
+  assert.deepEqual(scored.acceptedWordsEn,["XON"]);
+  assert.deepEqual(scored.match.history.at(-1).detail.learning.changes,[{word:"XON",added:false}]);
+  assert.match(pending.app.innerHTML,/Rejected and forgotten/);
+  const restored = setupBrowser(scored, {confirm:()=>true});
+  restored.click("open-settings");
+  restored.submit("settings-form", settingsForm(restored.state().settings, {allowProperNames: false}));
+  assert.equal(restored.state().settings.allowProperNames,false);
+  restored.click("undo");
+  assert.deepEqual(restored.state().acceptedNamesEn,["XON"]);
+  assert.deepEqual(restored.state().acceptedWordsEn,["XON"]);
+});
+
+test("undo ignores legacy or malformed learning metadata rather than guessing dictionary changes", () => {
+  const initial = judgeRound(["XON","XEN"], false, {acceptedWordsEn:["XON","XEN"]});
+  for (const learning of [undefined, {language:"en",allowProperNames:false,changes:[{word:"XON",added:true},{word:"Y1",added:true}]}]) {
+    const scored = {...initial, match:tournament.recordRound(initial.match,{type:"letters",points:[3,3],
+      detail:{tiles:"XONXENABC",words:["XON","XEN"],learning}})};
+    const game = setupBrowser(scored,{confirm:()=>true});
+    game.click("undo");
+    assert.deepEqual(game.state().match.scores,[0,0]);
+    assert.deepEqual(game.state().acceptedWordsEn,["XON","XEN"]);
+  }
+});

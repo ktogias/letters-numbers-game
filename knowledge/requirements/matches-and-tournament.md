@@ -25,7 +25,9 @@ x-project-knowledge:
 2. A match tied after its regular rounds continues with numbers rounds. The
    uniquely closest valid answer earns one point and wins. Equal distances or
    two invalid or missing answers lead to another round.
-3. The presenter can undo the last round and correct a score by ±1.
+3. The presenter can undo the last round and correct a score by ±1. Undo
+   reverses that round’s recorded learned-word additions or removals, if
+   available; it does not guess about older rounds without that metadata.
 4. Each team may get a head start ("αβάντζ", starting points) for a match or
    for all its bracket matches; it is shown next to the team name and is not
    removed by undo.

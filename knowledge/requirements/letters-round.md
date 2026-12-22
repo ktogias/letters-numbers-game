@@ -37,7 +37,9 @@ x-project-knowledge:
    letter's tile multiplicity.
 4. After the thinking time each team's word is checked:
    - only letters in the round’s selected alphabet; for Greek, accents and
-     diaeresis are not needed and final sigma equals sigma;
+     diaeresis are not needed and final sigma equals sigma; both languages
+     ignore spaces and hyphens when comparing a spelling with the tiles
+     (other punctuation and wrong-alphabet characters remain invalid);
    - each tile used at most as many times as it appears;
    - dictionary forms in any case or number and conjugated verbs are
      eligible. Proper names are excluded by default; enabling their option adds
@@ -46,9 +48,13 @@ x-project-knowledge:
      The judge resolves ambiguous entries and omissions; lists and filters
      are not exhaustive, and homographs can require contextual judgement.
 5. The judge can accept a formable word missing from the list or reject a
-   listed answer. An answer edit clears its provisional ruling. Non-contextual
-   unlisted approvals are remembered for later rounds once scoring is revealed,
-   separately for each language and proper-name policy. Approval in either
+   listed answer. An answer edit clears its provisional ruling. The judge
+   explicitly chooses whether to accept an unlisted answer once or remember
+   it for later rounds. Remembered approvals take effect on scoring, separately
+   for each language and proper-name policy. A learned approval may explicitly
+   be rejected and forgotten on scoring, without affecting the base lists.
+   Undo restores only actual learned-approval changes made by the undone round;
+   old history without that metadata is not inferred. Approval in either
    mode never automatically admits an unlisted answer in the other mode.
    A form listed only as a proper name is rejected by default in standard mode;
    the judge may explicitly accept its ordinary meaning for this round only.

@@ -38,8 +38,9 @@
     V: 2, W: 2, X: 1, Y: 2, Z: 1 });
   function normalizeWord(text, language = "el") {
     if (language !== "en") return greek.normalize(text);
-    // Uppercase ASCII only, leaving invalid characters for alphabet validation.
-    return typeof text === "string" ? text.trim().replace(/[a-z]/g, (c) => c.toUpperCase()) : "";
+    // Like Greek, ignore whitespace and ASCII hyphens; uppercase ASCII letters
+    // only, retaining other characters so alphabet validation can reject them.
+    return typeof text === "string" ? text.replace(/[\s-]+/g, "").replace(/[a-z]/g, (c) => c.toUpperCase()) : "";
   }
   function validWord(word, language) {
     return language === "en" ? /^[A-Z]+$/.test(word) : greek.isGreekWord(word);
