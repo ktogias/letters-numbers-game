@@ -47,6 +47,10 @@ commands.
 
 - Local OCI suite runs require Docker. `LNG_VERIFY_IN_RUNTIME=1` is available
   for quick feedback from host Node.js. The optional Git hooks have a
-  30-second budget and use only a cached image.
+  30-second budget and use only a cached image. Pre-commit verifies an
+  archive of the staged tree; pre-push verifies each outgoing commit snapshot
+  (deletions have no snapshot). Neither uses unstaged files as evidence.
+  Run `bash tests/hook-snapshots.sh` on a Git host to verify these boundaries;
+  centralized candidate checks remain authoritative.
 - Updating Node.js means a reviewed change to the manifest and the GitHub
   variable `PROJECT_VERIFICATION_IMAGE` together.

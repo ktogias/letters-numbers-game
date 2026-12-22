@@ -119,6 +119,8 @@ test("checkCalculation rejects illegal calculations with a reason", () => {
     ["[75 + 25)", "syntax"],
     ["75 # 2", "syntax"],
     ["", "empty"],
+    ["=", "syntax"],
+    ["= \n ;,", "syntax"],
   ];
   for (const [text, code] of cases) {
     const res = numbers.checkCalculation(text, drawn);

@@ -691,3 +691,20 @@ test("legacy hidden rulings are made visible before scoring on reload", () => {
   game.click("reveal");
   assert.deepEqual(game.state().acceptedWordsEn,["XON"]);
 });
+
+// Corrupt persisted tiles must never reach either HTML rendering path.
+test("restored tile attribute injection is rejected before rendering", () => {
+  for (const language of ["el", "en"]) {
+    const game = setupBrowser({
+      view: "match", settings: { language },
+      match: tournament.createMatch(["A", "B"], "short"),
+      round: { type: "letters", phase: "answers", settings: { language },
+        tiles: [`${language === "el" ? "Α" : "A"}" data-injected="yes`], answers: ["", ""],
+        results: null, overrides: [null, null], recorded: false },
+    });
+    assert.doesNotMatch(game.app.innerHTML, /data-injected/);
+    assert.match(game.app.innerHTML, /<main class="home">/);
+    game.click("open-help");
+    assert.equal(game.state().round, null);
+  }
+});

@@ -1,0 +1,30 @@
+#!/bin/bash
+# Advisory local evidence for the actual Git snapshot, not unstaged files.
+set -euo pipefail
+export LNG_VERIFY_USE_CACHED_IMAGE=1
+snapshot=
+cleanup() { if [[ -n "$snapshot" ]]; then rm -rf -- "$snapshot"; fi; }
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+verify() {
+  snapshot=$(mktemp -d "${TMPDIR:-/tmp}/lng-hook.XXXXXXXX")
+  git archive "$1" | tar -xf - -C "$snapshot"
+  (cd "$snapshot" && ./ci/verify fast)
+  cleanup
+  snapshot=
+}
+case "$1" in
+  commit) verify "$(git write-tree)" ;;
+  push)
+    while read -r local_ref oid remote_ref remote_oid; do
+      # Deletion has no outgoing snapshot; annotated tags peel to commits.
+      [[ "$oid" =~ ^0+$ ]] && continue
+      if commit=$(git rev-parse --verify "$oid^{commit}" 2>/dev/null); then
+        verify "$commit"
+      else
+        echo "SKIP: $local_ref does not refer to a commit" >&2
+      fi
+    done ;;
+  *) exit 2 ;;
+esac
