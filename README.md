@@ -1,84 +1,99 @@
-# Γράμματα & Αριθμοί
+# Letters & Numbers (Γράμματα & Αριθμοί)
 
-Παιχνίδι **γραμμάτων και αριθμών** για ομάδες παιδιών, φτιαγμένο για τη
-χριστουγεννιάτικη γιορτή του Συλλόγου Γονέων και Κηδεμόνων. Ένας υπολογιστής
-συνδεδεμένος σε προβολικό δείχνει γράμματα, αριθμούς, στόχο, χρόνο, σκορ,
-ταμπλό και νικητή. Οι ομάδες γράφουν σε χαρτί και ένας ενήλικας περνά τις
-απαντήσεις.
+English | [Ελληνικά](README.el.md)
 
-## Πώς ανοίγει
+An offline **letters and numbers** team game for primary-school children,
+for classroom practice or school events. An adult operates one computer
+connected to a projector. The screen shows letters, numbers, the target,
+timer, scores, bracket and winner. Children work together on paper.
 
-1. Κατεβάστε το αποθετήριο (ή αντιγράψτε τον φάκελο σε USB).
-2. Ανοίξτε το `index.html` με Chrome, Firefox ή Edge. Δεν χρειάζεται
-   εγκατάσταση ούτε internet.
-3. Πατήστε «Πλήρης οθόνη» στο προβολικό.
+## Getting started
 
-Ο browser αποθηκεύει το ταμπλό, το σκορ, τις ρυθμίσεις και τον τρέχοντα γύρο
-όταν επιτρέπει τοπική αποθήκευση. Σε ανανέωση της σελίδας ο χρόνος συνεχίζει
-να μετρά από την αρχική έναρξη. Χρησιμοποιήστε μία καρτέλα: αν άλλη καρτέλα
-έχει ήδη αποθηκεύσει, η παλιά σταματά να αποθηκεύει μέχρι να ανανεωθεί.
+1. Download the repository (or copy the whole folder to a USB drive).
+2. Open `index.html` in Chrome, Firefox or Edge. No install or internet required.
+3. Choose Full screen on the projector.
 
-## Πώς παίζεται
+The browser saves the bracket, score, settings and current round if local
+storage is available. Reloading retains the original countdown deadline.
+Use one browser tab: an older tab stops saving when it detects a newer saved
+snapshot and must be reloaded. If a save fails, write down the scores.
 
-- **Γράμματα:** η ομάδα που διαλέγει ζητά «φωνήεν» ή «σύμφωνο» μέχρι να
-  βγουν 9 γράμματα (τουλάχιστον 4 φωνήεντα και 4 σύμφωνα). Σε 60″ κάθε ομάδα
-  γράφει τη μεγαλύτερη ελληνική λέξη. Μετράνε όλες οι πτώσεις, οι αριθμοί
-  και οι τύποι των ρημάτων που δέχεται το λεξικό. Οι τόνοι δεν χρειάζονται.
-  Αποκλείονται τα κύρια ονόματα, όπως ονόματα προσώπων και πόλεων.
-  Κάθε γράμμα δίνει έναν πόντο. Λέξη με όλα τα γράμματα παίρνει διπλούς πόντους.
-  Μετά τη βαθμολογία, οι προτάσεις για την τάξη ξεκινούν από κοινές λέξεις.
-  Οι δυσκολότερες προτάσεις συνοδεύονται από σύντομη επεξήγηση.
-- **Αριθμοί:** η ομάδα διαλέγει 0–4 μεγάλους αριθμούς (25, 50, 75, 100)· οι
-  υπόλοιποι είναι μικροί (1–10). Σε 90″ πλησιάζετε τον στόχο με + − × ÷. Κάθε
-  αριθμός μία φορά, μόνο θετικοί ακέραιοι. Ακριβώς 10 πόντοι, έως 5 μακριά 7,
-  έως 10 μακριά 5. Κάθε στόχος που εμφανίζεται βγαίνει ακριβώς.
-- **Ισοπαλία:** ένας ακόμη γύρος αριθμών. Η ομάδα με τη μοναδική πιο κοντινή
-  έγκυρη απάντηση κερδίζει με έναν πόντο. Αν δεν υπάρχει, παίζεται άλλος γύρος.
-- Μορφές ματς: σύντομο (Γ-Α), κανονικό (Γ-Γ-Α), τελικός (Γ-Γ-Α-Γ-Γ-Α),
-  ελεύθερο. Τουρνουά νοκ-άουτ για 2–16 ομάδες.
+## How to play
 
-Από τις «Ρυθμίσεις» αλλάζουν τα γράμματα, οι χρόνοι, το εύρος στόχου,
-η δυσκολία, ο τρόπος βαθμολόγησης και ο τίτλος. Οι αλλαγές εφαρμόζονται
-με την «Αποθήκευση». Γύρος που έχει αρχίσει κρατά τις ρυθμίσεις του.
-Τα έτοιμα επίπεδα είναι «Γ΄», «Δ΄», «Ε΄–Στ΄», «Τελικός» και «Δοκιμαστικός γύρος».
+- **Letters:** the choosing team requests a vowel or a consonant until nine
+  tiles are drawn (at least four of each by default). In 60 seconds each team
+  writes its longest word in the chosen language. Dictionary inflections
+  count; accents are unnecessary in Greek. Proper names are excluded by
+  default. Each valid letter earns one point; using all the tiles doubles the
+  score. After scoring, suggested words are shown in the round's language,
+  with familiar words preferred.
+- **Numbers:** choose 0–4 large numbers (25, 50, 75, 100); the rest are small
+  (1–10). In 90 seconds, reach the target using + − × ÷. Use each drawn
+  number at most once and keep intermediate results positive integers.
+  Exact answer: 10 points; within five: 7; within ten: 5. Displayed targets
+  have at least one exact solution.
+- **Tiebreak:** play another numbers round; the team with the uniquely closest
+  valid answer wins one point. If there is no such answer, repeat the round.
+- Match formats: short (L–N), standard (L–L–N), final (L–L–N–L–L–N), and
+  free play. Knockout tournaments support 2–16 teams.
 
-Μπορούν να παίξουν και οι Γ΄–Δ΄. Καλύτερα σε ματς με ομάδες της ίδιας τάξης
-και με το δικό τους επίπεδο. Αν μικρότερη τάξη πρέπει να παίξει με μεγαλύτερη,
-δώστε της **αβάντζ** (πόντους εκκίνησης) στη ρύθμιση του ματς ή του τουρνουά.
+### Language and names
 
-Για το στήσιμο της εκδήλωσης (ομάδες, σχήμα, ρόλοι, πρόγραμμα λεπτό προς
-λεπτό) δείτε την αναφορά έρευνας στο `reports/`.
+In Settings choose **Greek (Ελληνικά)** or **English**. This changes the
+interface immediately, and the alphabet, dictionary and suggested words for
+new letter rounds. You can also allow proper
+names, such as people, cities, countries and mountains. The supplemental name
+list is not exhaustive: the judge can confirm eligible unlisted names when
+this option is enabled. Word-list filtering is heuristic; identical spellings
+used as both common words and proper names need human judgement. Names must
+still respect the drawn tiles. Judge-accepted entries are kept separately by
+language and name mode. Old saved games without language information are Greek.
 
-### Πλήκτρα για τον χειριστή
+Saving settings does not change the language or word rules of a round already
+started. Settings also control the number of tiles, countdowns, target range,
+difficulty, scoring and title. Presets cover grades 3, 4, 5–6, final and practice.
 
-| Πλήκτρο | Ενέργεια |
+Prefer matches between teams of the same grade, using their grade's preset.
+For mixed-grade matches, organisers can give younger teams a head start (initial
+points) in the match or tournament settings. See the [classroom guide](docs/classroom.md)
+for rehearsal, team organisation and scoring. Background research remains in
+`reports/` and `research_notes/`.
+
+### Operator shortcuts
+
+| Key | Action |
 |---|---|
-| `F` / `S` | φωνήεν / σύμφωνο |
-| `0`–`4` | πόσοι μεγάλοι αριθμοί |
-| `Space` | έναρξη χρόνου |
-| `Enter` | βαθμολογία και λύση / επόμενος γύρος |
+| `F` / `S` | vowel / consonant |
+| `0`–`4` | number of large numbers |
+| `Space` | start the timer |
+| `Enter` | score and reveal / next round |
 
-Στα πεδία λέξεων μπορείτε να γράφετε και με λατινικό πληκτρολόγιο (A→Α, F→Φ,
-V→Ω…) ή να πατάτε τα γράμματα στην οθόνη.
+In Greek word fields a Latin keyboard is mapped to Greek letters (A→Α, F→Φ,
+V→Ω…). Use Latin letters in English mode or select the on-screen tiles.
 
-## Για όσους συντηρούν το έργο
+## For maintainers
 
-- Κώδικας: `src/` (απλά scripts, χωρίς build), λεξικό `data/words-el.js`
-  (παράγεται από `tools/build-wordlist.py`).
-- Προτάσεις για προβολή: [επιμελημένοι τύποι και επεξηγήσεις](data/projector-words-el.js).
-- Έλεγχοι: `./ci/verify fast` και `./ci/verify regression` (χρειάζεται Docker).
-- Για τους ελέγχους Gnostoa σε νέο clone, αρχικοποιήστε το toolkit με
-  `git submodule update --init`. Τα προαιρετικά Git hooks ενεργοποιούνται με
-  `git config --local core.hooksPath .githooks` και χρειάζονται το τοπικά
-  διαθέσιμο project image και την GNU εντολή `timeout`.
-- Η γνώση του έργου (απαιτήσεις, αποφάσεις, πηγές) βρίσκεται στο
-  [`knowledge/`](knowledge/index.md) και ελέγχεται με το
-  [gnostoa](https://github.com/ktogias/gnostoa) (`.knowledge-kit`, v0.2.0).
-  Δείτε το [`AGENTS.md`](AGENTS.md) για τη ροή αλλαγών.
+- Code: `src/` (classic scripts; no build). Greek dictionary `data/words-el.js`
+  is generated by `tools/build-wordlist.py`; English dictionary `data/words-en.js` is generated by
+  `tools/build-wordlist-en.py`. Separate projector and optional name lists
+  are bundled locally in `data/`.
+- Greek projector suggestions: [curated entries and explanations](data/projector-words-el.js).
+- Verification: `./ci/verify fast` and `./ci/verify regression` (Docker required).
+- For Gnostoa checks in a fresh clone initialise the toolkit with
+  `git submodule update --init`. Optional Git hooks use
+  `git config --local core.hooksPath .githooks` and require the locally available
+  project image and GNU `timeout`.
+- The [canonical project knowledge](knowledge/index.md) contains requirements,
+  decisions and sources and is validated using [gnostoa](https://github.com/ktogias/gnostoa)
+  (`.knowledge-kit`, v0.2.0). See [AGENTS.md](AGENTS.md) for change workflow.
 
-## Άδειες
+## Licences
 
-- Το λεξικό (`data/words-el.js`) προέρχεται από το Hunspell el_GR 0.9
-  (elspell) με επιλογή άδειας MPL 1.1, GPL 2.0 ή νεότερης, ή LGPL 2.1 ή
-  νεότερης. Οι όροι βρίσκονται στο [`data/LICENSE-words-el.txt`](data/LICENSE-words-el.txt).
-- Η άδεια του υπόλοιπου κώδικα εκκρεμεί.
+- The Greek dictionary (`data/words-el.js`) derives from Hunspell el_GR 0.9
+  (elspell), with a choice of MPL 1.1, GPL 2.0 or later, or LGPL 2.1 or later.
+  See [data/LICENSE-words-el.txt](data/LICENSE-words-el.txt).
+- The English dictionary derives from SCOWL via Fedora’s Hunspell US English
+  dictionary (`hunspell-en-US-0.20260225-3.fc45`); see
+  [data/LICENSE-words-en.txt](data/LICENSE-words-en.txt).
+- The application code licence is pending. Other datasets retain their own
+  provenance and licence notices in `data/`.

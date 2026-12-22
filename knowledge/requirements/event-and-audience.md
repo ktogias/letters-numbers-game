@@ -1,7 +1,7 @@
 ---
 type: Requirement
 title: Event and audience
-description: The game must fit a one-hour stage slot at the Christmas fair for teams of grade Ε΄–Στ΄ pupils, open to Γ΄–Δ΄ pupils who want to play or when older teams are too few, at two desks with paper, watched by pupils and parents, with one laptop and projector.
+description: The game supports primary-school classroom play and school events, including a one-hour team tournament, with one laptop and projector.
 status: draft
 generated:
   by: claude/claude-opus-5-5
@@ -17,19 +17,17 @@ x-project-knowledge:
 
 # Event and audience
 
-Owner statements (2026-11-26):
+Example event format, based on the 2026-11-26 design research; general-purpose classroom and school-event scope confirmed 2026-12-22:
 
-- Christmas celebration and fair of the Parents' Association, usually near the
-  end; about **1 hour** in total.
-- Main groups are grades **Ε΄ and Στ΄**, one class per grade with up to 25
-  pupils per class. **Γ΄ and Δ΄** may join by choice or if there are too few
-  older teams.
+- An optional school event of about **1 hour** in total.
+- Teams can be formed from participating primary grades, with presets for
+  **Γ΄, Δ΄, Ε΄–Στ΄** (grades 3–6).
 - On stage: **2 school desks**; each team sits around one desk with sheets of
   paper and pencils.
 - At the side: a **laptop connected to a projector** showing what is needed:
   questions, scores, timers, round, winner.
 - The other pupils and the parents sit in the audience and watch.
-- Until now teams played **in pairs, knockout, up to a final**.
+- One supported format is **pairs, knockout, up to a final**.
 
 ## Required behaviour
 

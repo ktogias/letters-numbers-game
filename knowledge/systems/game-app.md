@@ -1,7 +1,7 @@
 ---
 type: System
 title: Presenter game application
-description: Offline single-page browser app (index.html + src/*.js + data/words-el.js) that draws letters and numbers, times rounds, checks words and calculations, keeps match and bracket scores, and shows everything on the projector.
+description: Offline single-page browser app (index.html + src/*.js + language-specific data files) that draws letters and numbers, times rounds, checks words and calculations, keeps match and bracket scores, and shows everything on the projector.
 status: draft
 generated:
   by: claude/claude-opus-5-5
@@ -44,10 +44,12 @@ and under Node.js tests; the user interface is one module.
 | [src/letters.js](../../src/letters.js) | Letter bags, minimum vowels/consonants, word check, scoring, projector suggestions |
 | [src/numbers.js](../../src/numbers.js) | Number draw, exhaustive solver, exactly reachable targets, calculation checker, scoring |
 | [src/tournament.js](../../src/tournament.js) | Match formats, rounds, tiebreak, knockout bracket with byes |
-| [src/dictionary.js](../../src/dictionary.js) | Word set plus words accepted by the judge |
+| [src/dictionary.js](../../src/dictionary.js) | Word sets and judge-accepted words, isolated by language and name mode |
 | [src/app.js](../../src/app.js) | Presenter/projector UI, timer, sounds, keyboard shortcuts, localStorage persistence |
 | [data/words-el.js](../../data/words-el.js) | Generated word list, built by [tools/build-wordlist.py](../../tools/build-wordlist.py) |
 | [data/projector-words-el.js](../../data/projector-words-el.js) | Approved spellings and plain Greek explanations for automatic projector suggestions |
+| English word and suggestion files in `data/` | Separate English dictionary and curated classroom suggestions |
+| Proper-name lists in `data/` | Language-specific supplemental entries; the judge resolves omissions |
 
 ## Evidence
 

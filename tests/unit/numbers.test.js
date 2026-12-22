@@ -161,3 +161,13 @@ test("a tiebreak awards one point for the uniquely closest valid answer", () => 
   assert.deepEqual(numbers.awardNumbers([ok(496), ok(504)], 500, rules), [0, 0]);
   assert.deepEqual(numbers.awardNumbers([{ ok: false }, null], 500, rules), [0, 0]);
 });
+
+test("calculation failure evidence can be displayed in either UI language", () => {
+  const el = numbers.checkCalculation("7 / 3", [7, 3]);
+  const en = numbers.checkCalculation("7 / 3", [7, 3], "en");
+  assert.equal(en.code, "fraction");
+  assert.equal(en.message, en.messageEn);
+  assert.equal(el.message, en.messageEl);
+  assert.match(en.message, /whole number/);
+  assert.deepEqual(numbers.checkCalculation("7 + 3", [7, 3], "en"), numbers.checkCalculation("7 + 3", [7, 3]));
+});

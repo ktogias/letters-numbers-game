@@ -335,3 +335,68 @@ test("a failed winner save is visible until the in-memory bracket is saved succe
   assert.equal(game.notice.hidden, true);
   assert.equal(game.notice.textContent, "");
 });
+
+function settingsForm(settings, changes = {}) {
+  const values = { ...settings, ...changes };
+  for (const key of ["sound", "allowProperNames"]) values[key] = values[key] ? "on" : null;
+  return values;
+}
+
+test("a saved legacy letter round keeps Greek rules while English UI and next round are selected", () => {
+  const initial = { view: "match", settings: { sound: false, language: "en", allowProperNames: true },
+    match: tournament.createMatch(["Α", "Β"], "free"),
+    round: { type: "letters", phase: "answers", tiles: [..."ΠΑΤΡΑΜΕΛΙ"], answers: ["ΜΕΛΙ", "ΠΑΤΡΑ"], results: null, overrides: [null, null], recorded: false } };
+  const game = setupBrowser(initial);
+  game.click("check");
+  const checked = game.state();
+  assert.equal(checked.round.settings.language, "el");
+  assert.equal(checked.round.settings.allowProperNames, false);
+  assert.equal(checked.round.results[0].status, "valid");
+  assert.equal(checked.round.results[1].status, "proper-name");
+  game.click("reveal");
+  assert.deepEqual(game.state().match.scores, [4, 0]);
+  game.click("next-letters");
+  game.click("vowel");
+  const next = game.state();
+  assert.equal(next.round.settings.language, "en");
+  assert.equal(next.round.settings.allowProperNames, true);
+  assert.match(next.round.tiles[0], /^[AEIOU]$/);
+  assert.deepEqual(next.match.scores, [4, 0]);
+  assert.match(game.app.innerHTML, /Vowel/);
+});
+
+test("English names mode, judge acceptance, reload and mode switch do not leak into plain word scoring", () => {
+  const initial = { view: "match", settings: { sound: false, language: "en", allowProperNames: true },
+    match: tournament.createMatch(["Red", "Blue"], "free"),
+    round: { type: "letters", phase: "answers", settings: {language:"en",allowProperNames:true,letterCount:9,sound:false},
+      tiles: [..."LONDONABCX"], answers: ["LONDON", "XON"], results: null, overrides: [null, null], recorded: false } };
+  // Use a formable unknown token to exercise the judge; the token is not asserted to be a real name.
+  initial.round.settings.letterCount = 10;
+  const game = setupBrowser(initial);
+  game.click("check");
+  assert.equal(game.state().round.results[0].status, "valid");
+  assert.equal(game.state().round.results[1].status, "dictionary");
+  game.click("override", {team:"1",value:"accept"});
+  game.click("reveal");
+  const first = game.state();
+  assert.deepEqual(first.match.scores, [6, 3]);
+  assert.match(game.app.innerHTML, /Word suggestions/);
+  assert.match(game.app.innerHTML, /cold<span/);
+  const restored = setupBrowser(first);
+  restored.click("open-settings");
+  restored.submit("settings-form", settingsForm(restored.state().settings, {allowProperNames:false, language:"en"}));
+  assert.equal(restored.state().settings.allowProperNames, false);
+  assert.equal(restored.state().round.settings.allowProperNames, true);
+  assert.deepEqual(restored.state().match.scores, [6, 3]);
+  restored.click("next-letters");
+  restored.click("vowel");
+  const next = restored.state();
+  assert.equal(next.round.settings.allowProperNames, false);
+  next.round = {...next.round, phase:"answers", tiles:[..."LONDONABCX"], answers:["XON","CAB"], results:null, overrides:[null,null], recorded:false};
+  const plain = setupBrowser(next);
+  plain.click("check");
+  assert.notEqual(plain.state().round.results[0].status, "valid");
+  assert.equal(plain.state().round.results[1].status, "valid");
+  plain.click("reveal");
+  assert.deepEqual(plain.state().match.scores, [6, 6]);
+});

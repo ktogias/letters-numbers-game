@@ -41,6 +41,15 @@ MPL 1.1 / GPL 2.0+ / LGPL 2.1+ and available as the `hunspell-el` package.
 - Current projector suggestions use the set of forms described in
   [decision 0008](0008-curated-projector-word-suggestions.md).
 
+The additional English dictionary is generated independently from SCOWL
+via the Fedora US English Hunspell dictionary and affix file. See
+[the English generator](../../tools/build-wordlist-en.py) and
+[its licence notice](../../data/LICENSE-words-en.txt). The builder expands
+inflections and filters by lowercase ASCII spelling, length (2–10), and
+flagged no-suggestion/taboo stems. The separate proper-name lists do not
+change either generated ordinary-word list. Both lexical filters are
+heuristics; judges retain responsibility for contextual eligibility.
+
 ## Consequences
 
 - Rare and learned forms are accepted; children's everyday spellings that are

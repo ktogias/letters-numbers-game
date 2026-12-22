@@ -185,7 +185,10 @@
         return { numbers, target, solution: solve(numbers, target, analysis) };
       }
     }
-    throw new Error("Δεν βρέθηκε στόχος που να βγαίνει με αυτούς τους αριθμούς.");
+    const error = new Error("Δεν βρέθηκε στόχος που να βγαίνει με αυτούς τους αριθμούς.");
+    error.messageEl = error.message;
+    error.messageEn = "No reachable target was found for these numbers.";
+    throw error;
   }
 
   function stepText(step) {
@@ -197,9 +200,10 @@
   // ---------------------------------------------------------------------
 
   class CalcError extends Error {
-    constructor(code, message) {
+    constructor(code, message, messageEn) {
       super(message);
       this.code = code;
+      this.messageEn = messageEn;
     }
   }
 
@@ -229,7 +233,7 @@
         tokens.push({ type: ch });
         i += 1;
       } else {
-        throw new CalcError("syntax", `Άγνωστο σύμβολο «${ch}».`);
+        throw new CalcError("syntax", `Άγνωστο σύμβολο «${ch}».`, `Unknown symbol “${ch}”.`);
       }
     }
     return tokens;
@@ -242,7 +246,7 @@
 
     function primary() {
       const t = peek();
-      if (!t) throw new CalcError("syntax", "Η πράξη τελειώνει απότομα.");
+      if (!t) throw new CalcError("syntax", "Η πράξη τελειώνει απότομα.", "The calculation ends unexpectedly.");
       if (t.type === "num") {
         pos += 1;
         return { kind: "num", value: t.value };
@@ -252,12 +256,12 @@
         const node = expression();
         const closing = t.type === "(" ? ")" : "]";
         if (peek()?.type !== closing) {
-          throw new CalcError("syntax", `Χρειάζεται «${closing}» για να κλείσει το «${t.type}».`);
+          throw new CalcError("syntax", `Χρειάζεται «${closing}» για να κλείσει το «${t.type}».`, `Expected “${closing}” to close “${t.type}”.`);
         }
         pos += 1;
         return node;
       }
-      throw new CalcError("syntax", "Λείπει ένας αριθμός.");
+      throw new CalcError("syntax", "Λείπει ένας αριθμός.", "A number is missing.");
     }
 
     function term() {
@@ -281,7 +285,7 @@
     }
 
     const tree = expression();
-    if (pos !== tokens.length) throw new CalcError("syntax", "Η πράξη δεν είναι σωστά γραμμένη.");
+    if (pos !== tokens.length) throw new CalcError("syntax", "Η πράξη δεν είναι σωστά γραμμένη.", "The calculation is not written correctly.");
     return tree;
   }
 
@@ -292,12 +296,12 @@
     else if (op === "*") result = a * b;
     else {
       if (b === 0 || a % b !== 0) {
-        throw new CalcError("fraction", `Η διαίρεση ${a} ÷ ${b} δεν βγάζει ακέραιο.`);
+        throw new CalcError("fraction", `Η διαίρεση ${a} ÷ ${b} δεν βγάζει ακέραιο.`, `Division ${a} ÷ ${b} does not give a whole number.`);
       }
       result = a / b;
     }
     if (result <= 0) {
-      throw new CalcError("non-positive", `Το ${a} ${SYMBOLS[op]} ${b} δεν δίνει θετικό αριθμό.`);
+      throw new CalcError("non-positive", `Το ${a} ${SYMBOLS[op]} ${b} δεν δίνει θετικό αριθμό.`, `${a} ${SYMBOLS[op]} ${b} does not give a positive number.`);
     }
     return result;
   }
@@ -306,7 +310,7 @@
   function take(pool, v) {
     const idx = pool.indexOf(v);
     if (idx < 0) {
-      throw new CalcError("unavailable", `Ο αριθμός ${v} δεν είναι διαθέσιμος (ή χρησιμοποιήθηκε ήδη).`);
+      throw new CalcError("unavailable", `Ο αριθμός ${v} δεν είναι διαθέσιμος (ή χρησιμοποιήθηκε ήδη).`, `Number ${v} is unavailable (or has already been used).`);
     }
     pool.splice(idx, 1);
   }
@@ -329,12 +333,13 @@
    * semicolons, e.g. "75 + 25 = 100, 100 × 3 = 300". Later steps may use the
    * results of earlier ones.
    *
-   * Returns { ok: true, value, steps } or { ok: false, code, message }.
+   * Returns { ok: true, value, steps }, or a failure with a stable code,
+   * localized message and both messageEl/messageEn for restored rounds.
    */
-  function checkCalculation(text, numbers) {
+  function checkCalculation(text, numbers, language = "el") {
     try {
       const source = String(text || "").trim();
-      if (!source) throw new CalcError("empty", "Δεν δόθηκε πράξη.");
+      if (!source) throw new CalcError("empty", "Δεν δόθηκε πράξη.", "No calculation was entered.");
       const pool = numbers.slice();
       const steps = [];
       let value;
@@ -343,7 +348,7 @@
         for (const part of parts) {
           const sides = part.split("=");
           if (sides.length !== 2 || !sides[0].trim()) {
-            throw new CalcError("syntax", `Το βήμα «${part}» δεν είναι σωστά γραμμένο.`);
+            throw new CalcError("syntax", `Το βήμα «${part}» δεν είναι σωστά γραμμένο.`, `Step “${part}” is not written correctly.`);
           }
           const tree = parse(tokenize(sides[0]));
           const result = evaluateTree(tree, pool, steps);
@@ -353,7 +358,7 @@
               ? claimedTokens[0].value
               : NaN;
             if (claimed !== result) {
-              throw new CalcError("arithmetic", `Στο βήμα «${part}» το σωστό αποτέλεσμα είναι ${result}.`);
+              throw new CalcError("arithmetic", `Στο βήμα «${part}» το σωστό αποτέλεσμα είναι ${result}.`, `In step “${part}”, the correct result is ${result}.`);
             }
           }
           pool.push(result);
@@ -364,7 +369,9 @@
       }
       return { ok: true, value, steps };
     } catch (err) {
-      if (err instanceof CalcError) return { ok: false, code: err.code, message: err.message };
+      if (err instanceof CalcError) return { ok: false, code: err.code,
+        message: language === "en" ? err.messageEn : err.message,
+        messageEl: err.message, messageEn: err.messageEn };
       throw err;
     }
   }

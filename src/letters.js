@@ -30,6 +30,21 @@
     Γ: 3, Δ: 3, Θ: 2, Φ: 2, Χ: 2, Β: 2, Ζ: 1, Ξ: 1, Ψ: 1,
   });
 
+  // English tile weights approximate the frequency of common English letters.
+  // Y is a consonant for the purposes of the game.
+  const EN_VOWEL_TILES = Object.freeze({ A: 9, E: 12, I: 9, O: 8, U: 4 });
+  const EN_CONSONANT_TILES = Object.freeze({ B: 2, C: 2, D: 4, F: 2, G: 3,
+    H: 2, J: 1, K: 1, L: 4, M: 2, N: 6, P: 2, Q: 1, R: 6, S: 4, T: 6,
+    V: 2, W: 2, X: 1, Y: 2, Z: 1 });
+  function normalizeWord(text, language = "el") {
+    if (language !== "en") return greek.normalize(text);
+    // Uppercase ASCII only, leaving invalid characters for alphabet validation.
+    return typeof text === "string" ? text.trim().replace(/[a-z]/g, (c) => c.toUpperCase()) : "";
+  }
+  function validWord(word, language) {
+    return language === "en" ? /^[A-Z]+$/.test(word) : greek.isGreekWord(word);
+  }
+
   const DEFAULT_RULES = Object.freeze({
     total: 9,
     minVowels: 4,
@@ -70,9 +85,10 @@
     const opts = options || {};
     const rng = opts.rng || random.system;
     const picked = opts.picked || [];
-    const vowels = createBag(opts.vowelTiles || DEFAULT_VOWEL_TILES, rng, picked);
+    const english = opts.language === "en";
+    const vowels = createBag(opts.vowelTiles || (english ? EN_VOWEL_TILES : DEFAULT_VOWEL_TILES), rng, picked);
     const consonants = createBag(
-      opts.consonantTiles || DEFAULT_CONSONANT_TILES,
+      opts.consonantTiles || (english ? EN_CONSONANT_TILES : DEFAULT_CONSONANT_TILES),
       rng,
       picked
     );
@@ -82,9 +98,9 @@
     };
   }
 
-  function countKinds(picked) {
+  function countKinds(picked, language) {
     let vowels = 0;
-    for (const letter of picked) if (greek.isVowel(letter)) vowels += 1;
+    for (const letter of picked) if (language === "en" ? Object.hasOwn(EN_VOWEL_TILES, letter) : greek.isVowel(letter)) vowels += 1;
     return { vowels, consonants: picked.length - vowels };
   }
 
@@ -94,7 +110,7 @@
    */
   function allowedKinds(picked, rules) {
     const r = Object.assign({}, DEFAULT_RULES, rules);
-    const { vowels, consonants } = countKinds(picked);
+    const { vowels, consonants } = countKinds(picked, r.language);
     const slotsLeft = r.total - picked.length;
     if (slotsLeft <= 0) return { vowel: false, consonant: false };
     const vowelsNeeded = Math.max(0, r.minVowels - vowels);
@@ -127,19 +143,26 @@
   /**
    * Check a declared word.
    * Returns { status, word, length } where status is one of
-   * "valid", "empty", "not-greek", "letters" (uses unavailable tiles) or
-   * "dictionary" (not found in the dictionary).
+   * "valid", "empty", "not-greek" (legacy code: wrong alphabet),
+   * "letters" (unavailable tiles), "dictionary" (not found), or
+   * "proper-name" (known proper name while that mode is disabled).
    */
-  function checkWord(input, letters, dictionary) {
-    const word = greek.normalize(input);
+  function checkWord(input, letters, dictionary, options = {}) {
+    const { language = "el", properNames, allowProperNames = false } = options;
+    const word = normalizeWord(input, language);
     if (!word) return { status: "empty", word, length: 0 };
-    if (!greek.isGreekWord(word)) {
+    if (!validWord(word, language)) {
       return { status: "not-greek", word, length: word.length };
     }
     if (!canForm(word, letters)) {
       return { status: "letters", word, length: word.length };
     }
     if (dictionary && !dictionary.has(word)) {
+      if (properNames?.has(word)) {
+        return allowProperNames
+          ? { status: "valid", word, length: word.length, properName: true }
+          : { status: "proper-name", word, length: word.length };
+      }
       return { status: "dictionary", word, length: word.length };
     }
     return { status: "valid", word, length: word.length };
@@ -150,7 +173,7 @@
    * longest first, then alphabetically; at most `limit` words. An optional
    * `accept(word)` filter excludes words from the result.
    */
-  function findLongestWords(letters, words, limit, accept) {
+  function findLongestWords(letters, words, limit, accept, language = "el") {
     const max = typeof limit === "number" ? limit : 10;
     const available = letterCounts(letters);
     const found = [];
@@ -166,30 +189,30 @@
       if (accept && !accept(word)) continue;
       found.push(word);
     }
-    found.sort((a, b) => b.length - a.length || a.localeCompare(b, "el"));
+    found.sort((a, b) => b.length - a.length || a.localeCompare(b, language === "en" ? "en" : "el"));
     return found.slice(0, max);
   }
 
   /** Suggest approved forms only, ordering each group by length. */
-  function createProjectorSuggestions(list, dictionary) {
+  function createProjectorSuggestions(list, dictionary, { language = "el" } = {}) {
     const common = new Map();
     const explained = new Map();
     for (const word of list?.common || []) {
-      const key = greek.normalize(word);
+      const key = normalizeWord(word, language);
       if (dictionary.has(key)) common.set(key, Object.freeze({ word, length: key.length }));
     }
     for (const [word, explanation] of Object.entries(list?.explained || {})) {
-      const key = greek.normalize(word);
+      const key = normalizeWord(word, language);
       if (dictionary.has(key) && explanation && !common.has(key)) {
         explained.set(key, Object.freeze({ word, length: key.length, explanation }));
       }
     }
     return function suggest(tiles, limit = 5) {
       if (!Number.isInteger(limit) || limit < 1) return [];
-      const familiar = findLongestWords(tiles, common.keys(), limit).map((key) => common.get(key));
+      const familiar = findLongestWords(tiles, common.keys(), limit, undefined, language).map((key) => common.get(key));
       const remaining = limit - familiar.length;
       if (remaining === 0) return familiar;
-      const withExplanations = findLongestWords(tiles, explained.keys(), remaining)
+      const withExplanations = findLongestWords(tiles, explained.keys(), remaining, undefined, language)
         .map((key) => explained.get(key));
       return familiar.concat(withExplanations);
     };
@@ -227,6 +250,9 @@
   return Object.freeze({
     DEFAULT_VOWEL_TILES,
     DEFAULT_CONSONANT_TILES,
+    EN_VOWEL_TILES,
+    EN_CONSONANT_TILES,
+    normalizeWord,
     DEFAULT_RULES,
     createBag,
     createLetterSource,

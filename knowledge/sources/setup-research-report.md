@@ -19,7 +19,9 @@ The notes cover [format rules][format], [age and curriculum][age],
 [event design][event] and [Greek word games][wordgame]. The source revision
 is the baseline commit `cac7f4879874fb3f5e734e8b01fd503776bb3a3b`.
 
-These are model-generated background sources with cited URLs. The project
+These are model-generated background sources with cited URLs. The current
+working copies generalise local event wording for school use; the original
+research remains available at the source revision above. The project
 requirements and decisions record how the research is applied, including the
 rules for younger grades and the match tiebreak.
 

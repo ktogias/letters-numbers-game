@@ -59,7 +59,7 @@ Stage formats in which one child or team performs while everyone else waits are 
 
 ### Inferences
 - **Make the stage opt-in and the game opt-out.** Every child plays: in a team during the in-class round, and on a play-along sheet in the audience. Going on stage is voluntary, and nobody is forced in front of 150+ parents. Teachers know which children would be distressed and should form teams with that in mind.
-- **Hold a qualifier or practice round in class the week before the fair** (1 teaching hour, teacher plus the same app on the classroom projector). This gives every child a turn, provides a "mock bee" that lowers stage fright, teaches the rules (so the stage explanation can shrink to about 2 minutes) and selects or seeds the stage teams. If parents' association volunteers run the app, a teacher still needs to be present.
+- **Hold a qualifier or practice round in class the week before the fair** (1 teaching hour, teacher plus the same app on the classroom projector). This gives every child a turn, provides a "mock bee" that lowers stage fright, teaches the rules (so the stage explanation can shrink to about 2 minutes) and selects or seeds the stage teams. If volunteers run the app, coordinate supervision with the school.
 - **Class-representative teams vs mixed teams.** Class teams create strong identity and cheering, but here class equals grade, so Στ΄ has a built-in advantage over Ε΄ (and much more over Δ΄). Mixed "houses" (σπίτια/ομάδες) remove the age gap and the class rivalry, at the cost of some class pride. Middle ground: run within-grade finals so each grade gets its own champion (Format A in §3).
 - **Team composition**: teachers should form heterogeneous teams (each with a stronger speller or calculator and a quieter child) rather than letting friends self-select. Self-selection produces "star" teams and leaves some children out.
 - **Ways to involve the audience** (details in §3 and §5):
@@ -327,10 +327,10 @@ I found no research on motivation at school-fair quizzes specifically. The recom
 
 ---
 
-## 7. Greek school context (brief): ΥΠΑΙΘ/ΣΓΚ practice, supervision, photo/GDPR consent
+## 7. Greek school context (brief): school practice, supervision, photo/GDPR consent
 
 ### Takeaway
-I found no ΥΠΑΙΘ circular that sets specific rules for events organised by a Parents' Association (Σύλλογος Γονέων και Κηδεμόνων) inside a school. Practice is that the principal or school council approves use of the premises and teachers supervise pupils during school-linked events, but I could not cite this. On photos the guidance is clearer. Pupil photos are personal data. The Ministry advises against posting pupil photos on school websites and allows storing or posting them only with guardians' consent. Parents photographing their own children for personal use generally falls under the GDPR household exemption, but public posting does not. The ΑΠΔΠΧ has acted when an identifiable school photo spread online.
+The research did not establish a specific rule for this type of voluntary school activity. Practice is that the principal or school council approves use of the premises and teachers supervise pupils during school-linked events, but I could not cite this. On photos the guidance is clearer. Pupil photos are personal data. The Ministry advises against posting pupil photos on school websites and allows storing or posting them only with guardians' consent. Parents photographing their own children for personal use generally falls under the GDPR household exemption, but public posting does not. The ΑΠΔΠΧ has acted when an identifiable school photo spread online.
 
 ### Cited Findings
 - ΥΠΑΙΘ circular on mobile phones and electronic devices in primary schools (reported 15.09.2016), based on decision 14/21-04-2016 of the board of the Institute of Educational Policy (ΙΕΠ):
@@ -358,12 +358,12 @@ I found no ΥΠΑΙΘ circular that sets specific rules for events organised by 
   - Teachers form the teams and act as judges and audience monitors. Their presence also covers supervision of pupils (and the 2016 circular's "under teacher supervision" requirement for pupil use of equipment).
 - **Photo policy for the event**:
   - The host announces at the start: "Φωτογραφίζετε για προσωπική/οικογενειακή χρήση· παρακαλούμε μη δημοσιεύετε δημόσια φωτογραφίες άλλων παιδιών."
-  - The ΣΓΚ or the school publishes photos only with written guardian consent, with no names next to faces, and preferably as wide shots.
+  - The school publishes photos only with written guardian consent, with no names next to faces, and preferably as wide shots.
   - Collect consent through teachers before the fair.
   - Children without consent can wear a discreet sticker or be positioned so the official photographer avoids them.
 - **Data minimisation on screen**: use team or house names, not pupils' full names, especially if the screen will be photographed or filmed.
 - **Pupils' phones**: pupils should not film from the audience, in line with the ban on mobile phones in school.
 
 ### Gaps
-- I found no ΥΠΑΙΘ circular specifically on events organised by a Parents' Association inside school premises, and no rules on mandatory teacher presence at such events. Check the school's internal regulation (Εσωτερικός Κανονισμός Λειτουργίας) and the current annual circular on running primary schools.
+- The research did not establish specific rules on mandatory teacher presence for this example school activity. Check the school's internal regulation (Εσωτερικός Κανονισμός Λειτουργίας) and the current annual circular on running primary schools.
 - I did not locate a current (2025–2026) ΥΠΑΙΘ or ΑΠΔΠΧ text on photographing at school celebrations. The 2016 circular cites Law 2472/1997, since replaced by GDPR and Law 4624/2019, so the current wording may differ.

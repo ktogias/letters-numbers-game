@@ -31,7 +31,10 @@ x-project-knowledge:
    audience" cue.
 5. Operator controls: F vowel, S consonant, 0–4 large numbers, Space start
    timer, Enter next step; on-screen tiles and keypads to type answers without
-   a Greek keyboard; Latin letters typed in word fields become Greek.
+   a physical keyboard; Greek mode maps Latin keys to Greek, and English
+   mode takes Latin letters. Interface labels, help, settings and verdicts
+   follow the selected UI language; active letter rounds retain their own
+   alphabet and word policy.
 6. A winner screen per match and a champion banner on the bracket.
 
 ## Evidence

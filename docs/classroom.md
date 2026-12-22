@@ -1,0 +1,29 @@
+# Classroom and tournament guide
+
+English | [Ελληνικά](classroom.el.md)
+
+- Use one laptop and projector, paper and pencils. Rehearse a practice round
+  in class. Check that the last row can read the board and hear the timer,
+  and that a disposable score survives a reload. Use one browser tab.
+- Teams of three to five children (four is a good starting point) share a
+  desk. Let other pupils play along on paper. Keep participation voluntary.
+- Prefer same-grade rounds with age-appropriate presets. For younger children,
+  introduce the rules slowly and practise with fewer letters or numbers.
+- Select Greek or English, and agree whether names are allowed before drawing
+  the first tiles. The judge resolves spelling and name ambiguities consistently;
+  the dictionary is an aid, not a complete authority. Agree the scoring mode
+  and what to do if a round is interrupted before play.
+- A one-hour event can include six short relay rounds and a final, but rehearse
+  the timing. Larger tournaments need more time. One standard match per grade
+  is a simpler alternative. Assign operator, presenter and judges as needed.
+- If using a relay and a separate house final, record the relay totals on
+  paper before starting the final (the app starts a new match at zero). Add
+  only the final’s regulation scores to the relay totals. If those combined
+  scores tie, play a separate numbers tiebreak and award one point for the
+  uniquely closest valid answer. Repeat if necessary.
+- Keep a paper score sheet as backup. A storage warning means recent changes
+  were not saved; record the current scores and bracket before reloading.
+
+For technical setup, keyboard shortcuts and licence information see the
+[README](../README.md). For development decisions see the
+[project knowledge](../knowledge/index.md).

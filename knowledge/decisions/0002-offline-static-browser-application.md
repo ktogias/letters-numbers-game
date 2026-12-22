@@ -19,9 +19,8 @@ x-project-knowledge:
 
 ## Context
 
-The previous program was VB.net run from source on one person's machine. The
-school hall may have no reliable network, the laptop may be anyone's, and the
-association wants a program it keeps.
+Classrooms and school halls may have no reliable network, and educators
+need a reusable program that works on available computers.
 
 ## Decision
 
@@ -36,7 +35,7 @@ association wants a program it keeps.
 
 - Double-clicking `index.html` starts the game offline; a static host (for
   example GitHub Pages) can serve the same files.
-- The word list is bundled as a local script. Load time depends on the laptop
+- The word lists are bundled as local scripts. Load time depends on the laptop
   and browser used at the event.
 - The browser application has no package dependencies. The Node and Gnostoa
   verification runtimes are pinned in [decision 0005](0005-pinned-runtimes-and-verification-route.md).

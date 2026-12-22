@@ -1,7 +1,7 @@
 ---
 type: Project
-title: Γράμματα & Αριθμοί – letters and numbers game for the school Christmas fair
-description: An original Greek letters-and-numbers team game that the Parents' Association runs for about one hour on stage at the school Christmas fair, driven from one laptop and a projector.
+title: Γράμματα & Αριθμοί – letters and numbers game for primary schools
+description: A Greek and English letters-and-numbers team game for primary-school children in class or at school events, operated from one laptop and a projector.
 status: draft
 generated:
   by: claude/claude-opus-5-5
@@ -29,11 +29,9 @@ x-project-knowledge:
 
 ## Why
 
-Every year, near the end of the Christmas fair, the Parents' Association (ΣΓΚ)
-runs a letters-and-numbers game for the older primary pupils. Until now a
-volunteer brought his own VB.net program and ran it from source. The
-association wants its own program that it keeps and can run without him
-(owner request, 2026-10-01; testers are waiting).
+Primary-school children can practise vocabulary, numeracy and collaboration
+through a reusable classroom game or school tournament. The application
+should not depend on a particular organiser or computer.
 
 The game uses the classic format mechanics (longest word from random letters;
 reach a target from six numbers) under its own name and look. It is not a copy
@@ -41,8 +39,8 @@ of any television show.
 
 ## Scope
 
-- Greek language, for pupils of grades Ε΄ and Στ΄ (one class of at most 25 per
-  grade), with Γ΄ and Δ΄ as options. See
+- Greek and English language modes, for primary-school pupils; presets focus
+  on grades 3–6 and can be adapted to younger pupils. See
   [event and audience](requirements/event-and-audience.md).
 - One laptop with a projector, operated by an adult; teams work on paper.
 - Works offline: open `index.html` in a browser.
@@ -66,4 +64,4 @@ claims. See [the decision index](index.md) for the applicable records.
 - Who besides the owner will maintain the repository after the event?
 - GitHub branch protection and the published candidate run are pending. See
   [decision 0007](decisions/0007-github-repository-settings.md).
-- Licence for the application code (the word list keeps its MPL/GPL/LGPL terms).
+- Licence for the application code (the bundled datasets keep their own terms).

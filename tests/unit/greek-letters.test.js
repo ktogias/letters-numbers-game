@@ -136,3 +136,31 @@ test("projector suggestions show only approved forms, with everyday words first"
   assert.deepEqual(suggest([..."ΦΦΦΥΥ"], 5), []);
   assert.equal(letters.checkWord("ΦΡΟΥΔΟΥ", tiles, dict).status, "valid");
 });
+
+test("proper names are opt-in and still require Greek letters and available tiles", () => {
+  const dict = createDictionary("ΠΟΤΑΜΙ\nΡΟΔΟΣ");
+  const names = createDictionary("ΠΑΤΡΑ\nΜΑΡΙΑ\nΡΟΔΟΣ");
+  const opts = { properNames: names, allowProperNames: false };
+  assert.equal(letters.checkWord("Πάτρα", [..."ΠΑΤΡΑ"], dict, opts).status, "proper-name");
+  assert.equal(letters.checkWord("Πάτρα", [..."ΠΑΤΡΑ"], dict, { ...opts, allowProperNames: true }).status, "valid");
+  assert.equal(letters.checkWord("Πάτρα", [..."ΠΑΤΡΟ"], dict, { ...opts, allowProperNames: true }).status, "letters");
+  assert.equal(letters.checkWord("Ρόδος", [..."ΡΟΔΟΣ"], dict, opts).status, "valid"); // ordinary-word homograph
+  assert.equal(letters.checkWord("X", ["Χ"], dict, { ...opts, allowProperNames: true }).status, "not-greek");
+});
+
+test("English draws, vowel constraints, alphabet and normalisation are independent of Greek", () => {
+  const source = letters.createLetterSource({ language: "en", rng: random.seeded(17) });
+  for (let i = 0; i < 100; i += 1) {
+    assert.match(source.drawVowel(), /^[AEIOU]$/);
+    assert.match(source.drawConsonant(), /^[B-DF-HJ-NP-TV-Z]$/);
+  }
+  assert.deepEqual(letters.allowedKinds([..."BCDFGH"], { language: "en", total: 9, minVowels: 3, minConsonants: 4 }), { vowel: true, consonant: false });
+  const dict = createDictionary("APPLE\nCAT");
+  const tiles = [..."APPLECAT"];
+  assert.equal(letters.checkWord("apple", tiles, dict, {language:"en"}).status, "valid");
+  assert.equal(letters.checkWord("ΑPPLE", tiles, dict, {language:"en"}).status, "not-greek");
+  assert.equal(letters.checkWord("apple", [..."APLECAT"].filter((c,i)=>i!==6), dict, {language:"en"}).status, "letters");
+  assert.equal(letters.checkWord("apple", tiles, dict).status, "not-greek");
+  const suggest = letters.createProjectorSuggestions({common:["apple", "cat", "άλογο"]}, dict, {language:"en"});
+  assert.deepEqual(suggest(tiles).map((w)=>w.word), ["apple", "cat"]);
+});

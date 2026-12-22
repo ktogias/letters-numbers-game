@@ -1,7 +1,7 @@
 ---
 type: Requirement
 title: Letters round
-description: The choosing team calls vowel or consonant until the board is full (default 9 letters, at least 4 of each); teams write the longest Greek word; any inflected dictionary form counts, accents ignored, proper nouns rejected; the judge may override.
+description: The choosing team calls vowel or consonant until the board is full (default 9 letters, at least 4 of each); teams write the longest word in the chosen language; eligible dictionary forms count and proper names are optional; the judge may override.
 status: draft
 generated:
   by: claude/claude-opus-5-5
@@ -28,25 +28,31 @@ x-project-knowledge:
    drawn.
 2. The app refuses a call that would make the minimum number of vowels or
    consonants unreachable (defaults: 4 and 4).
-3. Letters come from two finite bags (vowels, consonants) drawn without
+3. Letters come from two finite language-specific bags (vowels, consonants) drawn without
    replacement within a round, including after reload. The code defines each
    letter's tile multiplicity.
 4. After the thinking time each team's word is checked:
-   - only Greek letters, no accents or diaeresis needed, final sigma = sigma;
+   - only letters in the round’s selected alphabet; for Greek, accents and
+     diaeresis are not needed and final sigma equals sigma;
    - each tile used at most as many times as it appears;
    - dictionary forms in any case or number and conjugated verbs are
-     eligible. Proper nouns, including names of people and places, acronyms
-     and abbreviations are excluded. The judge resolves ambiguous entries
-     missed by the lexical filter.
+     eligible. Proper names are excluded by default; enabling their option adds
+     eligible names of people, cities, mountains, countries and similar
+     proper names. Acronyms and abbreviations are not automatically allowed.
+     The judge resolves ambiguous entries and omissions; lists and filters
+     are not exhaustive, and homographs can require contextual judgement.
 5. The judge can accept a formable word missing from the list or reject a
    listed answer. An answer edit clears its provisional ruling. Accepted
-   words are remembered for later rounds once scoring is revealed.
+   words are remembered for later rounds once scoring is revealed, separately
+   for each language and proper-name policy. A round already started retains
+   both its language and policy when settings change. Legacy saves are Greek.
 6. Scoring (default "own"): every valid word scores one point per letter;
    using all letters doubles it. The classic alternative scores only the
    longest valid word (ties both score).
 7. After scoring, the app shows formable, approved word forms from the
    [projector list](../../data/projector-words-el.js). Familiar words appear
-   first, then any less familiar words with short Greek explanations. Each
+   first, then less familiar entries where available. English suggestions are
+   selected separately for English rounds. Each
    group is ordered longest first. The list can be shorter than the
    configured maximum, including empty.
 

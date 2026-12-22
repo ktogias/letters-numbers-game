@@ -15,6 +15,8 @@
   const STORAGE_KEY = "lng-state-v1";
   const DEFAULT_SETTINGS = Object.freeze({
     title: document.title,
+    language: "el",
+    allowProperNames: false,
     letterCount: 9,
     minVowels: 4,
     minConsonants: 4,
@@ -44,8 +46,18 @@
     T: "Τ", Y: "Υ", F: "Φ", X: "Χ", C: "Ψ", V: "Ω", W: "Σ",
   };
 
-  const dict = LNG.dictionary.createDictionary(LNG.wordsEl || "");
-  const suggestWords = letters.createProjectorSuggestions(LNG.projectorWordsEl, dict);
+  const dictionaries = {
+    el: LNG.dictionary.createDictionary(LNG.wordsEl || ""),
+    en: LNG.dictionary.createDictionary(LNG.wordsEn || ""),
+  };
+  const names = {
+    el: LNG.dictionary.createDictionary(LNG.properNamesEl || ""),
+    en: LNG.dictionary.createDictionary(LNG.properNamesEn || ""),
+  };
+  const suggestions = {
+    el: letters.createProjectorSuggestions(LNG.projectorWordsEl, dictionaries.el, { language: "el" }),
+    en: letters.createProjectorSuggestions(LNG.projectorWordsEn, dictionaries.en, { language: "en" }),
+  };
   const app = document.getElementById("app");
 
   const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -56,8 +68,19 @@
   let staleSnapshot = false;
   let saveFailed = false;
   let state = loadState();
-  (state.acceptedWords || []).forEach((w) => dict.accept(w));
-  let letterSource = letters.createLetterSource({ picked: state.round?.tiles });
+  state.acceptedWords.forEach((w) => dictionaries.el.accept(w));
+  state.acceptedWordsEn.forEach((w) => dictionaries.en.accept(w));
+  state.acceptedNamesEl.forEach((w) => names.el.accept(w));
+  state.acceptedNamesEn.forEach((w) => names.en.accept(w));
+  let letterSource = letters.createLetterSource({ language: roundSettings().language, picked: state.round?.tiles });
+  const tr = (el, en) => state.settings.language === "en" ? en : el;
+  const defaultTitle = (language) => language === "en" ? "Letters & Numbers" : DEFAULT_SETTINGS.title;
+  const activeTitle = () => state.settings.titleIsCustom ? state.settings.title : defaultTitle(state.settings.language);
+  const localFormat = (f) => ({ short: tr("Σύντομο", "Short"), standard: tr("Κανονικό", "Standard"),
+    final: tr("Τελικός", "Final"), free: tr("Ελεύθερο", "Free play") })[f.id];
+  const localRoundName = (b, r) => b.rounds.length - r === 1 ? tr("Τελικός", "Final") :
+    b.rounds.length - r === 2 ? tr("Ημιτελικοί", "Semifinals") :
+    b.rounds.length - r === 3 ? tr("Προημιτελικοί", "Quarterfinals") : tr(`Γύρος ${r + 1}`, `Round ${r + 1}`);
   let timer = null;
   let audio = null;
   let settingsDraft = null;
@@ -82,6 +105,9 @@
       match: null,
       round: null,
       acceptedWords: [],
+      acceptedWordsEn: [],
+      acceptedNamesEl: [],
+      acceptedNamesEn: [],
       setupError: null,
     };
   }
@@ -91,6 +117,7 @@
     if (!isObject(saved)) return settings;
     for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
       const candidate = saved[key];
+      if (key === "language" && !["el", "en"].includes(candidate)) continue;
       if (key === "letterCount" && (!Number.isInteger(candidate) || candidate < 6 || candidate > 10)) continue;
       if (typeof candidate === typeof value && (typeof value !== "number" || Number.isFinite(candidate))) {
         settings[key] = candidate;
@@ -119,7 +146,7 @@
         (round.results != null && !pair(round.results, (v) => v === null || isObject(v))) ||
         (round.phase === "reveal" && !pair(round.points, Number.isFinite))) return false;
     if (round.type === T.LETTERS) return Array.isArray(round.tiles) && round.tiles.every((tile) =>
-      string(tile) && /^[Α-Ω]$/.test(tile)) && (round.overrides == null || pair(round.overrides, (v) =>
+      string(tile) && (round.settings?.language === "en" ? /^[A-Z]$/ : /^[Α-Ω]$/).test(tile)) && (round.overrides == null || pair(round.overrides, (v) =>
         v === null || v === "accept" || v === "reject"));
     return round.type === T.NUMBERS && Array.isArray(round.numbers) && round.numbers.every(Number.isFinite) &&
       (round.target === null || Number.isFinite(round.target)) && (round.solution == null ||
@@ -136,7 +163,9 @@
       const s = initialState();
       if (!isObject(saved)) return s;
       s.settings = normaliseSettings(saved.settings);
-      if (Array.isArray(saved.acceptedWords)) s.acceptedWords = saved.acceptedWords.filter(string);
+      for (const key of ["acceptedWords", "acceptedWordsEn", "acceptedNamesEl", "acceptedNamesEn"]) {
+        if (Array.isArray(saved[key])) s[key] = saved[key].filter(string);
+      }
       // Older versions could leave the previous match reference on a new bracket.
       if (saved.match == null && saved.round == null) saved.matchRef = null;
       if (validSavedGame(saved)) {
@@ -155,9 +184,12 @@
       if (!s.settings.titleIsCustom && ["Λεξάριθμοι", "Λέξεις & αριθμοί"].includes(s.settings.title)) {
         s.settings.title = DEFAULT_SETTINGS.title;
       }
+      if (!s.settings.titleIsCustom && ![DEFAULT_SETTINGS.title, "Letters & Numbers"].includes(s.settings.title)) {
+        s.settings.titleIsCustom = true;
+      }
       s.modal = null;
       const round = s.round;
-      if (round?.settings != null) round.settings = normaliseSettings(round.settings, s.settings);
+      if (round?.settings != null) round.settings = normaliseSettings(round.settings, { ...s.settings, language: "el", allowProperNames: false });
       if (round?.type === T.LETTERS) round.overrides ||= [null, null];
       if (round?.phase === "running" && !Number.isFinite(round.endsAt)) round.phase = "ready";
       if (round?.phase === "working") {
@@ -165,7 +197,7 @@
         delete round.settings;
       }
       if (round && !round.settings && (round.tiles?.length || round.numbers?.length)) {
-        round.settings = { ...s.settings };
+        round.settings = { ...s.settings, language: "el", allowProperNames: false };
         if (round.tiles?.length && round.phase !== "pick") round.settings.letterCount = round.tiles.length;
       }
       return s;
@@ -176,7 +208,10 @@
 
   function saveState() {
     try {
-      state.acceptedWords = dict.accepted;
+      state.acceptedWords = dictionaries.el.accepted;
+      state.acceptedWordsEn = dictionaries.en.accepted;
+      state.acceptedNamesEl = names.el.accepted;
+      state.acceptedNamesEn = names.en.accepted;
       // Detect a newer snapshot before writing. This is not a cross-tab lock.
       if (staleSnapshot || localStorage.getItem(STORAGE_KEY) !== lastSavedSnapshot) {
         staleSnapshot = true;
@@ -199,9 +234,9 @@
     const notice = document.getElementById("save-notice");
     if (!notice || notice === app) return;
     const message = staleSnapshot
-      ? "Άλλη καρτέλα άλλαξε την αποθήκευση. Οι αλλαγές εδώ δεν αποθηκεύονται. Ανανεώστε τη σελίδα για να φορτώσετε το αποθηκευμένο παιχνίδι."
+      ? tr("Άλλη καρτέλα άλλαξε την αποθήκευση. Οι αλλαγές εδώ δεν αποθηκεύονται. Ανανεώστε τη σελίδα για να φορτώσετε το αποθηκευμένο παιχνίδι.", "Another tab changed the saved game. Changes here are not being saved. Reload to load the saved game.")
       : saveFailed
-        ? "Ο browser δεν αποθήκευσε τις τελευταίες αλλαγές. Σημειώστε το σκορ και το ταμπλό πριν κλείσετε ή ανανεώσετε τη σελίδα."
+        ? tr("Ο browser δεν αποθήκευσε τις τελευταίες αλλαγές. Σημειώστε το σκορ και το ταμπλό πριν κλείσετε ή ανανεώσετε τη σελίδα.", "The browser did not save the latest changes. Write down the score and bracket before closing or reloading.")
         : "";
     if (notice.textContent !== message) {
       notice.hidden = !message;
@@ -223,6 +258,7 @@
     const s = roundSettings();
     return {
       total: s.letterCount,
+      language: s.language,
       minVowels: s.minVowels,
       minConsonants: s.minConsonants,
       allLettersBonus: true,
@@ -263,7 +299,7 @@
   }
 
   function teamNames() {
-    return state.match ? state.match.teams : ["Ομάδα Α", "Ομάδα Β"];
+    return state.match ? state.match.teams : [tr("Ομάδα Α", "Team A"), tr("Ομάδα Β", "Team B")];
   }
 
   function opSymbol(op) {
@@ -353,7 +389,7 @@
 
   function timerHtml(seconds) {
     return `
-      <div class="timer" id="timer" role="timer" aria-label="Χρόνος">
+      <div class="timer" id="timer" role="timer" aria-label="${tr("Χρόνος", "Time")}">
         <svg viewBox="0 0 100 100" aria-hidden="true">
           <circle class="track" cx="50" cy="50" r="45" fill="none" stroke-width="8"></circle>
           <circle class="progress" cx="50" cy="50" r="45" fill="none" stroke-width="8"
@@ -368,7 +404,7 @@
   // ------------------------------------------------------------------
 
   function newLettersRound() {
-    letterSource = letters.createLetterSource();
+    letterSource = letters.createLetterSource({ language: state.settings.language });
     return {
       type: T.LETTERS,
       phase: "pick",
@@ -457,7 +493,8 @@
       } catch (err) {
         update((s) => {
           s.round.phase = "choose";
-          s.round.error = err.message;
+          s.round.error = err.messageEl || err.message;
+          s.round.errorEn = err.messageEn || "No reachable target found. Try another draw.";
           delete s.round.settings;
         });
       }
@@ -495,10 +532,13 @@
     update((s) => {
       const round = s.round;
       if (round.type === T.LETTERS) {
-        round.results = round.answers.map((a) => letters.checkWord(a, round.tiles, dict));
+        const { language, allowProperNames } = roundSettings();
+        round.results = round.answers.map((a) => letters.checkWord(a, round.tiles, dictionaries[language], {
+          language, properNames: names[language], allowProperNames,
+        }));
       } else {
         round.results = round.answers.map((a) =>
-          String(a).trim() ? numbers.checkCalculation(a, round.numbers) : null
+          String(a).trim() ? numbers.checkCalculation(a, round.numbers, state.settings.language) : null
         );
       }
     });
@@ -523,7 +563,10 @@
         const effective = r.results.map((res, i) => effectiveLetterResult(res, r.overrides[i]));
         points = letters.awardLetters(effective, lettersRules());
         for (const result of effective) {
-          if (result?.accepted) dict.accept(result.word);
+          if (result?.accepted) {
+            const { language, allowProperNames } = roundSettings();
+            (allowProperNames ? names : dictionaries)[language].accept(result.word);
+          }
         }
         detail = { tiles: r.tiles.join(""), words: effective.map((e) => (e ? e.word : "")) };
       } else {
@@ -569,7 +612,7 @@
 
   function undoLastRound() {
     if (!state.match || state.match.history.length === 0) return;
-    if (!window.confirm("Αναίρεση του τελευταίου γύρου; Οι πόντοι του αφαιρούνται.")) return;
+    if (!window.confirm(tr("Αναίρεση του τελευταίου γύρου; Οι πόντοι του αφαιρούνται.", "Undo the last round? Its points will be removed."))) return;
     stopTimer();
     update((s) => {
       s.match = T.undoRound(s.match);
@@ -614,7 +657,9 @@
     };
     const screen = (views[state.view] || renderHome)();
     app.innerHTML = state.modal ? '<div class="game-screen" inert>' + screen + '</div>' + renderModal() : screen;
-    document.title = state.settings.title;
+    document.title = activeTitle();
+    if (document.documentElement) document.documentElement.lang = state.settings.language;
+    showSaveNotice();
     if (state.view === "match" && state.round && state.round.phase === "running" && timer) {
       updateTimerDom(Math.max(0, timer.endsAt - Date.now()), timer.duration);
     }
@@ -640,7 +685,7 @@
   }
 
   function titleHtml() {
-    const t = esc(state.settings.title);
+    const t = esc(activeTitle());
     return `<h1 class="title"><span class="t-letters">${t}</span></h1>`;
   }
 
@@ -650,21 +695,21 @@
     return `
       <main class="home">
         ${titleHtml()}
-        <div class="subtitle">Γράμματα και αριθμοί για ομάδες · ${state.settings.letterCount} γράμματα ·
-          ${state.settings.secondsLetters}″ για λέξεις · ${state.settings.secondsNumbers}″ για αριθμούς</div>
+        <div class="subtitle">${tr("Γράμματα και αριθμοί για ομάδες", "Letters and numbers for teams")} · ${state.settings.letterCount} ${tr("γράμματα", "letters")} ·
+          ${state.settings.secondsLetters}″ ${tr("για λέξεις", "for words")} · ${state.settings.secondsNumbers}″ ${tr("για αριθμούς", "for numbers")}</div>
         <div class="menu">
-          ${hasMatch ? `<button class="primary big" data-action="resume-match">Συνέχεια ματς</button>` : ""}
-          ${hasBracket ? `<button class="big" data-action="show-bracket">Ταμπλό τουρνουά</button>` : ""}
-          <button class="big ${hasMatch ? "" : "primary"}" data-action="setup-tournament">Νέο τουρνουά</button>
-          <button class="big" data-action="setup-match">Ένα ματς</button>
-          <button class="big" data-action="free-play">Ελεύθερο παιχνίδι</button>
+          ${hasMatch ? `<button class="primary big" data-action="resume-match">${tr("Συνέχεια ματς", "Resume match")}</button>` : ""}
+          ${hasBracket ? `<button class="big" data-action="show-bracket">${tr("Ταμπλό τουρνουά", "Tournament bracket")}</button>` : ""}
+          <button class="big ${hasMatch ? "" : "primary"}" data-action="setup-tournament">${tr("Νέο τουρνουά", "New tournament")}</button>
+          <button class="big" data-action="setup-match">${tr("Ένα ματς", "Single match")}</button>
+          <button class="big" data-action="free-play">${tr("Ελεύθερο παιχνίδι", "Free play")}</button>
         </div>
         <p class="hint" style="margin-top:2rem">
-          <button class="ghost" data-action="open-settings">Ρυθμίσεις</button>
-          <button class="ghost" data-action="open-help">Κανόνες και πλήκτρα</button>
-          <button class="ghost" data-action="fullscreen">Πλήρης οθόνη</button>
+          <button class="ghost" data-action="open-settings">${tr("Ρυθμίσεις", "Settings")}</button>
+          <button class="ghost" data-action="open-help">${tr("Κανόνες και πλήκτρα", "Rules and keys")}</button>
+          <button class="ghost" data-action="fullscreen">${tr("Πλήρης οθόνη", "Full screen")}</button>
         </p>
-        <p class="hint">Λεξικό: ${dict.words.length.toLocaleString("el")} λέξεις</p>
+        <p class="hint">${tr("Λεξικό:", "Dictionary:")} ${dictionaries[state.settings.language].words.length.toLocaleString(state.settings.language)} ${tr("λέξεις", "words")}</p>
       </main>`;
   }
 
@@ -673,38 +718,41 @@
       .map((id) => {
         const f = T.FORMATS[id];
         const desc = f.rounds.length
-          ? f.rounds.map((r) => (r === T.LETTERS ? "Γ" : "Α")).join("-")
-          : "ο παρουσιαστής διαλέγει κάθε γύρο";
-        return `<option value="${id}" ${id === selected ? "selected" : ""}>${f.label} (${desc})</option>`;
+          ? f.rounds.map((r) => (r === T.LETTERS ? tr("Γ", "L") : tr("Α", "N"))).join("-")
+          : tr("ο παρουσιαστής διαλέγει κάθε γύρο", "the presenter chooses each round");
+        return `<option value="${id}" ${id === selected ? "selected" : ""}>${localFormat(f)} (${desc})</option>`;
       })
       .join("");
   }
 
   function renderSetupTournament() {
-    const saved = state.setupTeams || ["Ε΄ – Ομάδα 1", "Ε΄ – Ομάδα 2", "Στ΄ – Ομάδα 1", "Στ΄ – Ομάδα 2"];
+    const saved = state.setupTeams || [tr("Ε΄ – Ομάδα 1", "Grade 5 – Team 1"), tr("Ε΄ – Ομάδα 2", "Grade 5 – Team 2"), tr("Στ΄ – Ομάδα 1", "Grade 6 – Team 1"), tr("Στ΄ – Ομάδα 2", "Grade 6 – Team 2")];
     const savedHs = state.setupHeadStarts || [];
     const rows = [];
     for (let i = 0; i < T.MAX_TEAMS; i += 1) {
-      rows.push(`<div class="team-row"><input name="team" value="${esc(saved[i] || "")}" placeholder="Ομάδα ${i + 1}" aria-label="Ομάδα ${i + 1}">
-        <input name="headStart" type="number" min="0" max="50" value="${Number(savedHs[i]) || 0}" aria-label="Αβάντζ ομάδας ${i + 1}" title="Αβάντζ (πόντοι εκκίνησης)"></div>`);
+      rows.push(`<div class="team-row"><input name="team" value="${esc(saved[i] || "")}" placeholder="${tr("Ομάδα", "Team")} ${i + 1}" aria-label="${tr("Ομάδα", "Team")} ${i + 1}">
+        <input name="headStart" type="number" min="0" max="50" value="${Number(savedHs[i]) || 0}" aria-label="${tr("Αβάντζ ομάδας", "Team head start")} ${i + 1}" title="${tr("Αβάντζ (πόντοι εκκίνησης)", "Head start (starting points)")}"></div>`);
     }
     return `
       <main class="setup">
-        <h2>Νέο τουρνουά (νοκ-άουτ)</h2>
-        <p class="hint">Γράψτε 2–${T.MAX_TEAMS} ομάδες. Αν χρειάζονται απευθείας προκρίσεις, τις παίρνουν οι πρώτες ομάδες.
+        <h2>${tr("Νέο τουρνουά (νοκ-άουτ)", "New knockout tournament")}</h2>
+        <p class="hint"> ${tr(`Γράψτε 2–${T.MAX_TEAMS} ομάδες. Αν χρειάζονται απευθείας προκρίσεις, τις παίρνουν οι πρώτες ομάδες.
           Οι υπόλοιπες παίζουν σε ζευγάρια με τη σειρά που γράφτηκαν.
           Ο αριθμός δίπλα σε κάθε ομάδα είναι το <strong>αβάντζ</strong>: πόντοι με τους οποίους ξεκινά κάθε ματς της,
-          όταν μικρότερη τάξη παίζει με μεγαλύτερη (π.χ. Γ΄–Δ΄ με Ε΄–Στ΄). Αφήστε 0 όταν παίζουν ίδιες τάξεις.</p>
+          όταν μικρότερη τάξη παίζει με μεγαλύτερη (π.χ. Γ΄–Δ΄ με Ε΄–Στ΄). Αφήστε 0 όταν παίζουν ίδιες τάξεις.`,
+          `Enter 2–${T.MAX_TEAMS} teams. If byes are needed, the first teams receive them.
+          Other teams play in pairs in the entered order. The number beside each team is its <strong>head start</strong>:
+          starting points for each match when a younger grade plays an older one. Leave 0 for equal grades.`)}</p>
         <form id="tournament-form">
           <div class="team-list">${rows.join("")}</div>
-          <div class="field"><label for="matchFormat">Ματς πριν τον τελικό</label>
+          <div class="field"><label for="matchFormat">${tr("Ματς πριν τον τελικό", "Matches before the final")}</label>
             <select id="matchFormat" name="matchFormat">${formatOptions(state.setupMatchFormat || "standard")}</select></div>
-          <div class="field"><label for="finalFormat">Τελικός</label>
+          <div class="field"><label for="finalFormat">${tr("Τελικός", "Final")}</label>
             <select id="finalFormat" name="finalFormat">${formatOptions(state.setupFinalFormat || "final")}</select></div>
           ${state.setupError ? `<p class="error-text">${esc(state.setupError)}</p>` : ""}
           <div class="actions">
-            <button type="button" data-action="go-home">Πίσω</button>
-            <button type="submit" class="primary">Δημιουργία ταμπλό</button>
+            <button type="button" data-action="go-home">${tr("Πίσω", "Back")}</button>
+            <button type="submit" class="primary">${tr("Δημιουργία ταμπλό", "Create bracket")}</button>
           </div>
         </form>
       </main>`;
@@ -713,21 +761,21 @@
   function renderSetupMatch() {
     return `
       <main class="setup">
-        <h2>Ένα ματς</h2>
+        <h2>${tr("Ένα ματς", "Single match")}</h2>
         <form id="match-form">
           <div class="team-list">
-            <div class="team-row"><input name="team" value="Ομάδα Α" aria-label="Πρώτη ομάδα">
-              <input name="headStart" type="number" min="0" max="50" value="0" aria-label="Αβάντζ πρώτης ομάδας" title="Αβάντζ (πόντοι εκκίνησης)"></div>
-            <div class="team-row"><input name="team" value="Ομάδα Β" aria-label="Δεύτερη ομάδα">
-              <input name="headStart" type="number" min="0" max="50" value="0" aria-label="Αβάντζ δεύτερης ομάδας" title="Αβάντζ (πόντοι εκκίνησης)"></div>
+            <div class="team-row"><input name="team" value="${tr("Ομάδα Α", "Team A")}" aria-label="${tr("Πρώτη ομάδα", "First team")}">
+              <input name="headStart" type="number" min="0" max="50" value="0" aria-label="${tr("Αβάντζ πρώτης ομάδας", "First team head start")}" title="${tr("Αβάντζ (πόντοι εκκίνησης)", "Head start (starting points)")}"></div>
+            <div class="team-row"><input name="team" value="${tr("Ομάδα Β", "Team B")}" aria-label="${tr("Δεύτερη ομάδα", "Second team")}">
+              <input name="headStart" type="number" min="0" max="50" value="0" aria-label="${tr("Αβάντζ δεύτερης ομάδας", "Second team head start")}" title="${tr("Αβάντζ (πόντοι εκκίνησης)", "Head start (starting points)")}"></div>
           </div>
-          <p class="hint">Αβάντζ: πόντοι εκκίνησης για μικρότερη τάξη που παίζει με μεγαλύτερη· 0 για ίδιες τάξεις.</p>
-          <div class="field"><label for="format">Μορφή</label>
+          <p class="hint">${tr("Αβάντζ: πόντοι εκκίνησης για μικρότερη τάξη που παίζει με μεγαλύτερη· 0 για ίδιες τάξεις.", "Head start: starting points for a younger grade playing an older grade; 0 for equal grades.")}</p>
+          <div class="field"><label for="format">${tr("Μορφή", "Format")}</label>
             <select id="format" name="format">${formatOptions("standard", true)}</select></div>
-          <p class="hint">Γ = γύρος γραμμάτων, Α = γύρος αριθμών. Το «Ελεύθερο» ταιριάζει για ζέσταμα ή σκυταλοδρομία ομάδων.</p>
+          <p class="hint">${tr("Γ = γύρος γραμμάτων, Α = γύρος αριθμών. Το «Ελεύθερο» ταιριάζει για ζέσταμα ή σκυταλοδρομία ομάδων.", "L = letters, N = numbers. Free play is useful for warm-ups and team relays.")}</p>
           <div class="actions">
-            <button type="button" data-action="go-home">Πίσω</button>
-            <button type="submit" class="primary">Έναρξη</button>
+            <button type="button" data-action="go-home">${tr("Πίσω", "Back")}</button>
+            <button type="submit" class="primary">${tr("Έναρξη", "Start")}</button>
           </div>
         </form>
       </main>`;
@@ -743,11 +791,11 @@
           .map((match, m) => {
             if (match.slots[1] === T.BYE) {
               return `<div class="bracket-match"><div class="bracket-team winner">${esc(b.teams[match.slots[0]])}</div>
-                <div class="bracket-team pending">απευθείας πρόκριση</div></div>`;
+                <div class="bracket-team pending">${tr("απευθείας πρόκριση", "bye")}</div></div>`;
             }
             const teamsHtml = match.slots
               .map((slot) => {
-                if (typeof slot !== "number") return `<div class="bracket-team pending" aria-label="Εκκρεμεί ομάδα">—</div>`;
+                if (typeof slot !== "number") return `<div class="bracket-team pending" aria-label="${tr("Εκκρεμεί ομάδα", "Team pending")}">—</div>`;
                 const cls = match.winner === null ? "" : match.winner === slot ? "winner" : "loser";
                 return `<div class="bracket-team ${cls}">${esc(b.teams[slot])}</div>`;
               })
@@ -755,17 +803,17 @@
             const active = state.match && state.matchRef?.round === r && state.matchRef.match === m;
             const playable = match.winner === null && match.slots.every((x) => typeof x === "number");
             return `<div class="bracket-match ${playable ? "playable" : ""}">${teamsHtml}
-              ${playable ? `<button class="primary" data-action="play-match" data-round="${r}" data-match="${m}">${active ? "Συνέχεια ματς" : "Έναρξη ματς"}</button>` : ""}
+              ${playable ? `<button class="primary" data-action="play-match" data-round="${r}" data-match="${m}">${active ? tr("Συνέχεια ματς", "Resume match") : tr("Έναρξη ματς", "Start match")}</button>` : ""}
             </div>`;
           })
           .join("");
-        return `<section class="bracket-round"><h3>${T.roundName(b, r)}</h3>${matches}</section>`;
+        return `<section class="bracket-round"><h3>${localRoundName(b, r)}</h3>${matches}</section>`;
       })
       .join("");
     const banner = champion !== null
       ? `<div class="winner-banner"><div class="trophy" aria-hidden="true">🏆</div>
-           <div class="who">${esc(b.teams[champion])}</div><div class="message">Πρωταθλητές!</div></div>${confettiHtml()}`
-      : `<div class="message">${esc(state.settings.title)} · Ταμπλό · απομένουν περίπου ${T.remainingRounds(b)} γύροι</div>`;
+           <div class="who">${esc(b.teams[champion])}</div><div class="message">${tr("Πρωταθλητές!", "Champions!")}</div></div>${confettiHtml()}`
+      : `<div class="message">${esc(activeTitle())} · ${tr("Ταμπλό · απομένουν περίπου", "Bracket · about")} ${T.remainingRounds(b)} ${tr("γύροι", "rounds remaining")}</div>`;
     return `
       <div class="stage-area">${banner}</div>
       <div class="bracket ${b.rounds.length === 4 ? "bracket-large" : ""}">${columns}</div>
@@ -778,19 +826,19 @@
     const chooser = state.round && state.view === "match" ? T.chooserOf(match, state.round.recorded) : -1;
     const format = T.formatById(match.format);
     let stage = "";
-    if (state.bracket && state.matchRef) stage = T.roundName(state.bracket, state.matchRef.round);
-    else stage = format.id === "free" ? "Ελεύθερο παιχνίδι" : "Ματς";
+    if (state.bracket && state.matchRef) stage = localRoundName(state.bracket, state.matchRef.round);
+    else stage = format.id === "free" ? tr("Ελεύθερο παιχνίδι", "Free play") : tr("Ματς", "Match");
     const index = T.currentRoundIndex(match) + (state.round && state.round.recorded ? 0 : 1);
-    let progress = state.round ? ` · Γύρος ${index}` : "";
+    let progress = state.round ? ` · ${tr("Γύρος", "Round")} ${index}` : "";
     if (format.id !== "free") {
       progress = T.isTiebreak(match) && !(state.round && state.round.recorded && index <= match.rounds.length)
-        ? " · Γύρος ισοπαλίας"
-        : ` · Γύρος ${Math.min(index, match.rounds.length)}/${match.rounds.length}`;
+        ? tr(" · Γύρος ισοπαλίας", " · Tiebreak round")
+        : ` · ${tr("Γύρος", "Round")} ${Math.min(index, match.rounds.length)}/${match.rounds.length}`;
     }
     const kind = state.round
       ? state.round.type === T.LETTERS
-        ? `<div class="kind letters">ΓΡΑΜΜΑΤΑ</div>`
-        : `<div class="kind numbers">ΑΡΙΘΜΟΙ</div>`
+        ? `<div class="kind letters">${tr("ΓΡΑΜΜΑΤΑ", "LETTERS")}</div>`
+        : `<div class="kind numbers">${tr("ΑΡΙΘΜΟΙ", "NUMBERS")}</div>`
       : "";
     return `
       <header class="topbar">
@@ -802,7 +850,7 @@
 
   function headStartNote(match, team) {
     const hs = match.headStart ? match.headStart[team] : 0;
-    return hs > 0 ? `<span class="head-start">αβάντζ +${hs}</span>` : "";
+    return hs > 0 ? `<span class="head-start">${tr("αβάντζ", "head start")} +${hs}</span>` : "";
   }
 
   function lettersTilesHtml(round) {
@@ -815,7 +863,7 @@
         : `<div class="tile empty"></div>`);
     }
     const compact = round.phase === "answers" || round.phase === "reveal";
-    return `<div class="tiles ${compact ? "compact" : ""}" role="group" aria-label="Γράμματα">${tiles.join("")}</div>`;
+    return `<div class="tiles ${compact ? "compact" : ""}" role="group" aria-label="${tr("Γράμματα", "Letters")}">${tiles.join("")}</div>`;
   }
 
   function numbersTilesHtml(round) {
@@ -823,30 +871,31 @@
       ? round.numbers.map((n) => `<div class="tile number">${n}</div>`)
       : Array.from({ length: roundSettings().numberCount }, () => `<div class="tile number empty"></div>`);
     const compact = round.phase === "answers" || round.phase === "reveal";
-    return `<div class="tiles ${compact ? "compact" : ""}" role="group" aria-label="Αριθμοί">${tiles.join("")}</div>`;
+    return `<div class="tiles ${compact ? "compact" : ""}" role="group" aria-label="${tr("Αριθμοί", "Numbers")}">${tiles.join("")}</div>`;
   }
 
   function letterVerdictHtml(result, override) {
-    if (!result || result.status === "empty") return `<div class="verdict">Χωρίς απάντηση</div>`;
+    if (!result || result.status === "empty") return `<div class="verdict">${tr("Χωρίς απάντηση", "No answer")}</div>`;
     const eff = effectiveLetterResult(result, override);
     const n = result.length;
     const messages = {
-      valid: [`✓ ΕΓΚΥΡΗ · ${result.word} · ${n} γράμματα`, eff.accepted ? "Δεκτή από τον κριτή" : "Υπάρχει στο λεξικό"],
-      letters: [`✗ ΑΚΥΡΗ · ${result.word}`, "Χρησιμοποιεί γράμματα που δεν υπάρχουν στα πλακίδια"],
-      dictionary: [`✗ ΑΚΥΡΗ · ${result.word}`, "Δεν βρέθηκε στο λεξικό · ο κριτής μπορεί να τη δεχτεί"],
-      "not-greek": [`✗ ΑΚΥΡΗ · ${result.word}`, "Μόνο ελληνικά γράμματα"],
-      rejected: [`✗ ΑΚΥΡΗ · ${result.word}`, "Απορρίφθηκε από τον κριτή"],
+      valid: [`✓ ${tr("ΕΓΚΥΡΗ", "VALID")} · ${result.word} · ${n} ${tr("γράμματα", "letters")}`, eff.accepted ? tr("Δεκτή από τον κριτή", "Accepted by the judge") : result.properName ? tr("Κύριο όνομα", "Proper name") : tr("Υπάρχει στο λεξικό", "Found in the dictionary")],
+      letters: [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${result.word}`, tr("Χρησιμοποιεί γράμματα που δεν υπάρχουν στα πλακίδια", "Uses letters not available on the tiles")],
+      dictionary: [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${result.word}`, tr("Δεν βρέθηκε στο λεξικό · ο κριτής μπορεί να τη δεχτεί", "Not found in the dictionary; the judge may accept it")],
+      "proper-name": [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${result.word}`, tr("Τα κύρια ονόματα δεν επιτρέπονται.", "Proper names are not allowed.")],
+      "not-greek": [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${result.word}`, roundSettings().language === "el" ? tr("Μόνο ελληνικά γράμματα", "Greek letters only") : tr("Μόνο αγγλικά γράμματα", "English letters only")],
+      rejected: [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${result.word}`, tr("Απορρίφθηκε από τον κριτή", "Rejected by the judge")],
     };
     const [main, detail] = messages[eff.status] || ["", ""];
     return `<div class="verdict ${eff.status === "valid" ? "ok" : "bad"}">${esc(main)}<span class="detail">${esc(detail)}</span></div>`;
   }
 
   function numberVerdictHtml(result, target) {
-    if (!result) return `<div class="verdict">Χωρίς απάντηση</div>`;
-    if (!result.ok) return `<div class="verdict bad">✗ ΑΚΥΡΗ πράξη<span class="detail">${esc(result.message)}</span></div>`;
+    if (!result) return `<div class="verdict">${tr("Χωρίς απάντηση", "No answer")}</div>`;
+    if (!result.ok) return `<div class="verdict bad">✗ ${tr("ΑΚΥΡΗ πράξη", "INVALID calculation")}<span class="detail">${esc(tr(result.messageEl || result.message, result.messageEn || "Invalid calculation."))}</span></div>`;
     const distance = Math.abs(result.value - target);
-    const detail = distance === 0 ? "Ακριβώς στον στόχο!" : `${distance} μακριά από τον στόχο`;
-    return `<div class="verdict ${distance === 0 ? "ok" : ""}">✓ ΕΓΚΥΡΗ · = ${result.value}<span class="detail">${esc(detail)}</span></div>`;
+    const detail = distance === 0 ? tr("Ακριβώς στον στόχο!", "Exactly on target!") : `${distance} ${tr("μακριά από τον στόχο", "away from the target")}`;
+    return `<div class="verdict ${distance === 0 ? "ok" : ""}">✓ ${tr("ΕΓΚΥΡΗ", "VALID")} · = ${result.value}<span class="detail">${esc(detail)}</span></div>`;
   }
 
   function answerPanelsHtml(round) {
@@ -862,30 +911,30 @@
           input = `<div class="answer-text">${esc(round.answers[i]) || "—"}</div>`;
         }
         if (round.type === T.LETTERS) {
-          input = input || `<input data-answer="${i}" value="${esc(round.answers[i])}" placeholder="Λέξη της ομάδας" aria-label="Λέξη: ${esc(names[i])}"
+          input = input || `<input data-answer="${i}" value="${esc(round.answers[i])}" placeholder="${tr("Λέξη της ομάδας", "Team word")}" aria-label="${tr("Λέξη:", "Word:")} ${esc(names[i])}"
             autocomplete="off" spellcheck="false" ${revealed ? "disabled" : ""} ${i === 0 && !round.results ? "data-autofocus" : ""}>`;
           keypad = revealed ? "" : `<div class="mini-tiles">${round.tiles
             .map((t) => `<button data-action="type" data-team="${i}" data-text="${t}">${t}</button>`)
-            .join("")}<button class="op" data-action="backspace" data-team="${i}" aria-label="Σβήσιμο">⌫</button></div>`;
+            .join("")}<button class="op" data-action="backspace" data-team="${i}" aria-label="${tr("Σβήσιμο", "Delete")}">⌫</button></div>`;
           if (result !== undefined) {
             verdict = letterVerdictHtml(result, round.overrides[i]);
-            if (!revealed && result && result.status !== "empty" && result.status !== "letters" && result.status !== "not-greek") {
+            if (!revealed && result && result.status !== "empty" && result.status !== "letters" && result.status !== "not-greek" && result.status !== "proper-name") {
               verdict += `<div class="controls">
-                ${result.status === "dictionary" ? `<button data-action="override" data-team="${i}" data-value="accept">${round.overrides[i] === "accept" ? "✓ " : ""}Δεκτή</button>` : ""}
-                <button data-action="override" data-team="${i}" data-value="reject">${round.overrides[i] === "reject" ? "✓ " : ""}Απορρίπτεται</button>
+                ${result.status === "dictionary" ? `<button data-action="override" data-team="${i}" data-value="accept">${round.overrides[i] === "accept" ? "✓ " : ""}${tr("Δεκτή", "Accept")}</button>` : ""}
+                <button data-action="override" data-team="${i}" data-value="reject">${round.overrides[i] === "reject" ? "✓ " : ""}${tr("Απορρίπτεται", "Reject")}</button>
               </div>`;
             }
           }
         } else {
-          input = input || `<textarea data-answer="${i}" placeholder="π.χ. (75 + 25) × 3 − 7 ή ένα βήμα σε κάθε γραμμή" aria-label="Πράξεις: ${esc(names[i])}"
+          input = input || `<textarea data-answer="${i}" placeholder="${tr("π.χ. (75 + 25) × 3 − 7 ή ένα βήμα σε κάθε γραμμή", "e.g. (75 + 25) × 3 − 7 or one step per line")}" aria-label="${tr("Πράξεις:", "Calculation:")} ${esc(names[i])}"
             spellcheck="false" ${revealed ? "disabled" : ""} ${i === 0 && !round.results ? "data-autofocus" : ""}>${esc(round.answers[i])}</textarea>`;
           const ops = ["+", "−", "×", "÷", "(", ")", "="];
           keypad = revealed ? "" : `<div class="mini-tiles">${round.numbers
             .map((n) => `<button class="num" data-action="type" data-team="${i}" data-text=" ${n} ">${n}</button>`)
             .join("")}${ops
             .map((o) => `<button class="op" data-action="type" data-team="${i}" data-text=" ${o} ">${o}</button>`)
-            .join("")}<button class="op" data-action="type" data-team="${i}" data-text="\n" aria-label="Νέο βήμα">↵</button>
-            <button class="op" data-action="backspace" data-team="${i}" aria-label="Σβήσιμο">⌫</button></div>`;
+            .join("")}<button class="op" data-action="type" data-team="${i}" data-text="\n" aria-label="${tr("Νέο βήμα", "New step")}">↵</button>
+            <button class="op" data-action="backspace" data-team="${i}" aria-label="${tr("Σβήσιμο", "Delete")}">⌫</button></div>`;
           if (result !== undefined) verdict = numberVerdictHtml(result, round.target);
         }
         const points = revealed ? `<div class="points">+${round.points[i]}</div>` : "";
@@ -897,38 +946,38 @@
   function renderLettersStage(round) {
     const match = state.match;
     const names = teamNames();
-    const parts = [lettersTilesHtml(round)];
+    const parts = [`<p class="hint">${roundSettings().language === "el" ? tr("Ελληνικά", "Greek") : tr("Αγγλικά", "English")} · ${roundSettings().allowProperNames ? tr("Κύρια ονόματα δεκτά", "Proper names allowed") : tr("Χωρίς κύρια ονόματα", "No proper names")}</p>`, lettersTilesHtml(round)];
     if (round.phase === "pick") {
       const rules = lettersRules();
       const allowed = letters.allowedKinds(round.tiles, rules);
-      parts.unshift(`<div class="message">Διαλέγει: <strong>${esc(names[T.chooserOf(match)])}</strong> · γράμμα ${round.tiles.length + 1} από ${rules.total}</div>`);
+      parts.unshift(`<div class="message">${tr("Διαλέγει:", "Choosing:")} <strong>${esc(names[T.chooserOf(match)])}</strong> · ${tr("γράμμα", "letter")} ${round.tiles.length + 1} ${tr("από", "of")} ${rules.total}</div>`);
       parts.push(`<div class="controls">
-        <button class="big primary" data-action="vowel" ${allowed.vowel ? "" : "disabled"}>Φωνήεν<kbd>F</kbd></button>
-        <button class="big primary" data-action="consonant" ${allowed.consonant ? "" : "disabled"}>Σύμφωνο<kbd>S</kbd></button>
+        <button class="big primary" data-action="vowel" ${allowed.vowel ? "" : "disabled"}>${tr("Φωνήεν", "Vowel")}<kbd>F</kbd></button>
+        <button class="big primary" data-action="consonant" ${allowed.consonant ? "" : "disabled"}>${tr("Σύμφωνο", "Consonant")}<kbd>S</kbd></button>
       </div>
-      <div class="hint">Τουλάχιστον ${rules.minVowels} φωνήεντα και ${rules.minConsonants} σύμφωνα</div>`);
+      <div class="hint">${tr("Τουλάχιστον", "At least")} ${rules.minVowels} ${tr("φωνήεντα και", "vowels and")} ${rules.minConsonants} ${tr("σύμφωνα", "consonants")}</div>`);
     } else if (round.phase === "ready") {
-      parts.push(`<div class="controls"><button class="big primary" data-action="start-timer" data-autofocus>Έναρξη χρόνου<kbd>Space</kbd></button></div>`);
+      parts.push(`<div class="controls"><button class="big primary" data-action="start-timer" data-autofocus>${tr("Έναρξη χρόνου", "Start timer")}<kbd>Space</kbd></button></div>`);
     } else if (round.phase === "running") {
       parts.push(timerHtml(roundSeconds()));
-      parts.push(`<div class="message silence">🤫 Σιωπή στην κερκίδα: γράψτε κι εσείς στο χαρτί σας!</div>`);
-      parts.push(`<div class="controls"><button data-action="end-timer">Τέλος χρόνου</button></div>`);
+      parts.push(`<div class="message silence">${tr("🤫 Σιωπή στην κερκίδα: γράψτε κι εσείς στο χαρτί σας!", "🤫 Quiet, audience: write your own answer on paper!")}</div>`);
+      parts.push(`<div class="controls"><button data-action="end-timer">${tr("Τέλος χρόνου", "End timer")}</button></div>`);
     } else if (round.phase === "answers") {
-      parts.push(`<div class="message">Γράψτε τη λέξη κάθε ομάδας</div>`);
+      parts.push(`<div class="message">${tr("Γράψτε τη λέξη κάθε ομάδας", "Enter each team's word")}</div>`);
       parts.push(answerPanelsHtml(round));
       parts.push(`<div class="controls">
-        <button class="big" data-action="check">Έλεγχος</button>
-        <button class="big primary" data-action="reveal">Βαθμολογία και λύση<kbd>Enter</kbd></button></div>`);
+        <button class="big" data-action="check">${tr("Έλεγχος", "Check")}</button>
+        <button class="big primary" data-action="reveal">${tr("Βαθμολογία και λύση", "Score and solution")}<kbd>Enter</kbd></button></div>`);
     } else if (round.phase === "reveal") {
       parts.push(answerPanelsHtml(round));
-      const suggestions = suggestWords(round.tiles, roundSettings().bestWords);
-      parts.push(suggestions.length
-        ? `<section class="reveal"><h2 class="message">Προτάσεις λέξεων</h2>
-           <ul class="word-suggestions">${suggestions.map(({ word, length, explanation }) =>
-             `<li>${esc(word)}<span class="len" aria-label="${length} γράμματα">${length}</span>
+      const entries = suggestions[roundSettings().language](round.tiles, roundSettings().bestWords);
+      parts.push(entries.length
+        ? `<section class="reveal"><h2 class="message">${tr("Προτάσεις λέξεων", "Word suggestions")}</h2>
+           <ul class="word-suggestions">${entries.map(({ word, length, explanation }) =>
+             `<li>${esc(word)}<span class="len" aria-label="${length} ${tr("γράμματα", "letters")}">${length}</span>
                ${explanation ? `<span class="word-explanation">${esc(explanation)}</span>` : ""}</li>`
            ).join("")}</ul></section>`
-        : `<p class="message">Δεν υπάρχει πρόταση για αυτά τα γράμματα.</p>`);
+        : `<p class="message">${tr("Δεν υπάρχει πρόταση για αυτά τα γράμματα.", "No suggestions for these letters.")}</p>`);
       parts.push(nextControlsHtml());
     }
     return parts.join("");
@@ -939,42 +988,42 @@
     const names = teamNames();
     const parts = [];
     if (round.phase === "choose" || round.phase === "working") {
-      parts.push(`<div class="message">Διαλέγει: <strong>${esc(names[T.chooserOf(match)])}</strong> · πόσοι μεγάλοι αριθμοί (25, 50, 75, 100);</div>`);
+      parts.push(`<div class="message">${tr("Διαλέγει:", "Choosing:")} <strong>${esc(names[T.chooserOf(match)])}</strong> · ${tr("πόσοι μεγάλοι αριθμοί", "how many large numbers")} (25, 50, 75, 100)?</div>`);
       const maxLarge = Math.min(numbers.LARGE.length, roundSettings().numberCount);
       parts.push(numbersTilesHtml(round));
       if (round.phase === "working") {
-        parts.push(`<div class="message">Ετοιμάζεται ο στόχος…</div>`);
+        parts.push(`<div class="message">${tr("Ετοιμάζεται ο στόχος…", "Preparing a target…")}</div>`);
       } else {
         parts.push(`<div class="controls">${[0, 1, 2, 3, 4]
           .filter((k) => k <= maxLarge)
           .map((k) => `<button class="big primary" data-action="large" data-count="${k}">${k}<kbd>${k}</kbd></button>`)
           .join("")}</div>`);
-        if (round.error) parts.push(`<p class="error-text">${esc(round.error)}</p>`);
+        if (round.error) parts.push(`<p class="error-text">${esc(tr(round.error, round.errorEn || "No reachable target found. Try another draw."))}</p>`);
       }
       return parts.join("");
     }
     const compactTarget = round.phase === "answers" || round.phase === "reveal";
-    parts.push(`<div class="target-label">Στόχος</div><div class="target ${compactTarget ? "compact" : ""}">${round.target}</div>`);
+    parts.push(`<div class="target-label">${tr("Στόχος", "Target")}</div><div class="target ${compactTarget ? "compact" : ""}">${round.target}</div>`);
     // While answers are typed, the numbers appear on each team's keypad.
     if (round.phase !== "answers") parts.push(numbersTilesHtml(round));
     if (round.phase === "ready") {
-      parts.push(`<div class="controls"><button class="big primary" data-action="start-timer" data-autofocus>Έναρξη χρόνου<kbd>Space</kbd></button></div>`);
+      parts.push(`<div class="controls"><button class="big primary" data-action="start-timer" data-autofocus>${tr("Έναρξη χρόνου", "Start timer")}<kbd>Space</kbd></button></div>`);
     } else if (round.phase === "running") {
       parts.push(timerHtml(roundSeconds()));
-      parts.push(`<div class="message silence">🤫 Σιωπή στην κερκίδα: γράψτε κι εσείς στο χαρτί σας!</div>`);
-      parts.push(`<div class="controls"><button data-action="end-timer">Τέλος χρόνου</button></div>`);
+      parts.push(`<div class="message silence">${tr("🤫 Σιωπή στην κερκίδα: γράψτε κι εσείς στο χαρτί σας!", "🤫 Quiet, audience: write your own answer on paper!")}</div>`);
+      parts.push(`<div class="controls"><button data-action="end-timer">${tr("Τέλος χρόνου", "End timer")}</button></div>`);
     } else if (round.phase === "answers") {
       parts.push(answerPanelsHtml(round));
       parts.push(`<div class="controls">
-        <button class="big" data-action="check">Έλεγχος</button>
-        <button class="big primary" data-action="reveal">Βαθμολογία και λύση<kbd>Enter</kbd></button></div>`);
+        <button class="big" data-action="check">${tr("Έλεγχος", "Check")}</button>
+        <button class="big primary" data-action="reveal">${tr("Βαθμολογία και λύση", "Score and solution")}<kbd>Enter</kbd></button></div>`);
     } else if (round.phase === "reveal") {
       parts.push(answerPanelsHtml(round));
       const steps = round.solution ? round.solution.steps : [];
-      parts.push(`<section class="reveal"><div class="message">Μια λύση</div>
+      parts.push(`<section class="reveal"><div class="message">${tr("Μια λύση", "A solution")}</div>
         <div class="solution">${steps.length
           ? steps.map((s) => `<span>${s.a} ${opSymbol(s.op)} ${s.b} = ${s.result}</span>`).join("")
-          : `Ο στόχος είναι ένας από τους αριθμούς!`}</div></section>`);
+          : tr("Ο στόχος είναι ένας από τους αριθμούς!", "The target is one of the numbers!")}</div></section>`);
       parts.push(nextControlsHtml());
     }
     return parts.join("");
@@ -984,16 +1033,16 @@
     const match = state.match;
     if (T.isOpenEnded(match)) {
       return `<div class="controls">
-        <button class="big primary" data-action="next-letters">Γύρος γραμμάτων</button>
-        <button class="big primary" data-action="next-numbers">Γύρος αριθμών</button></div>`;
+        <button class="big primary" data-action="next-letters">${tr("Γύρος γραμμάτων", "Letters round")}</button>
+        <button class="big primary" data-action="next-numbers">${tr("Γύρος αριθμών", "Numbers round")}</button></div>`;
     }
     if (T.winnerOf(match) !== null) {
-      return `<div class="controls"><button class="big primary" data-action="next" data-autofocus>Αποτέλεσμα ματς<kbd>Enter</kbd></button></div>`;
+      return `<div class="controls"><button class="big primary" data-action="next" data-autofocus>${tr("Αποτέλεσμα ματς", "Match result")}<kbd>Enter</kbd></button></div>`;
     }
     const tiebreak = T.isTiebreak(match);
     return `<div class="controls">
-      ${tiebreak ? `<div class="message big">Ισοπαλία! Ένας γύρος αριθμών ακόμη: κερδίζει όποιος πλησιάσει περισσότερο.</div>` : ""}
-      <button class="big primary" data-action="next" data-autofocus>Επόμενος γύρος<kbd>Enter</kbd></button></div>`;
+      ${tiebreak ? `<div class="message big">${tr("Ισοπαλία! Ένας γύρος αριθμών ακόμη: κερδίζει όποιος πλησιάσει περισσότερο.", "Tie! One more numbers round: closest answer wins.")}</div>` : ""}
+      <button class="big primary" data-action="next" data-autofocus>${tr("Επόμενος γύρος", "Next round")}<kbd>Enter</kbd></button></div>`;
   }
 
   function renderMatch() {
@@ -1024,11 +1073,11 @@
       <main class="stage-area">
         <div class="winner-banner">
           <div class="trophy" aria-hidden="true">🏆</div>
-          <div class="message">Νικητής</div>
+          <div class="message">${tr("Νικητής", "Winner")}</div>
           <div class="who">${esc(names[winner])}</div>
           <div class="message">${match.scores[winner]} – ${match.scores[1 - winner]}</div>
         </div>
-        <div class="controls"><button class="big primary" data-action="finish-match" data-autofocus>${state.bracket && state.matchRef ? "Στο ταμπλό" : "Αρχική"}<kbd>Enter</kbd></button></div>
+        <div class="controls"><button class="big primary" data-action="finish-match" data-autofocus>${state.bracket && state.matchRef ? tr("Στο ταμπλό", "To bracket") : tr("Αρχική", "Home")}<kbd>Enter</kbd></button></div>
       </main>${confettiHtml()}`;
   }
 
@@ -1037,20 +1086,20 @@
     return `
       <footer class="footer">
         <div class="left">
-          <button data-action="go-home">Αρχική</button>
-          ${state.bracket ? `<button data-action="show-bracket">Ταμπλό</button>` : ""}
-          <button data-action="open-settings">Ρυθμίσεις</button>
-          <button data-action="open-help">Κανόνες</button>
-          <button data-action="fullscreen">Πλήρης οθόνη</button>
+          <button data-action="go-home">${tr("Αρχική", "Home")}</button>
+          ${state.bracket ? `<button data-action="show-bracket">${tr("Ταμπλό", "Bracket")}</button>` : ""}
+          <button data-action="open-settings">${tr("Ρυθμίσεις", "Settings")}</button>
+          <button data-action="open-help">${tr("Κανόνες", "Rules")}</button>
+          <button data-action="fullscreen">${tr("Πλήρης οθόνη", "Full screen")}</button>
         </div>
         <div class="right">
           ${inMatch ? `
-            <span>Διόρθωση σκορ:</span>
-            <button data-action="adjust" data-team="0" data-delta="-1" aria-label="Μείον 1 στην πρώτη ομάδα">Α −1</button>
-            <button data-action="adjust" data-team="0" data-delta="1" aria-label="Συν 1 στην πρώτη ομάδα">Α +1</button>
-            <button data-action="adjust" data-team="1" data-delta="-1" aria-label="Μείον 1 στη δεύτερη ομάδα">Β −1</button>
-            <button data-action="adjust" data-team="1" data-delta="1" aria-label="Συν 1 στη δεύτερη ομάδα">Β +1</button>
-            <button data-action="undo">Αναίρεση γύρου</button>` : ""}
+            <span>${tr("Διόρθωση σκορ:", "Adjust score:")}</span>
+            <button data-action="adjust" data-team="0" data-delta="-1" aria-label="${tr("Μείον 1 στην πρώτη ομάδα", "Subtract 1 from first team")}">${tr("Α", "A")} −1</button>
+            <button data-action="adjust" data-team="0" data-delta="1" aria-label="${tr("Συν 1 στην πρώτη ομάδα", "Add 1 to first team")}">${tr("Α", "A")} +1</button>
+            <button data-action="adjust" data-team="1" data-delta="-1" aria-label="${tr("Μείον 1 στη δεύτερη ομάδα", "Subtract 1 from second team")}">${tr("Β", "B")} −1</button>
+            <button data-action="adjust" data-team="1" data-delta="1" aria-label="${tr("Συν 1 στη δεύτερη ομάδα", "Add 1 to second team")}">${tr("Β", "B")} +1</button>
+            <button data-action="undo">${tr("Αναίρεση γύρου", "Undo round")}</button>` : ""}
         </div>
       </footer>`;
   }
@@ -1070,37 +1119,44 @@
     return `
       <div class="modal-backdrop">
         <form class="modal" id="settings-form" role="dialog" aria-modal="true" aria-labelledby="settings-heading" tabindex="-1">
-          <h2 id="settings-heading">Ρυθμίσεις</h2>
-          <div class="field"><span>Έτοιμο επίπεδο</span>
+          <h2 id="settings-heading">${tr("Ρυθμίσεις", "Settings")}</h2>
+          <div class="field"><span>${tr("Έτοιμο επίπεδο", "Difficulty preset")}</span>
             <div class="controls" style="justify-content:flex-start">${Object.keys(PRESETS)
-              .map((key) => `<button type="button" data-action="preset" data-preset="${key}">${PRESETS[key].label}</button>`)
+              .map((key) => `<button type="button" data-action="preset" data-preset="${key}">${state.settings.language === "en" ? ({g:"Grade 3", d:"Grade 4", es:"Grades 5–6", final:"Final", practice:"Practice"})[key] : PRESETS[key].label}</button>`)
               .join("")}</div>
-            <small>Αλλάζει γράμματα, χρόνους και δυσκολία αριθμών. Γύρος που έχει αρχίσει κρατά τις ρυθμίσεις του.</small></div>
-          <div class="field"><label for="title">Τίτλος</label><input id="title" name="title" data-autofocus value="${esc(s.title)}" maxlength="60"></div>
+            <small>${tr("Αλλάζει γράμματα, χρόνους και δυσκολία αριθμών. Γύρος που έχει αρχίσει κρατά τις ρυθμίσεις του.", "Changes letters, timers and numbers difficulty. A started round retains its settings.")}</small></div>
+          <div class="field"><label for="title">${tr("Τίτλος", "Title")}</label><input id="title" name="title" data-autofocus value="${esc(s.title)}" maxlength="60"></div>
           <div class="settings-fields">
-          ${num("letterCount", "Γράμματα ανά γύρο", s.letterCount, 6, 10)}
-          ${num("minVowels", "Ελάχιστα φωνήεντα", s.minVowels, 1, 6)}
-          ${num("minConsonants", "Ελάχιστα σύμφωνα", s.minConsonants, 1, 7)}
-          ${num("numberCount", "Αριθμοί ανά γύρο", s.numberCount, 4, 6, "Κανονικά 6· για Γ΄ προτείνονται 5")}
-          ${num("secondsLetters", "Χρόνος για λέξεις (δευτ.)", s.secondsLetters, 10, 180)}
-          ${num("secondsNumbers", "Χρόνος για αριθμούς (δευτ.)", s.secondsNumbers, 10, 180)}
-          ${num("targetMin", "Στόχος αριθμών από", s.targetMin, 10, 999)}
-          ${num("targetMax", "Στόχος αριθμών έως", s.targetMax, 20, 999)}
-          ${num("maxOperations", "Το πολύ πράξεις για τον στόχο", s.maxOperations, 1, 5, "Αν δεν βρεθεί στόχος με αυτές τις ρυθμίσεις, δοκιμάστε άλλη κλήρωση ή αλλάξτε τις ρυθμίσεις.")}
-          <div class="field"><label for="scoring">Βαθμολογία</label>
+          <div class="field"><label for="language">${tr("Γλώσσα / Language", "Language / Γλώσσα")}</label>
+            <select id="language" name="language"><option value="el" ${s.language === "el" ? "selected" : ""}>Ελληνικά</option>
+              <option value="en" ${s.language === "en" ? "selected" : ""}>English</option></select>
+            <small>${tr("Η γλώσσα του γύρου αλλάζει από τον επόμενο γύρο.", "The next round uses the new game language.")}</small></div>
+          <div class="field"><label for="allowProperNames">${tr("Να επιτρέπονται κύρια ονόματα", "Allow proper names")}</label>
+            <input type="checkbox" id="allowProperNames" name="allowProperNames" ${s.allowProperNames ? "checked" : ""}>
+            <small>${tr("Πρόσωπα, πόλεις, βουνά, χώρες κ.λπ.", "People, cities, mountains, countries and other names.")}</small></div>
+          ${num("letterCount", tr("Γράμματα ανά γύρο", "Letters per round"), s.letterCount, 6, 10)}
+          ${num("minVowels", tr("Ελάχιστα φωνήεντα", "Minimum vowels"), s.minVowels, 1, 6)}
+          ${num("minConsonants", tr("Ελάχιστα σύμφωνα", "Minimum consonants"), s.minConsonants, 1, 7)}
+          ${num("numberCount", tr("Αριθμοί ανά γύρο", "Numbers per round"), s.numberCount, 4, 6, tr("Κανονικά 6· για Γ΄ προτείνονται 5", "Normally 6; 5 recommended for grade 3"))}
+          ${num("secondsLetters", tr("Χρόνος για λέξεις (δευτ.)", "Letters time (sec)"), s.secondsLetters, 10, 180)}
+          ${num("secondsNumbers", tr("Χρόνος για αριθμούς (δευτ.)", "Numbers time (sec)"), s.secondsNumbers, 10, 180)}
+          ${num("targetMin", tr("Στόχος αριθμών από", "Number target from"), s.targetMin, 10, 999)}
+          ${num("targetMax", tr("Στόχος αριθμών έως", "Number target to"), s.targetMax, 20, 999)}
+          ${num("maxOperations", tr("Το πολύ πράξεις για τον στόχο", "Maximum operations for the target"), s.maxOperations, 1, 5, tr("Αν δεν βρεθεί στόχος με αυτές τις ρυθμίσεις, δοκιμάστε άλλη κλήρωση ή αλλάξτε τις ρυθμίσεις.", "If no target is found, try another draw or change settings."))}
+          <div class="field"><label for="scoring">${tr("Βαθμολογία", "Scoring")}</label>
             <select id="scoring" name="scoring">
-              <option value="own" ${s.scoring !== "classic" ? "selected" : ""}>Κάθε ομάδα παίρνει τους πόντους της σωστής απάντησής της</option>
-              <option value="classic" ${s.scoring === "classic" ? "selected" : ""}>Κλασική: πόντους παίρνει μόνο η καλύτερη απάντηση</option>
+              <option value="own" ${s.scoring !== "classic" ? "selected" : ""}>${tr("Κάθε ομάδα παίρνει τους πόντους της σωστής απάντησής της", "Each team scores its own valid answer")}</option>
+              <option value="classic" ${s.scoring === "classic" ? "selected" : ""}>${tr("Κλασική: πόντους παίρνει μόνο η καλύτερη απάντηση", "Classic: only the best answer scores")}</option>
             </select></div>
-          ${num("bestWords", "Μέγιστες προτάσεις λέξεων", s.bestWords, 1, 20)}
-          <div class="field"><label for="sound">Ήχοι</label>
+          ${num("bestWords", tr("Μέγιστες προτάσεις λέξεων", "Maximum word suggestions"), s.bestWords, 1, 20)}
+          <div class="field"><label for="sound">${tr("Ήχοι", "Sounds")}</label>
             <input type="checkbox" id="sound" name="sound" ${s.sound ? "checked" : ""}></div>
           </div>
           ${state.settingsError ? `<p class="error-text">${esc(state.settingsError)}</p>` : ""}
           <div class="actions">
-            <button type="button" data-action="reset-settings">Προεπιλογές</button>
-            <button type="button" data-action="close-modal">Άκυρο</button>
-            <button type="submit" class="primary">Αποθήκευση</button>
+            <button type="button" data-action="reset-settings">${tr("Προεπιλογές", "Defaults")}</button>
+            <button type="button" data-action="close-modal">${tr("Άκυρο", "Cancel")}</button>
+            <button type="submit" class="primary">${tr("Αποθήκευση", "Save")}</button>
           </div>
         </form>
       </div>`;
@@ -1111,24 +1167,28 @@
     return `
       <div class="modal-backdrop">
         <div class="modal" role="dialog" aria-modal="true" aria-labelledby="help-heading" tabindex="-1">
-          <h2 id="help-heading">Κανόνες και πλήκτρα</h2>
-          <p><strong>Γράμματα:</strong> η ομάδα που διαλέγει ζητά φωνήεν ή σύμφωνο, μέχρι να γίνουν ${s.letterCount} γράμματα
-            (τουλάχιστον ${s.minVowels} φωνήεντα και ${s.minConsonants} σύμφωνα). Σε ${s.secondsLetters}″ κάθε ομάδα γράφει τη μεγαλύτερη λέξη που βρίσκει.
-            Μετράει κάθε ελληνική λέξη του λεξικού σε οποιαδήποτε μορφή (π.χ. πληθυντικός, ρήμα σε άλλο πρόσωπο). Δεν μετρούν κύρια ονόματα. Οι τόνοι δεν μετράνε.
-            ${s.scoring === "classic"
-              ? "Πόντους παίρνει μόνο η μεγαλύτερη σωστή λέξη (ένας πόντος ανά γράμμα). Αν έχουν το ίδιο μήκος, παίρνουν και οι δύο."
-              : "Κάθε σωστή λέξη παίρνει έναν πόντο ανά γράμμα."}
-            Λέξη με όλα τα γράμματα παίρνει διπλούς πόντους.</p>
-          <p><strong>Αριθμοί:</strong> η ομάδα διαλέγει 0–4 μεγάλους αριθμούς (25, 50, 75, 100). Οι υπόλοιποι είναι μικροί (1–10).
-            Σε ${s.secondsNumbers}″ πλησιάζετε τον στόχο με + − × ÷. Κάθε αριθμός χρησιμοποιείται το πολύ μία φορά, και κάθε αποτέλεσμα πρέπει να είναι θετικός ακέραιος.
-            ${s.scoring === "classic" ? "Πόντους παίρνει μόνο όποιος είναι πιο κοντά:" : "Κάθε σωστή πράξη παίρνει πόντους ανάλογα με την απόσταση από τον στόχο:"}
-            ακριβώς 10, έως 5 μακριά 7, έως 10 μακριά 5.</p>
-          <p><strong>Ισοπαλία:</strong> η ομάδα με τη μοναδική πιο κοντινή έγκυρη απάντηση κερδίζει με έναν πόντο. Αν δεν υπάρχει, παίζεται άλλος γύρος αριθμών.</p>
-          <h2>Πλήκτρα</h2>
-          <p><kbd>F</kbd> φωνήεν · <kbd>S</kbd> σύμφωνο · <kbd>0</kbd>–<kbd>4</kbd> μεγάλοι αριθμοί ·
-            <kbd>Space</kbd> έναρξη χρόνου · <kbd>Enter</kbd> επόμενο βήμα (εκτός πεδίων κειμένου).
-            Στα πεδία λέξεων τα λατινικά γράμματα γίνονται ελληνικά (A→Α, F→Φ, V→Ω κ.λπ.).</p>
-          <div class="actions"><button class="primary" data-action="close-modal" data-autofocus>Κλείσιμο</button></div>
+          <h2 id="help-heading">${tr("Κανόνες και πλήκτρα", "Rules and keys")}</h2>
+          <p>${tr(`<strong>Γράμματα:</strong> η ομάδα διαλέγει φωνήεντα ή σύμφωνα μέχρι να γίνουν ${s.letterCount} γράμματα
+          (τουλάχιστον ${s.minVowels} φωνήεντα και ${s.minConsonants} σύμφωνα). Σε ${s.secondsLetters}″ κάθε ομάδα γράφει τη μεγαλύτερη λέξη που βρίσκει.`,
+          `<strong>Letters:</strong> the team chooses vowels or consonants until there are ${s.letterCount} letters (at least ${s.minVowels} vowels and ${s.minConsonants} consonants). Each team has ${s.secondsLetters} seconds to find the longest word.`)}
+          ${tr("Μετράνε οι λέξεις του επιλεγμένου λεξικού σε όλες τις καταχωρημένες μορφές τους. Οι τόνοι δεν μετράνε στα ελληνικά.", "Words in the selected dictionary count in all listed forms. Greek accents do not count.")}
+          ${s.allowProperNames ? tr("Επιτρέπονται κύρια ονόματα.", "Proper names are allowed.") : tr("Δεν επιτρέπονται κύρια ονόματα.", "Proper names are not allowed.")}
+          ${s.scoring === "classic" ? tr("Πόντους παίρνει μόνο η μεγαλύτερη σωστή λέξη. Αν έχουν το ίδιο μήκος, παίρνουν και οι δύο.", "Only the longest valid word scores; equal lengths both score.")
+            : tr("Κάθε σωστή λέξη παίρνει έναν πόντο ανά γράμμα.", "Every valid word gets one point per letter.")}
+          ${tr("Λέξη με όλα τα γράμματα παίρνει διπλούς πόντους.", "Using all letters doubles the points.")}</p>
+          <p>${tr(`<strong>Αριθμοί:</strong> διαλέξτε 0–4 μεγάλους αριθμούς (25, 50, 75, 100). Οι υπόλοιποι είναι μικροί (1–10).
+          Σε ${s.secondsNumbers}″ πλησιάζετε τον στόχο με + − × ÷. Κάθε αριθμός χρησιμοποιείται το πολύ μία φορά και κάθε αποτέλεσμα είναι θετικός ακέραιος.`,
+          `<strong>Numbers:</strong> choose 0–4 large numbers (25, 50, 75, 100). The remaining numbers are small (1–10).
+          In ${s.secondsNumbers} seconds approach the target using + − × ÷. Use each number at most once and keep every result a positive integer.`)}
+          ${s.scoring === "classic" ? tr("Πόντους παίρνει μόνο όποιος είναι πιο κοντά:", "Only the closest answer scores:")
+            : tr("Κάθε σωστή πράξη παίρνει πόντους ανάλογα με την απόσταση από τον στόχο:", "Each valid calculation scores according to its distance from the target:")}
+          ${tr("ακριβώς 10, έως 5 μακριά 7, έως 10 μακριά 5.", "exactly 10, within 5 gets 7, within 10 gets 5.")}</p>
+          <p>${tr("<strong>Ισοπαλία:</strong> η ομάδα με τη μοναδική πιο κοντινή έγκυρη απάντηση κερδίζει με έναν πόντο. Αν δεν υπάρχει, παίζεται άλλος γύρος αριθμών.",
+            "<strong>Tiebreak:</strong> the team with the uniquely closest valid answer wins by one point. If no team wins, play another numbers round.")}</p>
+          <h2>${tr("Πλήκτρα", "Keys")}</h2>
+          <p>${tr("<kbd>F</kbd> φωνήεν · <kbd>S</kbd> σύμφωνο · <kbd>0</kbd>–<kbd>4</kbd> μεγάλοι αριθμοί · <kbd>Space</kbd> έναρξη χρόνου · <kbd>Enter</kbd> επόμενο βήμα (εκτός πεδίων κειμένου). Στους ελληνικούς γύρους τα λατινικά γράμματα μετατρέπονται σε ελληνικά.",
+            "<kbd>F</kbd> vowel · <kbd>S</kbd> consonant · <kbd>0</kbd>–<kbd>4</kbd> large numbers · <kbd>Space</kbd> starts timer · <kbd>Enter</kbd> next step (outside text fields). Latin input becomes Greek only in Greek rounds.")}</p>
+          <div class="actions"><button class="primary" data-action="close-modal" data-autofocus>${tr("Κλείσιμο", "Close")}</button></div>
         </div>
       </div>`;
   }
@@ -1159,11 +1219,11 @@
   function confirmReplacement({ discardBracket = false } = {}) {
     if (discardBracket && state.bracket) {
       if (state.match && !state.matchRef) {
-        return window.confirm("Υπάρχουν αποθηκευμένο τουρνουά και ξεχωριστός ενεργός αγώνας. Να αντικατασταθούν; Θα χαθούν το ταμπλό του τουρνουά και το σκορ και ο γύρος του ξεχωριστού αγώνα.");
+        return window.confirm(tr("Υπάρχουν αποθηκευμένο τουρνουά και ξεχωριστός ενεργός αγώνας. Να αντικατασταθούν; Θα χαθούν το ταμπλό του τουρνουά και το σκορ και ο γύρος του ξεχωριστού αγώνα.", "Replace the saved tournament and separate active match? Their bracket, score and round will be lost."));
       }
-      return window.confirm("Υπάρχει αποθηκευμένο τουρνουά. Να αντικατασταθεί; Το ταμπλό και η πρόοδός του θα χαθούν.");
+      return window.confirm(tr("Υπάρχει αποθηκευμένο τουρνουά. Να αντικατασταθεί; Το ταμπλό και η πρόοδός του θα χαθούν.", "Replace the saved tournament? Its bracket and progress will be lost."));
     }
-    return !state.match || window.confirm("Υπάρχει ενεργός αγώνας. Να αντικατασταθεί; Το σκορ και ο γύρος του θα χαθούν.");
+    return !state.match || window.confirm(tr("Υπάρχει ενεργός αγώνας. Να αντικατασταθεί; Το σκορ και ο γύρος του θα χαθούν.", "Replace the active match? Its score and round will be lost."));
   }
 
   const actions = {
@@ -1173,11 +1233,11 @@
     "setup-tournament": () => update((s) => { s.view = "setup-tournament"; s.setupError = null; }),
     "setup-match": () => update((s) => { s.view = "setup-match"; }),
     "free-play": () => {
-      if (confirmReplacement()) startMatch(["Ομάδα Α", "Ομάδα Β"], "free");
+      if (confirmReplacement()) startMatch([tr("Ομάδα Α", "Team A"), tr("Ομάδα Β", "Team B")], "free");
     },
     "open-settings": (el) => {
       modalOpener = controlKey(el);
-      settingsDraft = { ...state.settings };
+      settingsDraft = { ...state.settings, title: activeTitle() };
       update((s) => { s.modal = "settings"; s.settingsError = null; });
     },
     "open-help": (el) => {
@@ -1252,7 +1312,7 @@
     if (!el.dataset || el.dataset.answer === undefined || !state.round) return;
     const team = Number(el.dataset.answer);
     if (state.round.type === T.LETTERS) {
-      const converted = toGreekLetters(el.value);
+      const converted = roundSettings().language === "el" ? toGreekLetters(el.value) : el.value.replace(/[a-z]/g, (c) => c.toUpperCase());
       if (converted !== el.value) {
         const pos = el.selectionStart;
         el.value = converted;
@@ -1306,19 +1366,24 @@
           s.setupHeadStarts = rawHs;
           s.setupMatchFormat = matchFormat;
           s.setupFinalFormat = finalFormat;
-          s.setupError = err.message;
+          s.setupError = state.settings.language === "en"
+            ? (rawNames.filter(Boolean).length < 2 ? "At least two teams are required." : "Check the number of teams and settings.")
+            : err.message;
         });
       }
     } else if (form.id === "match-form") {
-      const names = data.getAll("team").map((n) => String(n).trim() || "Ομάδα");
+      const names = data.getAll("team").map((n) => String(n).trim() || tr("Ομάδα", "Team"));
       const headStart = data.getAll("headStart").map((n) => Number(n) || 0);
       if (!confirmReplacement({ discardBracket: true })) return;
       startMatch(names, data.get("format"), null, headStart, { clearBracket: true });
     } else if (form.id === "settings-form") {
-      const title = String(data.get("title") || "").trim() || DEFAULT_SETTINGS.title;
+      const language = data.get("language") === "en" ? "en" : data.get("language") === "el" ? "el" : state.settings.language;
+      const title = String(data.get("title") || "").trim() || defaultTitle(language);
       const next = {
+        language,
+        allowProperNames: data.get("allowProperNames") === "on",
         title,
-        titleIsCustom: title !== DEFAULT_SETTINGS.title,
+        titleIsCustom: ![defaultTitle("el"), defaultTitle("en")].includes(title),
         sound: data.get("sound") === "on",
         scoring: data.get("scoring") === "classic" ? "classic" : "own",
       };
@@ -1326,13 +1391,17 @@
         next[key] = Number(data.get(key));
       }
       let error = null;
-      if (next.minVowels + next.minConsonants > next.letterCount) error = "Τα ελάχιστα φωνήεντα και σύμφωνα ξεπερνούν τα γράμματα του γύρου.";
-      if (next.targetMin >= next.targetMax) error = "Το «από» του στόχου πρέπει να είναι μικρότερο από το «έως».";
+      if (next.minVowels + next.minConsonants > next.letterCount) error = tr("Τα ελάχιστα φωνήεντα και σύμφωνα ξεπερνούν τα γράμματα του γύρου.", "Minimum vowels and consonants exceed the round's total letters.");
+      if (next.targetMin >= next.targetMax) error = tr("Το «από» του στόχου πρέπει να είναι μικρότερο από το «έως».", "The lower target must be less than the upper target.");
       update((s) => {
         if (error) {
           s.settingsError = error;
         } else {
           s.settings = Object.assign({}, s.settings, next);
+          if (s.round?.type === T.LETTERS && s.round.phase === "pick" && !s.round.tiles.length) {
+            letterSource = letters.createLetterSource({ language: s.settings.language });
+            delete s.round.settings;
+          }
           s.modal = null;
           s.settingsError = null;
         }

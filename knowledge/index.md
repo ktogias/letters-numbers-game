@@ -2,16 +2,15 @@
 okf_version: "0.2"
 ---
 
-# Γράμματα & Αριθμοί: γράμματα και αριθμοί για τη σχολική γιορτή
+# Letters & Numbers (Γράμματα & Αριθμοί)
 
-Canonical project knowledge for the letters-and-numbers game of the Parents'
-Association. Everything here is `draft` until the accountable owner verifies it.
+Canonical project knowledge for the primary-school letters-and-numbers game. Everything here is `draft` until the accountable owner verifies it.
 
 - [Project](project.md) - What the game is for, who plays it and where.
 - [Presenter game application](systems/game-app.md) - The offline browser app shown on the projector.
 - Requirements
-  - [Event and audience](requirements/event-and-audience.md) - Christmas fair, 1 hour, grades Ε΄–Στ΄ (Γ΄–Δ΄ welcome), two desks on stage.
-  - [Letters round](requirements/letters-round.md) - Drawing letters, valid words, scoring.
+  - [Event and audience](requirements/event-and-audience.md) - Classroom or school event, recommended grades 3–6, optional one-hour format.
+  - [Letters round](requirements/letters-round.md) - Language-specific letters, valid words, optional proper names, scoring.
   - [Numbers round](requirements/numbers-round.md) - Six numbers, exactly reachable target, legal calculations, scoring.
   - [Matches and tournament](requirements/matches-and-tournament.md) - Match formats, knockout bracket, tiebreak.
   - [Projector display and operation](requirements/projector-display.md) - What the audience sees and how the operator drives it.
