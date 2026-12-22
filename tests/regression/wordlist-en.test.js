@@ -50,3 +50,26 @@ test("proper-name examples are separate normalized lists covering each requested
     for (const sample of examples) assert.ok(entries.includes(sample), sample);
   }
 });
+
+test("known abbreviation-only forms are excluded without removing ordinary homographs", () => {
+  const dictionary = new Set(words);
+  for (const word of ["ABBR", "ABBREV", "ABBREVS", "ADJ", "ADV", "ASAP", "AKA", "APPROX", "ETC", "DEPT", "GOVT", "MISC", "RPM", "TSP", "VS"]) {
+    assert.ok(!dictionary.has(word), word);
+  }
+  for (const word of ["ID", "AD", "CORPS", "FIG", "MIN", "REF", "TEMP", "AM", "US"]) {
+    assert.ok(dictionary.has(word), word);
+  }
+});
+
+test("abbreviation-only entries require judge adjudication in both modes", () => {
+  const { createDictionary } = require("../../src/dictionary.js");
+  const { checkWord } = require("../../src/letters.js");
+  const dictionary = createDictionary(words.join("\n"));
+  const properNames = createDictionary(properEn.join("\n"));
+  for (const allowProperNames of [false, true]) {
+    const options = { language: "en", properNames, allowProperNames };
+    assert.equal(checkWord("ABBR", [..."ABBREIONT"], dictionary, options).status, "dictionary");
+    assert.equal(checkWord("ASAP", [..."ASAPELNOT"], dictionary, options).status, "dictionary");
+    assert.equal(checkWord("ID", [..."IDRECTION"], dictionary, options).status, "valid");
+  }
+});

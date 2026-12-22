@@ -157,21 +157,22 @@
     if (!canForm(word, letters)) {
       return { status: "letters", word, length: word.length };
     }
-    if (dictionary && !dictionary.has(word)) {
-      if (properNames?.hasListed?.(word) ?? properNames?.has(word)) {
-        return allowProperNames
-          ? { status: "valid", word, length: word.length, properName: true }
-          : { status: "proper-name", word, length: word.length };
-      }
-      // An unknown form admitted by a judge in names mode was not necessarily
-      // a name. Keep the approval mode-scoped, but let the judge reconsider it
-      // as an ordinary word when names are disabled.
-      if (allowProperNames && properNames?.has(word)) {
-        return { status: "valid", word, length: word.length, accepted: true };
-      }
-      return { status: "dictionary", word, length: word.length };
+    if (!dictionary) return { status: "valid", word, length: word.length };
+    // Listed common forms are eligible in either mode, even when a spelling
+    // also appears in the proper-name list. Learned extra approvals are not
+    // part of that shared vocabulary.
+    const listedCommon = dictionary.hasListed?.(word) ?? dictionary.has(word);
+    if (listedCommon) return { status: "valid", word, length: word.length };
+    if (properNames?.hasListed?.(word) ?? properNames?.has(word)) {
+      return allowProperNames
+        ? { status: "valid", word, length: word.length, properName: true }
+        : { status: "proper-name", word, length: word.length };
     }
-    return { status: "valid", word, length: word.length };
+    const modeDictionary = allowProperNames ? properNames : dictionary;
+    if (modeDictionary?.has(word)) {
+      return { status: "valid", word, length: word.length, accepted: true };
+    }
+    return { status: "dictionary", word, length: word.length };
   }
 
   /**

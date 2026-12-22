@@ -72,6 +72,11 @@
   state.acceptedWordsEn.forEach((w) => dictionaries.en.accept(w));
   state.acceptedNamesEl.forEach((w) => names.el.accept(w));
   state.acceptedNamesEn.forEach((w) => names.en.accept(w));
+  // Existing scored rounds retain their recorded outcomes. Revalidate only
+  // pending results on restore so old cached checks cannot bypass word policy.
+  if (state.round?.type === T.LETTERS && state.round.results && !state.round.recorded && state.round.phase !== "reveal") {
+    checkLetterAnswers(state.round);
+  }
   let letterSource = letters.createLetterSource({ language: roundSettings().language, picked: state.round?.tiles });
   const tr = (el, en) => state.settings.language === "en" ? en : el;
   const defaultTitle = (language) => language === "en" ? "Letters & Numbers" : DEFAULT_SETTINGS.title;
@@ -147,7 +152,7 @@
         (round.phase === "reveal" && !pair(round.points, Number.isFinite))) return false;
     if (round.type === T.LETTERS) return Array.isArray(round.tiles) && round.tiles.every((tile) =>
       string(tile) && (round.settings?.language === "en" ? /^[A-Z]$/ : /^[Α-Ω]$/).test(tile)) && (round.overrides == null || pair(round.overrides, (v) =>
-        v === null || v === "accept" || v === "reject"));
+        v === null || v === "accept" || v === "accept-ordinary" || v === "reject"));
     return round.type === T.NUMBERS && Array.isArray(round.numbers) && round.numbers.every(Number.isFinite) &&
       (round.target === null || Number.isFinite(round.target)) && (round.solution == null ||
         (Array.isArray(round.solution.steps) && round.solution.steps.every((step) =>
@@ -525,17 +530,37 @@
     if (override === "accept" && result.status === "dictionary") {
       return Object.assign({}, result, { status: "valid", accepted: true });
     }
+    // A name-list-only spelling can have a genuine common-word meaning (e.g.
+    // chile, a pepper). A judge must explicitly confirm that meaning each
+    // round: the uppercase answer alone cannot establish the intended sense.
+    if (override === "accept-ordinary" && result.status === "proper-name") {
+      return Object.assign({}, result, { status: "valid", accepted: true, ordinarySense: true });
+    }
     return result;
+  }
+
+  function canOverride(status, value, allowProperNames) {
+    return value === "accept" ? status === "dictionary"
+      : value === "accept-ordinary" ? status === "proper-name" && !allowProperNames
+        : value === "reject" && ["valid", "dictionary", "proper-name"].includes(status);
+  }
+
+  function checkLetterAnswers(round) {
+    const { language, allowProperNames } = roundSettings();
+    round.results = round.answers.map((a) => letters.checkWord(a, round.tiles, dictionaries[language], {
+      language, properNames: names[language], allowProperNames,
+    }));
+    round.overrides = round.results.map((result, i) => {
+      const override = round.overrides?.[i];
+      return canOverride(result.status, override, allowProperNames) ? override : null;
+    });
   }
 
   function checkAnswers() {
     update((s) => {
       const round = s.round;
       if (round.type === T.LETTERS) {
-        const { language, allowProperNames } = roundSettings();
-        round.results = round.answers.map((a) => letters.checkWord(a, round.tiles, dictionaries[language], {
-          language, properNames: names[language], allowProperNames,
-        }));
+        checkLetterAnswers(round);
       } else {
         round.results = round.answers.map((a) =>
           String(a).trim() ? numbers.checkCalculation(a, round.numbers, state.settings.language) : null
@@ -545,8 +570,11 @@
   }
 
   function setOverride(team, value) {
-    update((s) => {
-      const round = s.round;
+    const round = state.round;
+    if (round?.type !== T.LETTERS || round.phase !== "answers" || ![0, 1].includes(team)) return;
+    const status = round.results?.[team]?.status;
+    if (!canOverride(status, value, roundSettings().allowProperNames)) return;
+    update(() => {
       round.overrides[team] = round.overrides[team] === value ? null : value;
     });
   }
@@ -563,7 +591,7 @@
         const effective = r.results.map((res, i) => effectiveLetterResult(res, r.overrides[i]));
         points = letters.awardLetters(effective, lettersRules());
         for (const result of effective) {
-          if (result?.accepted) {
+          if (result?.accepted && !result.ordinarySense) {
             const { language, allowProperNames } = roundSettings();
             (allowProperNames ? names : dictionaries)[language].accept(result.word);
           }
@@ -879,10 +907,10 @@
     const eff = effectiveLetterResult(result, override);
     const n = result.length;
     const messages = {
-      valid: [`✓ ${tr("ΕΓΚΥΡΗ", "VALID")} · ${result.word} · ${n} ${tr("γράμματα", "letters")}`, eff.accepted ? tr("Δεκτή από τον κριτή", "Accepted by the judge") : result.properName ? tr("Κύριο όνομα", "Proper name") : tr("Υπάρχει στο λεξικό", "Found in the dictionary")],
+      valid: [`✓ ${tr("ΕΓΚΥΡΗ", "VALID")} · ${result.word} · ${n} ${tr("γράμματα", "letters")}`, eff.ordinarySense ? tr("Κοινή σημασία δεκτή από τον κριτή", "Ordinary sense accepted by the judge") : eff.accepted ? tr("Δεκτή από τον κριτή", "Accepted by the judge") : result.properName ? tr("Κύριο όνομα", "Proper name") : tr("Υπάρχει στο λεξικό", "Found in the dictionary")],
       letters: [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${result.word}`, tr("Χρησιμοποιεί γράμματα που δεν υπάρχουν στα πλακίδια", "Uses letters not available on the tiles")],
       dictionary: [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${result.word}`, tr("Δεν βρέθηκε στο λεξικό · ο κριτής μπορεί να τη δεχτεί", "Not found in the dictionary; the judge may accept it")],
-      "proper-name": [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${result.word}`, tr("Τα κύρια ονόματα δεν επιτρέπονται.", "Proper names are not allowed.")],
+      "proper-name": [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${result.word}`, tr("Τα κύρια ονόματα δεν επιτρέπονται. Ο κριτής μπορεί να δεχτεί μόνο κοινή σημασία.", "Proper names are not allowed. The judge may accept an ordinary meaning only.")],
       "not-greek": [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${result.word}`, roundSettings().language === "el" ? tr("Μόνο ελληνικά γράμματα", "Greek letters only") : tr("Μόνο αγγλικά γράμματα", "English letters only")],
       rejected: [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${result.word}`, tr("Απορρίφθηκε από τον κριτή", "Rejected by the judge")],
     };
@@ -918,9 +946,10 @@
             .join("")}<button class="op" data-action="backspace" data-team="${i}" aria-label="${tr("Σβήσιμο", "Delete")}">⌫</button></div>`;
           if (result !== undefined) {
             verdict = letterVerdictHtml(result, round.overrides[i]);
-            if (!revealed && result && result.status !== "empty" && result.status !== "letters" && result.status !== "not-greek" && result.status !== "proper-name") {
+            if (!revealed && result && result.status !== "empty" && result.status !== "letters" && result.status !== "not-greek") {
               verdict += `<div class="controls">
                 ${result.status === "dictionary" ? `<button data-action="override" data-team="${i}" data-value="accept">${round.overrides[i] === "accept" ? "✓ " : ""}${tr("Δεκτή", "Accept")}</button>` : ""}
+                ${result.status === "proper-name" ? `<button data-action="override" data-team="${i}" data-value="accept-ordinary">${round.overrides[i] === "accept-ordinary" ? "✓ " : ""}${tr("Δεκτή ως κοινή λέξη", "Accept as ordinary word")}</button>` : ""}
                 <button data-action="override" data-team="${i}" data-value="reject">${round.overrides[i] === "reject" ? "✓ " : ""}${tr("Απορρίπτεται", "Reject")}</button>
               </div>`;
             }

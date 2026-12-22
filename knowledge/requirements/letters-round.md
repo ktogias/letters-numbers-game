@@ -46,12 +46,15 @@ x-project-knowledge:
      The judge resolves ambiguous entries and omissions; lists and filters
      are not exhaustive, and homographs can require contextual judgement.
 5. The judge can accept a formable word missing from the list or reject a
-   listed answer. An answer edit clears its provisional ruling. Accepted
-   words are remembered for later rounds once scoring is revealed, separately
-   for each language and proper-name policy. An unlisted entry admitted in names
-   mode remains eligible for fresh adjudication in standard mode, but does not
-   gain automatic acceptance there. Known proper names stay excluded. A round already started retains
-   both its language and policy when settings change. Legacy saves are Greek.
+   listed answer. An answer edit clears its provisional ruling. Non-contextual
+   unlisted approvals are remembered for later rounds once scoring is revealed,
+   separately for each language and proper-name policy. Approval in either
+   mode never automatically admits an unlisted answer in the other mode.
+   A form listed only as a proper name is rejected by default in standard mode;
+   the judge may explicitly accept its ordinary meaning for this round only.
+   Such contextual rulings are not learned as universally valid spellings.
+   A round already started retains both its language and policy when settings
+   change. Legacy saves are Greek.
 6. Scoring (default "own"): every valid word scores one point per letter;
    using all letters doubles it. The classic alternative scores only the
    longest valid word (ties both score).

@@ -43,7 +43,7 @@ remain draft pending accountable review.
 
 ## Decision
 
-- Retain the single offline static browser application. Language selection in
+- Retain the single offline static browser application. Saving the selected language in
   Settings switches the presenter interface, help, labels, validation feedback
   and default title. Greek remains the default for new and pre-language saves;
   user-supplied names and titles are not translated.
@@ -59,7 +59,9 @@ remain draft pending accountable review.
 - Preserve the Greek el_GR source and curated list. Add the separate
   [English dictionary](../../data/words-en.js) generated from SCOWL en_US
   Hunspell data, with pinned input hashes and licence notice; its forms use
-  American spelling, with judge discretion for omissions. Use a separate
+  American spelling, with judge discretion for omissions. Explicit known
+  abbreviation exclusions complement the pinned source filters; these filters
+  are not exhaustive. Use a separate
   [English projector list](../../data/projector-words-en.js) following the
   curated-suggestion principle of Decision 0008. Never show arbitrary long
   dictionary matches as automatic classroom suggestions. No runtime network

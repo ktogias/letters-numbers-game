@@ -407,3 +407,39 @@ test("English names mode, judge acceptance, reload and mode switch do not leak i
   assert.deepEqual(reconsidered.state().match.scores, [9, 6]);
   assert.ok(reconsidered.state().acceptedWordsEn.includes("XON"));
 });
+
+test("ordinary-sense ruling on a name-only spelling applies to that round across reload, never to future rounds", () => {
+  const initial = { view: "match", settings: { sound: false, language: "en", allowProperNames: false },
+    match: tournament.createMatch(["Red", "Blue"], "free"),
+    round: { type: "letters", phase: "answers", settings: {language:"en",allowProperNames:false,letterCount:10,sound:false},
+      tiles: [..."CHILEONDBX"], answers: ["CHILE", "XON"], results: null, overrides: [null, null], recorded: false } };
+  const game = setupBrowser(initial);
+  game.click("check");
+  assert.equal(game.state().round.results[0].status, "proper-name");
+  assert.equal(game.state().round.results[1].status, "dictionary");
+  assert.match(game.app.innerHTML, /Accept as ordinary word/);
+  game.click("override", {team:"0",value:"accept"}); // generic acceptance cannot bypass name rule
+  assert.equal(game.state().round.overrides[0], null);
+  game.click("override", {team:"0",value:"accept-ordinary"});
+  game.click("override", {team:"1",value:"accept"});
+  const restored = setupBrowser(game.state());
+  assert.match(restored.app.innerHTML, /Ordinary sense accepted by the judge/);
+  restored.click("reveal");
+  const scored = restored.state();
+  assert.deepEqual(scored.match.scores, [5, 3]);
+  assert.ok(!scored.acceptedWordsEn.includes("CHILE"));
+  assert.ok(scored.acceptedWordsEn.includes("XON"));
+  const next = {...initial, match: scored.match, acceptedWordsEn: scored.acceptedWordsEn};
+  const plain = setupBrowser(next);
+  plain.click("check");
+  assert.equal(plain.state().round.results[0].status, "proper-name");
+  assert.equal(plain.state().round.results[1].status, "valid");
+  // Include a stale cached check from the older app where ordinary-mode extras
+  // leaked through dictionary.has into names mode. Reload must revalidate it.
+  const enabled = setupBrowser({...next, settings:{...next.settings, allowProperNames:true},
+    round:{...next.round, settings:{...next.round.settings,allowProperNames:true},
+      results:[{status:"valid",word:"CHILE",length:5},{status:"valid",word:"XON",length:3}]}});
+  enabled.click("reveal");
+  assert.deepEqual(enabled.state().match.scores, [10, 3]);
+  assert.equal(enabled.state().round.results[1].status, "dictionary");
+});

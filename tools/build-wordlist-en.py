@@ -5,7 +5,8 @@ Inputs: Fedora hunspell-en-US-0.20260225-3.fc45, /usr/share/hunspell/en_US.{dic,
 The input digests are recorded in the output. Expand the simple prefix/suffix
 rules and their permitted cross products in this pinned affix file. Keep only
 lowercase ASCII letter forms, length 2–10, and exclude NOSUGGEST-flagged
-stems and their expansions. Verify every generated form against Hunspell
+stems and their expansions. Remove explicitly reviewed abbreviation-only
+forms (the source lacks a dedicated abbreviation flag). Verify generated forms against Hunspell
 1.7.6. No claim is made that the resulting list excludes all adult vocabulary
 or contains every English word; a presenter remains the judge.
 """
@@ -22,6 +23,16 @@ DEFAULT = Path("/usr/share/hunspell/en_US.dic")
 OUTPUT = Path(__file__).resolve().parent.parent / "data" / "words-en.js"
 DIC_SHA = "36efe178f2cc05648a3c2746c1b202d2d09d3f7fa52dba124be92b97ca21b704"
 AFF_SHA = "9355d1788c8196b9fc5a3a15905008aa2cf5a697b5da562e158e48e7b9980a00"
+
+# Explicitly reviewed lowercase abbreviations/initialisms in the pinned source.
+# This is not exhaustive and must not remove ordinary homographs such as "id",
+# "ad", "corps", "fig", "min" or "ref". The judge resolves other ambiguities
+# and can approve an independently valid form missing from this list.
+ABBREVIATION_ONLY = frozenset("""
+    abbr abbrev abbrevs adj adv asap aka approx assn assoc avg bldg blvd
+    cf dept etc excl govt incl intl kph ltd misc mph mtn natl oz pg pp
+    qty resp rpm tsp tbsp univ vs wk yr yrs
+""".split())
 
 
 def sha(path):
@@ -78,7 +89,7 @@ def build(dic: Path, aff: Path):
             continue
         target = excluded if "!" in flags else words
         target.update(expansions(word, flags))
-    candidates = sorted(w for w in words - excluded if re.fullmatch(r"[a-z]{2,10}", w))
+    candidates = sorted(w for w in words - excluded - ABBREVIATION_ONLY if re.fullmatch(r"[a-z]{2,10}", w))
     check = subprocess.run(
         ["hunspell", "-d", str(dic.with_suffix("")), "-l"],
         input="\n".join(candidates) + "\n", text=True, capture_output=True, check=True,
@@ -100,6 +111,7 @@ def main():
  * Affix file Copyright 1993, Geoff Kuenning. See LICENSE-words-en.txt.
  * Fedora hunspell-en-US-0.20260225-3.fc45; dic SHA-256 {DIC_SHA},
  * aff SHA-256 {AFF_SHA}. {len(words)} normalized forms; lengths 2..10.
+ * Explicit abbreviation-only exclusions: see ABBREVIATION_ONLY in the generator.
  * Reproduce with tools/build-wordlist-en.py and the pinned inputs, Hunspell 1.7.6.
  */
 (function (root) {{

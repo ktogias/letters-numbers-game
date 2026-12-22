@@ -39,16 +39,19 @@ snapshot and must be reloaded. If a save fails, write down the scores.
 
 ### Language and names
 
-In Settings choose **Greek (Ελληνικά)** or **English**. This changes the
-interface immediately, and the alphabet, dictionary and suggested words for
-new letter rounds. You can also allow proper
+Open **Settings (Ρυθμίσεις)**, choose **Greek (Ελληνικά)** or **English**
+under Language (Γλώσσα), then press **Save (Αποθήκευση)**. The interface
+changes when the settings are saved; the selected alphabet, dictionary and
+suggested words apply to new letter rounds. You can also allow proper
 names, such as people, cities, countries and mountains. The supplemental name
 list is not exhaustive: the judge can confirm eligible unlisted names when
 this option is enabled. Word-list filtering is heuristic; identical spellings
-used as both common words and proper names need human judgement. Names must
-still respect the drawn tiles. Judge-accepted entries are kept separately by
-language and name mode. An unlisted form approved in names mode can be
-reconsidered by the judge in standard mode; its approval does not carry over.
+used as both common words and proper names need human judgement. If a form
+found only in the name list is used as an ordinary word, the judge may accept
+it as an ordinary word for that round, without learning it for later rounds.
+Names must still respect the drawn tiles. Unlisted entries approved by the
+judge are remembered separately by language and name mode: approval in
+either mode does not carry over to the other.
 Old saved games without language information are Greek.
 
 Saving settings does not change the language or word rules of a round already

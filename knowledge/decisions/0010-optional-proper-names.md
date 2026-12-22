@@ -47,11 +47,13 @@ This record is draft; it does not claim human verification of every edge case.
   status. Existing alphabet, tile multiplicity and length scoring rules apply.
 - A judge may accept an otherwise formable unlisted word. Store approvals
   separately by language and by whether names were enabled. An unknown
-  word accepted in names mode must never become automatically eligible in
-  standard mode. However, an approval in names mode is not proof that the
-  word is a proper name: expose it as an unlisted answer eligible for fresh
-  adjudication in standard mode. Curated names that are not common-word
-  homographs remain blocked in standard mode.
+  word accepted in either mode must never become automatically eligible in
+  the other mode. An approval is not proof of proper-name status: expose
+  unlisted forms for fresh adjudication in the other mode. A curated name
+  absent from the ordinary base dictionary remains rejected by default in
+  standard mode. The judge may explicitly accept its ordinary meaning for
+  that round, without learning the ambiguous spelling for future rounds.
+  This distinguishes contextual judgement from a persistent admission.
 - Curated automatic projector suggestions remain ordinary-word educational
   lists; proper names do not enter those lists through judge approval.
 - Persist only the existing local browser game state, not pupil records or
@@ -75,9 +77,10 @@ This record is draft; it does not claim human verification of every edge case.
 
 The option enriches the vocabulary activity without changing default play.
 Known names and unknown manually accepted forms have distinct semantics.
-A judge may need to adjudicate an unknown ordinary word again in standard
-mode. Revisit the policy if teachers need explicit ordinary/proper-name
-classification on approval or a larger curated geography/name list.
+A judge may need to adjudicate an unknown ordinary word again after switching
+mode, or an ambiguous name-list spelling whenever it is used in standard mode.
+Revisit the policy if teachers need a larger curated geography/name list or
+explicit semantic labels retained across rounds.
 
 ## Verification
 

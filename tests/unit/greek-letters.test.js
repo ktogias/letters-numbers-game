@@ -174,3 +174,21 @@ test("mode-specific judge approval can be reconsidered as an ordinary word; seed
   assert.equal(letters.checkWord("XON", [..."XON"], dict, opts).status, "dictionary");
   assert.equal(letters.checkWord("LONDON", [..."LONDON"], dict, opts).status, "proper-name");
 });
+
+test("ordinary and names-mode extra approvals are isolated, unlike shared listed words", () => {
+  const ordinary = createDictionary("CAB\nROSE", ["XON", "CHILE"]);
+  const names = createDictionary("CHILE\nROSE", ["XEN"]);
+  const check = (word, allowProperNames) => letters.checkWord(word, [...word], ordinary, {
+    language: "en", properNames: names, allowProperNames,
+  });
+  assert.equal(check("XON", false).accepted, true);
+  assert.equal(check("XON", true).status, "dictionary");
+  assert.equal(check("XEN", true).accepted, true);
+  assert.equal(check("XEN", false).status, "dictionary");
+  assert.equal(check("CHILE", false).status, "proper-name");
+  assert.equal(check("CHILE", true).properName, true);
+  for (const word of ["CAB", "ROSE"]) for (const mode of [false, true]) {
+    assert.equal(check(word, mode).status, "valid");
+    assert.equal(check(word, mode).properName, undefined);
+  }
+});

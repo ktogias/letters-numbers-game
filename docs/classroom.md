@@ -9,9 +9,13 @@ English | [Ελληνικά](classroom.el.md)
   desk. Let other pupils play along on paper. Keep participation voluntary.
 - Prefer same-grade rounds with age-appropriate presets. For younger children,
   introduce the rules slowly and practise with fewer letters or numbers.
-- Select Greek or English, and agree whether names are allowed before drawing
-  the first tiles. The judge resolves spelling and name ambiguities consistently;
-  the dictionary is an aid, not a complete authority. Agree the scoring mode
+- Agree whether names are allowed, select Greek or English in Settings
+  (Ρυθμίσεις), and press Save (Αποθήκευση) before drawing the first tiles.
+  The judge resolves spelling and name ambiguities consistently; the
+  dictionary is an aid, not a complete authority. If a name-list-only form
+  is used as an ordinary word, it may be accepted as ordinary for that round
+  only. Unlisted word approvals are separate for each language and names
+  mode. Agree the scoring mode
   and what to do if a round is interrupted before play.
 - A one-hour event can include six short relay rounds and a final, but rehearse
   the timing. Larger tournaments need more time. One standard match per grade
