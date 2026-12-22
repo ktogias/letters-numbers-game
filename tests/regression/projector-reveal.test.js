@@ -101,11 +101,12 @@ function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.
     addEventListener(name, handler) { handlers[name] = handler; },
   };
   const notice = { textContent: "", hidden: true };
+  const settingsStatus = { textContent: "" };
   const globals = {
     document: {
       title: "Γράμματα & Αριθμοί",
-      getElementById: (id) => id === "app" ? app : id === "save-notice" ? notice : null,
-      addEventListener() {},
+      getElementById: (id) => id === "app" ? app : id === "save-notice" ? notice : id === "settings-status" ? settingsStatus : null,
+      addEventListener(name, handler) { handlers[name] = handler; },
     },
     localStorage: {
       getItem: () => storage.value,
@@ -133,6 +134,8 @@ function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.
   return {
     app,
     notice,
+    settingsStatus,
+    key(key) { handlers.keydown({ key, target: { tagName: "BODY" }, preventDefault() {} }); },
     document: globals.document,
     state: () => JSON.parse(storage.value),
     submit(id, values) {
@@ -535,8 +538,10 @@ test("undo ignores legacy or malformed learning metadata rather than guessing di
   for (const learning of [undefined, {language:"en",allowProperNames:false,changes:[{word:"XON",added:true},{word:"Y1",added:true}]}]) {
     const scored = {...initial, match:tournament.recordRound(initial.match,{type:"letters",points:[3,3],
       detail:{tiles:"XONXENABC",words:["XON","XEN"],learning}})};
-    const game = setupBrowser(scored,{confirm:()=>true});
+    let question;
+    const game = setupBrowser(scored,{confirm:(message)=>{question=message; return true;}});
     game.click("undo");
+    assert.match(question,/Learned words will stay unchanged/);
     assert.deepEqual(game.state().match.scores,[0,0]);
     assert.deepEqual(game.state().acceptedWordsEn,["XON","XEN"]);
   }
@@ -577,6 +582,7 @@ test("a newly bundled spelling does not bypass learning-history shape or duplica
   const initial = judgeRound(["XON","XEN"],false,{acceptedWordsEn:["XEN"]});
   for (const changes of [
     [{word:"XON",added:true},{word:"XON",added:false}],
+    [{word:"XEN",added:true},{word:"XEN",added:true}],
     [{word:"XEN",added:true},{word:"XON",added:"true"}],
   ]) {
     const scored = {...initial,match:tournament.recordRound(initial.match,{type:"letters",points:[3,3],
@@ -586,4 +592,102 @@ test("a newly bundled spelling does not bypass learning-history shape or duplica
     assert.deepEqual(game.state().match.scores,[0,0]);
     assert.deepEqual(game.state().acceptedWordsEn,["XEN"]);
   }
+});
+
+
+test("restored tied result resumes the tournament and Enter leads to a tiebreak", () => {
+  const match = tournament.recordRound(tournament.recordRound(tournament.createMatch(["A", "B"], "short"),
+    {type:"letters", points:[3,3]}), {type:"numbers", points:[5,5]});
+  const round = {type:"numbers",phase:"reveal",numbers:[2,3],target:5,answers:["2+3","2+3"],
+    results:[{ok:true,value:5},{ok:true,value:5}],points:[5,5],recorded:true};
+  const bracket = tournament.createBracket(["A","B","C","D"]);
+  const matchRef = {round:0,match:0,teams:[0,1]};
+  const game = setupBrowser({view:"result",match,round,bracket,matchRef,settings:{language:"en",sound:false}});
+  assert.doesNotMatch(game.app.innerHTML,/winner-banner/);
+  assert.match(game.app.innerHTML,/Tie! One more numbers round/);
+  game.click("finish-match"); // even a stale finish action cannot discard an undecided match
+  assert.deepEqual(game.state().match,match);
+  game.key("Enter");
+  assert.equal(game.state().view,"match");
+  assert.deepEqual(game.state().matchRef,matchRef);
+  assert.deepEqual(game.state().match.history,match.history);
+  assert.equal(game.state().bracket.rounds[0][0].winner,null);
+  assert.equal(game.state().round.type,"numbers");
+  assert.equal(game.state().round.phase,"choose");
+  const decided = setupBrowser({view:"result",match:{...match,scores:[9,8]},round,bracket,matchRef});
+  decided.key("Enter");
+  assert.equal(decided.state().bracket.rounds[0][0].winner,0);
+  assert.equal(decided.state().match,null);
+});
+
+test("editing one checked word keeps the other ruling visible and rechecks the edited word", () => {
+  const game=setupBrowser(judgeRound(["XON","XEN"]));
+  game.click("check");
+  game.click("override",{team:"0",value:"accept"});
+  game.click("override",{team:"1",value:"accept-once"});
+  game.click("backspace",{team:"1"});
+  assert.deepEqual(game.state().round.overrides,["accept",null]);
+  assert.equal(game.state().round.results[1].word,"XE");
+  assert.match(game.app.innerHTML,/✓ Accept and remember/);
+  game.click("reveal");
+  assert.deepEqual(game.state().acceptedWordsEn,["XON"]);
+});
+
+test("pending numbers results are revalidated on reload and errors follow current UI rather than round rules", () => {
+  const game=setupBrowser({view:"match", settings:{language:"el",sound:false,scoring:"own"},
+    match:tournament.createMatch(["A","B"],"free"), round:{type:"numbers",phase:"answers",numbers:[2,3,4,5],
+      target:5,answers:["99","2+3"],results:[{ok:true,value:5},{ok:true,value:5}],recorded:false,
+      settings:{language:"el",scoring:"own",secondsNumbers:90}}});
+  assert.match(game.app.innerHTML,/ΑΚΥΡΗ πράξη/);
+  game.click("open-settings");
+  game.submit("settings-form",settingsForm(game.state().settings,{language:"en",scoring:"classic",secondsNumbers:10}));
+  assert.match(game.app.innerHTML,/INVALID calculation/);
+  assert.equal(game.state().round.settings.language,"el");
+  assert.equal(game.state().round.settings.secondsNumbers,90);
+  assert.equal(game.state().round.settings.scoring,"own");
+  game.click("reveal");
+  assert.equal(game.state().match.scores[0],0);
+  assert.ok(game.state().match.scores[1]>0);
+});
+
+test("settings validation has a persistent accessible live region and clears on close or save", () => {
+  assert.match(index, /id="settings-status"[^>]*role="alert"/);
+  const game=setupBrowser({view:"home",settings:{language:"en",sound:false}});
+  game.click("open-settings");
+  const invalid=settingsForm(game.state().settings,{letterCount:6,minVowels:4,minConsonants:4});
+  game.submit("settings-form",invalid);
+  assert.match(game.settingsStatus.textContent,/Minimum vowels and consonants exceed/);
+  assert.match(game.app.innerHTML,/id="settings-error"/);
+  game.submit("settings-form",settingsForm(game.state().settings,{targetMin:500,targetMax:100}));
+  assert.match(game.settingsStatus.textContent,/lower target must be less/);
+  game.click("close-modal");
+  assert.equal(game.settingsStatus.textContent,"");
+  game.click("open-settings");
+  game.submit("settings-form",invalid);
+  game.submit("settings-form",settingsForm(game.state().settings));
+  assert.equal(game.settingsStatus.textContent,"");
+});
+
+test("corrupt saved settings fall back to playable ranges and compatible minima", () => {
+  const game=setupBrowser({view:"match",settings:{language:"en",sound:false,letterCount:6,minVowels:6,minConsonants:7,
+    secondsLetters:0,secondsNumbers:-1,targetMin:700,targetMax:100,bestWords:0,numberCount:99,maxOperations:0},
+    match:tournament.createMatch(["A","B"],"short"), round:{type:"letters",phase:"pick",tiles:[],answers:["",""]}});
+  game.click("vowel");
+  const {settings,round}=game.state();
+  assert.equal(round.tiles.length,1);
+  assert.equal(settings.letterCount,6);
+  assert.ok(settings.minVowels+settings.minConsonants<=6);
+  assert.ok(settings.targetMin<settings.targetMax);
+  assert.ok(settings.secondsLetters>=10 && settings.secondsNumbers>=10 && settings.bestWords>=1);
+  assert.ok(settings.numberCount>=4 && settings.numberCount<=6 && settings.maxOperations>=1);
+});
+
+
+test("legacy hidden rulings are made visible before scoring on reload", () => {
+  const initial=judgeRound(["XON","XEN"]);
+  initial.round.overrides=["accept",null];
+  const game=setupBrowser(initial);
+  assert.match(game.app.innerHTML,/✓ Accept and remember/);
+  game.click("reveal");
+  assert.deepEqual(game.state().acceptedWordsEn,["XON"]);
 });

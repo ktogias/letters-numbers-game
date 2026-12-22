@@ -48,7 +48,8 @@ x-project-knowledge:
      The judge resolves ambiguous entries and omissions; lists and filters
      are not exhaustive, and homographs can require contextual judgement.
 5. The judge can accept a formable word missing from the list or reject a
-   listed answer. An answer edit clears its provisional ruling. The judge
+   listed answer. An answer edit clears its provisional ruling, while an
+   already checked other team’s ruling remains visible and independent. The judge
    explicitly chooses whether to accept an unlisted answer once or remember
    it for later rounds. Remembered approvals take effect on scoring, separately
    for each language and proper-name policy. A learned approval may explicitly
@@ -56,7 +57,8 @@ x-project-knowledge:
    Undo restores only actual learned-approval changes made by the undone round;
    a spelling since included in a bundled list is not re-learned and does not
    prevent other valid changes from being reversed. Old history without that
-   metadata is not inferred; malformed records are not applied. Approval in either
+   metadata is not inferred; malformed records are not applied, and the undo
+   confirmation warns when they cannot be verified. Approval in either
    mode never automatically admits an unlisted answer in the other mode.
    A form listed only as a proper name is rejected by default in standard mode;
    the judge may explicitly accept its ordinary meaning for this round only.
