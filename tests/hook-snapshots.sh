@@ -11,10 +11,14 @@ git config core.hooksPath /dev/null
 git config user.name 'Hook Test'
 git config user.email 'hook-test@example.invalid'
 mkdir -p ci .githooks
+export HOOK_TEST_LOG="$fixture/verification.log"
 cp "$root"/.githooks/{pre-commit,pre-push,verify-snapshot} .githooks/
 cat > ci/verify <<'VERIFY'
 #!/bin/sh
 set -eu
+# Verify stdin isolation: any ref line here is a failure, not evidence.
+if read -r ignored; then exit 3; fi
+printf 'checked\n' >> "$HOOK_TEST_LOG"
 [ "$1" = fast ] && [ "$LNG_VERIFY_USE_CACHED_IMAGE" = 1 ] && [ "$(cat verdict)" = pass ]
 VERIFY
 chmod +x ci/verify
@@ -42,4 +46,23 @@ if printf 'refs/heads/good %s refs/heads/good %s\nrefs/heads/bad %s refs/heads/b
   echo 'bad outgoing snapshot passed' >&2; exit 1
 fi
 printf '(delete) %s refs/heads/gone %s\n' "$zero" "$fail" | .githooks/pre-push
-echo 'PASS: staged snapshots, outgoing revisions, multiple refs and deletion'
+# Multiple refs (including annotated tags) to one commit run once.
+git tag -a -m test-tag test-tag "$pass"
+tag=$(git rev-parse test-tag)
+: > "$HOOK_TEST_LOG"
+printf 'refs/heads/good %s refs/heads/good %s\nrefs/tags/test-tag %s refs/tags/test-tag %s\n' "$pass" "$zero" "$tag" "$zero" | .githooks/pre-push
+[[ $(wc -l < "$HOOK_TEST_LOG") -eq 1 ]]
+# The helper cleans the temporary archive when interrupted on a slow verify.
+mkdir "$fixture/snapshots"
+cat > ci/verify <<'VERIFY'
+#!/bin/sh
+printf started > "$HOOK_TEST_LOG"
+sleep 30
+VERIFY
+git add ci/verify
+: > "$HOOK_TEST_LOG"
+status=0
+TMPDIR="$fixture/snapshots" timeout --kill-after=2s 1s bash .githooks/verify-snapshot commit || status=$?
+[[ $status -eq 124 && $(cat "$HOOK_TEST_LOG") = started ]]
+[[ -z $(find "$fixture/snapshots" -mindepth 1 -maxdepth 1 -print -quit) ]]
+echo 'PASS: staged snapshots, outgoing revisions, multiple refs, deduplication, stdin isolation, deletion and timed cleanup'

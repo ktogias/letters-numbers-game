@@ -74,6 +74,7 @@ container=$(docker create \
   --platform linux/amd64 \
   --env LNG_VERIFY_IN_RUNTIME=1 \
   --network none \
+  --init \
   --read-only \
   --tmpfs /tmp \
   --user "$(id -u):$(id -g)" \

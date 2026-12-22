@@ -93,7 +93,7 @@ test("the offline reveal scores answers and filters suggestions on new and resto
 });
 
 function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.stringify(initial) },
-    dictionaryUpdate = {} } = {}) {
+    dictionaryUpdate = {}, drawFailure = false } = {}) {
   const handlers = {};
   const app = {
     innerHTML: "",
@@ -102,10 +102,13 @@ function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.
   };
   const notice = { textContent: "", hidden: true };
   const settingsStatus = { textContent: "" };
+  const setupStatus = { textContent: "" };
+  const drawStatus = { textContent: "" };
+  const callbacks = [];
   const globals = {
     document: {
       title: "Γράμματα & Αριθμοί",
-      getElementById: (id) => id === "app" ? app : id === "save-notice" ? notice : id === "settings-status" ? settingsStatus : null,
+      getElementById: (id) => id === "app" ? app : id === "save-notice" ? notice : id === "settings-status" ? settingsStatus : id === "setup-status" ? setupStatus : id === "draw-status" ? drawStatus : null,
       addEventListener(name, handler) { handlers[name] = handler; },
     },
     localStorage: {
@@ -116,6 +119,7 @@ function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.
       },
     },
     confirm,
+    setTimeout(callback) { callbacks.push(callback); },
     FormData: class {
       constructor(form) { this.values = form.values; }
       get(key) { return this.values[key] ?? null; }
@@ -128,13 +132,17 @@ function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.
     // Simulate a later release's bundled dictionary immediately before app initialization.
     if (script === scripts.at(-1)) {
       for (const [key, words] of Object.entries(dictionaryUpdate)) globals.LNG[key] += "\n" + words;
+      if (drawFailure) globals.LNG.numbers = { ...globals.LNG.numbers, createRound() {
+        throw Object.assign(new Error("Αδύνατος στόχος"), { messageEn: "No reachable target" });
+      } };
     }
     script.runInContext(context);
   }
   return {
     app,
     notice,
-    settingsStatus,
+    settingsStatus, setupStatus, drawStatus,
+    flushCallbacks() { while (callbacks.length) callbacks.shift()(); },
     key(key) { handlers.keydown({ key, target: { tagName: "BODY" }, preventDefault() {} }); },
     document: globals.document,
     state: () => JSON.parse(storage.value),
@@ -706,5 +714,43 @@ test("restored tile attribute injection is rejected before rendering", () => {
     assert.match(game.app.innerHTML, /<main class="home">/);
     game.click("open-help");
     assert.equal(game.state().round, null);
+  }
+});
+
+
+test("tournament validation is announced and linked to fields, then clears on success", () => {
+  assert.match(index, /id="setup-status"[^>]+role="alert"/);
+  const game = setupBrowser({ view: "setup-tournament", settings: { language: "en" } });
+  const fields = { team: ["Only One", ""], headStart: [0,0], matchFormat: "standard", finalFormat: "final" };
+  game.submit("tournament-form", fields);
+  assert.match(game.setupStatus.textContent, /At least two teams/);
+  assert.match(game.app.innerHTML, /name="team" aria-describedby="setup-error"/);
+  assert.match(game.app.innerHTML, /id="setup-error"/);
+  game.submit("tournament-form", { ...fields, team: ["One", "Two"] });
+  assert.equal(game.setupStatus.textContent, "");
+  assert.equal(game.state().view, "bracket");
+});
+
+test("numbers draw failure is announced and linked to retry controls on every attempt", () => {
+  assert.match(index, /id="draw-status"[^>]+role="alert"/);
+  const game = setupBrowser({ view: "match", settings: { language: "en" },
+    match: tournament.createMatch(["A", "B"], "short"),
+    round: { type: "numbers", phase: "choose", numbers: [], target: null, answers: ["", ""] } }, { drawFailure: true });
+  for (let attempt = 0; attempt < 2; attempt++) {
+    game.click("large", { count: "0" });
+    assert.equal(game.drawStatus.textContent, "");
+    game.flushCallbacks();
+    assert.equal(game.drawStatus.textContent, "No reachable target");
+    assert.match(game.app.innerHTML, /data-action="large"[^>]+aria-describedby="draw-error"/);
+  }
+});
+
+test("scoreboard chooser label is true localized text", () => {
+  for (const language of ["el", "en"]) {
+    const game = setupBrowser({ view: "match", settings: { language },
+      match: tournament.createMatch(["A", "B"], "short"),
+      round: { type: "numbers", phase: "choose", numbers: [], target: null, answers: ["", ""] } });
+    assert.match(game.app.innerHTML, language === "en" ? /class="chooser-note"> • chooses/ : /class="chooser-note"> • διαλέγει/);
+    assert.equal((game.app.innerHTML.match(/class="chooser-note"/g) || []).length, 1);
   }
 });

@@ -51,6 +51,12 @@ commands.
   archive of the staged tree; pre-push verifies each outgoing commit snapshot
   (deletions have no snapshot). Neither uses unstaged files as evidence.
   Run `bash tests/hook-snapshots.sh` on a Git host to verify these boundaries;
-  centralized candidate checks remain authoritative.
+  centralized candidate checks remain authoritative. Hooks require GNU timeout
+  (or gtimeout), Git, Docker and a cached runtime; once enabled they block on
+  test failure, timeout or missing tooling. Multiple refs at the same commit
+  are checked once; tags not pointing to commits are explicitly skipped.
+  This is an archive of the project tree, not submodule contents, and the
+  candidate-owned verifier runs on the trusted developer host. Do not execute
+  hooks for untrusted candidate scripts. Abrupt SIGKILL cannot guarantee cleanup.
 - Updating Node.js means a reviewed change to the manifest and the GitHub
   variable `PROJECT_VERIFICATION_IMAGE` together.

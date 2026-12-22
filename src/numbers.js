@@ -104,6 +104,9 @@
           const rest = [];
           for (let k = 0; k < len; k += 1) if (k !== i && k !== j) rest.push(items[k]);
           const candidates = [];
+          // An operation yielding either input is dominated by that input:
+          // reuse it directly with fewer operations and no larger peak. Unused
+          // tiles are allowed, so pruning preserves every optimal solution.
           candidates.push(["+", va + vb]);
           if (vb !== 1) candidates.push(["*", va * vb]);
           if (va !== vb && va - vb !== vb) candidates.push(["-", va - vb]);

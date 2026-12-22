@@ -285,8 +285,7 @@ textarea {
   font-variant-numeric: tabular-nums;
 }
 
-.team.chooser .name::after {
-  content: " • διαλέγει";
+.team.chooser .chooser-note {
   font-size: 0.6em;
   color: var(--accent);
   font-weight: 600;

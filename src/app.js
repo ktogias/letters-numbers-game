@@ -505,6 +505,8 @@
     if (!Number.isInteger(count) || count < 0 || count > Math.min(numbers.LARGE.length, roundSettings().numberCount)) return;
     update((s) => {
       s.round.phase = "working";
+      delete s.round.error;
+      delete s.round.errorEn;
       s.round.settings = { ...s.settings };
     });
     // Let the browser paint the "working" message before the search.
@@ -806,6 +808,12 @@
       const error = state.modal === "settings" ? state.settingsError || "" : "";
       if (settingsStatus.textContent !== error) settingsStatus.textContent = error;
     }
+    for (const [id, message] of [["setup-status", !modal && state.view === "setup-tournament" ? state.setupError || "" : ""],
+      ["draw-status", !modal && state.view === "match" && state.round?.type === T.NUMBERS && state.round.phase === "choose"
+        ? drawError(state.round) : ""]]) {
+      const region = document.getElementById(id);
+      if (region && region !== app && region.textContent !== message) region.textContent = message;
+    }
     const status = document.getElementById("answer-status");
     if (status && status !== app) {
       const results = !modal && state.view === "match" ? Array.from(app.querySelectorAll(".answer .verdict"))
@@ -858,10 +866,11 @@
   function renderSetupTournament() {
     const saved = state.setupTeams || [tr("Ε΄ – Ομάδα 1", "Grade 5 – Team 1"), tr("Ε΄ – Ομάδα 2", "Grade 5 – Team 2"), tr("Στ΄ – Ομάδα 1", "Grade 6 – Team 1"), tr("Στ΄ – Ομάδα 2", "Grade 6 – Team 2")];
     const savedHs = state.setupHeadStarts || [];
+    const described = state.setupError ? ' aria-describedby="setup-error"' : "";
     const rows = [];
     for (let i = 0; i < T.MAX_TEAMS; i += 1) {
-      rows.push(`<div class="team-row"><input name="team" value="${esc(saved[i] || "")}" placeholder="${tr("Ομάδα", "Team")} ${i + 1}" aria-label="${tr("Ομάδα", "Team")} ${i + 1}">
-        <input name="headStart" type="number" min="0" max="50" value="${Number(savedHs[i]) || 0}" aria-label="${tr("Αβάντζ ομάδας", "Team head start")} ${i + 1}" title="${tr("Αβάντζ (πόντοι εκκίνησης)", "Head start (starting points)")}"></div>`);
+      rows.push(`<div class="team-row"><input name="team"${described} value="${esc(saved[i] || "")}" placeholder="${tr("Ομάδα", "Team")} ${i + 1}" aria-label="${tr("Ομάδα", "Team")} ${i + 1}">
+        <input name="headStart"${described} type="number" min="0" max="50" value="${Number(savedHs[i]) || 0}" aria-label="${tr("Αβάντζ ομάδας", "Team head start")} ${i + 1}" title="${tr("Αβάντζ (πόντοι εκκίνησης)", "Head start (starting points)")}"></div>`);
     }
     return `
       <main class="setup">
@@ -879,10 +888,10 @@
             <select id="matchFormat" name="matchFormat">${formatOptions(state.setupMatchFormat || "standard")}</select></div>
           <div class="field"><label for="finalFormat">${tr("Τελικός", "Final")}</label>
             <select id="finalFormat" name="finalFormat">${formatOptions(state.setupFinalFormat || "final")}</select></div>
-          ${state.setupError ? `<p class="error-text">${esc(state.setupError)}</p>` : ""}
+          ${state.setupError ? `<p id="setup-error" class="error-text">${esc(state.setupError)}</p>` : ""}
           <div class="actions">
             <button type="button" data-action="go-home">${tr("Πίσω", "Back")}</button>
-            <button type="submit" class="primary">${tr("Δημιουργία ταμπλό", "Create bracket")}</button>
+            <button type="submit" class="primary"${described}>${tr("Δημιουργία ταμπλό", "Create bracket")}</button>
           </div>
         </form>
       </main>`;
@@ -972,10 +981,14 @@
       : "";
     return `
       <header class="topbar">
-        <div class="team a ${chooser === 0 ? "chooser" : ""}"><span class="name">${esc(names[0])}${headStartNote(match, 0)}</span><span class="score">${match.scores[0]}</span></div>
+        <div class="team a ${chooser === 0 ? "chooser" : ""}"><span class="name">${esc(names[0])}${headStartNote(match, 0)}${chooser === 0 ? chooserNote() : ""}</span><span class="score">${match.scores[0]}</span></div>
         <div class="round-info"><div class="stage">${esc(stage)}${progress}</div>${kind}</div>
-        <div class="team b ${chooser === 1 ? "chooser" : ""}"><span class="name">${esc(names[1])}${headStartNote(match, 1)}</span><span class="score">${match.scores[1]}</span></div>
+        <div class="team b ${chooser === 1 ? "chooser" : ""}"><span class="name">${esc(names[1])}${headStartNote(match, 1)}${chooser === 1 ? chooserNote() : ""}</span><span class="score">${match.scores[1]}</span></div>
       </header>`;
+  }
+
+  function chooserNote() {
+    return `<span class="chooser-note"> • ${tr("διαλέγει", "chooses")}</span>`;
   }
 
   function headStartNote(match, team) {
@@ -1120,6 +1133,10 @@
     return parts.join("");
   }
 
+  function drawError(round) {
+    return round.error ? tr(round.error, round.errorEn || "No reachable target found. Try another draw.") : "";
+  }
+
   function renderNumbersStage(round) {
     const match = state.match;
     const names = teamNames();
@@ -1133,9 +1150,9 @@
       } else {
         parts.push(`<div class="controls">${[0, 1, 2, 3, 4]
           .filter((k) => k <= maxLarge)
-          .map((k) => `<button class="big primary" data-action="large" data-count="${k}">${k}<kbd>${k}</kbd></button>`)
+          .map((k) => `<button class="big primary" data-action="large" data-count="${k}"${round.error ? ' aria-describedby="draw-error"' : ""}>${k}<kbd>${k}</kbd></button>`)
           .join("")}</div>`);
-        if (round.error) parts.push(`<p class="error-text">${esc(tr(round.error, round.errorEn || "No reachable target found. Try another draw."))}</p>`);
+        if (round.error) parts.push(`<p id="draw-error" class="error-text">${esc(drawError(round))}</p>`);
       }
       return parts.join("");
     }

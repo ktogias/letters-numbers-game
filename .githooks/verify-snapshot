@@ -10,17 +10,20 @@ trap 'exit 143' TERM
 verify() {
   snapshot=$(mktemp -d "${TMPDIR:-/tmp}/lng-hook.XXXXXXXX")
   git archive "$1" | tar -xf - -C "$snapshot"
-  (cd "$snapshot" && ./ci/verify fast)
+  (cd "$snapshot" && ./ci/verify fast </dev/null)
   cleanup
   snapshot=
 }
 case "$1" in
   commit) verify "$(git write-tree)" ;;
   push)
+    seen=
     while read -r local_ref oid remote_ref remote_oid; do
       # Deletion has no outgoing snapshot; annotated tags peel to commits.
       [[ "$oid" =~ ^0+$ ]] && continue
       if commit=$(git rev-parse --verify "$oid^{commit}" 2>/dev/null); then
+        case " $seen " in *" $commit "*) continue ;; esac
+        seen="$seen $commit"
         verify "$commit"
       else
         echo "SKIP: $local_ref does not refer to a commit" >&2

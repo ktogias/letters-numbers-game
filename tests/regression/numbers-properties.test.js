@@ -27,3 +27,31 @@ test("easy targets (at most two operations) exist for every large-number choice"
     }
   }
 });
+
+
+// Independent exhaustive reference without identity-result pruning.
+test("solver identity pruning retains every optimal reachable target", () => {
+  for (const tiles of [[6,3,9,2], [9,3,6,3], [1,1,2,2], [4,2,8,2], [5,5,1,10]]) {
+    const expected = new Map();
+    const visit = (pool) => {
+      for (const a of pool) {
+        if (a.v <= 2000) {
+          const old = expected.get(a.v);
+          if (!old || a.ops < old.ops || (a.ops === old.ops && a.peak < old.peak)) expected.set(a.v, a);
+        }
+      }
+      for (let i=0; i<pool.length; ++i) for (let j=i+1; j<pool.length; ++j) {
+        const [a,b] = [pool[i],pool[j]];
+        const values = [a.v+b.v,a.v*b.v,Math.abs(a.v-b.v),a.v/b.v,b.v/a.v];
+        const rest = pool.filter((_,k)=> k!==i && k!==j);
+        for (const v of values) if (v>0 && Number.isInteger(v)) {
+          visit([...rest,{ v,ops:a.ops+b.ops+1,peak:Math.max(a.peak,b.peak,v) }]);
+        }
+      }
+    };
+    visit(tiles.map(v=>({v,ops:0,peak:v})));
+    const actual = numbers.analyze(tiles);
+    assert.equal(actual.size, expected.size, String(tiles));
+    for (const [v,ref] of expected) assert.deepEqual([actual.get(v)?.operations,actual.get(v)?.peak], [ref.ops,ref.peak], `${tiles} -> ${v}`);
+  }
+});
