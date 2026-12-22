@@ -164,3 +164,13 @@ test("English draws, vowel constraints, alphabet and normalisation are independe
   const suggest = letters.createProjectorSuggestions({common:["apple", "cat", "άλογο"]}, dict, {language:"en"});
   assert.deepEqual(suggest(tiles).map((w)=>w.word), ["apple", "cat"]);
 });
+
+test("mode-specific judge approval can be reconsidered as an ordinary word; seeded names stay gated", () => {
+  const dict = createDictionary("CAT");
+  const names = createDictionary("LONDON");
+  names.accept("XON");
+  const opts = { language: "en", properNames: names };
+  assert.equal(letters.checkWord("XON", [..."XON"], dict, {...opts, allowProperNames:true}).accepted, true);
+  assert.equal(letters.checkWord("XON", [..."XON"], dict, opts).status, "dictionary");
+  assert.equal(letters.checkWord("LONDON", [..."LONDON"], dict, opts).status, "proper-name");
+});

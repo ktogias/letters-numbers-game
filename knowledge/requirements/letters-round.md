@@ -44,7 +44,9 @@ x-project-knowledge:
 5. The judge can accept a formable word missing from the list or reject a
    listed answer. An answer edit clears its provisional ruling. Accepted
    words are remembered for later rounds once scoring is revealed, separately
-   for each language and proper-name policy. A round already started retains
+   for each language and proper-name policy. An unlisted entry admitted in names
+   mode remains eligible for fresh adjudication in standard mode, but does not
+   gain automatic acceptance there. Known proper names stay excluded. A round already started retains
    both its language and policy when settings change. Legacy saves are Greek.
 6. Scoring (default "own"): every valid word scores one point per letter;
    using all letters doubles it. The classic alternative scores only the

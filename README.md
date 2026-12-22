@@ -47,7 +47,9 @@ list is not exhaustive: the judge can confirm eligible unlisted names when
 this option is enabled. Word-list filtering is heuristic; identical spellings
 used as both common words and proper names need human judgement. Names must
 still respect the drawn tiles. Judge-accepted entries are kept separately by
-language and name mode. Old saved games without language information are Greek.
+language and name mode. An unlisted form approved in names mode can be
+reconsidered by the judge in standard mode; its approval does not carry over.
+Old saved games without language information are Greek.
 
 Saving settings does not change the language or word rules of a round already
 started. Settings also control the number of tiles, countdowns, target range,

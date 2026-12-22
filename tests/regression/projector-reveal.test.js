@@ -395,8 +395,15 @@ test("English names mode, judge acceptance, reload and mode switch do not leak i
   next.round = {...next.round, phase:"answers", tiles:[..."LONDONABCX"], answers:["XON","CAB"], results:null, overrides:[null,null], recorded:false};
   const plain = setupBrowser(next);
   plain.click("check");
-  assert.notEqual(plain.state().round.results[0].status, "valid");
+  assert.equal(plain.state().round.results[0].status, "dictionary");
+  assert.match(plain.app.innerHTML, /Not found in the dictionary; the judge may accept it/);
   assert.equal(plain.state().round.results[1].status, "valid");
   plain.click("reveal");
   assert.deepEqual(plain.state().match.scores, [6, 6]);
+  const reconsidered = setupBrowser(next);
+  reconsidered.click("check");
+  reconsidered.click("override", {team:"0",value:"accept"});
+  reconsidered.click("reveal");
+  assert.deepEqual(reconsidered.state().match.scores, [9, 6]);
+  assert.ok(reconsidered.state().acceptedWordsEn.includes("XON"));
 });

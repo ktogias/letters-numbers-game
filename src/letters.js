@@ -158,10 +158,16 @@
       return { status: "letters", word, length: word.length };
     }
     if (dictionary && !dictionary.has(word)) {
-      if (properNames?.has(word)) {
+      if (properNames?.hasListed?.(word) ?? properNames?.has(word)) {
         return allowProperNames
           ? { status: "valid", word, length: word.length, properName: true }
           : { status: "proper-name", word, length: word.length };
+      }
+      // An unknown form admitted by a judge in names mode was not necessarily
+      // a name. Keep the approval mode-scoped, but let the judge reconsider it
+      // as an ordinary word when names are disabled.
+      if (allowProperNames && properNames?.has(word)) {
+        return { status: "valid", word, length: word.length, accepted: true };
       }
       return { status: "dictionary", word, length: word.length };
     }

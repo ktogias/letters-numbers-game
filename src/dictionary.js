@@ -28,6 +28,9 @@
       has(word) {
         return set.has(word) || extra.has(word);
       },
+      hasListed(word) {
+        return set.has(word);
+      },
       accept(word) {
         if (word && !set.has(word)) extra.add(word);
       },
