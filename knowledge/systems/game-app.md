@@ -27,6 +27,10 @@ x-project-knowledge:
       target: /decisions/0004-child-friendly-default-parameters.md
     - kind: verified-by
       target: /decisions/0005-pinned-runtimes-and-verification-route.md
+    - kind: governed-by
+      target: /decisions/0009-bilingual-primary-school-game.md
+    - kind: governed-by
+      target: /decisions/0010-optional-proper-names.md
 ---
 
 # Presenter game application

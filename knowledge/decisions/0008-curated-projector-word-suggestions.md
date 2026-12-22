@@ -67,6 +67,9 @@ dictionary and presenter rulings implement eligibility for player answers.
   group by length, with a Greek alphabetical tie-breaker. Give each less
   familiar entry a short, original explanation in Greek.
 
+The English-language extension preserves this principle with its own curated
+list; see [Decision 0009](0009-bilingual-primary-school-game.md).
+
 ## Consequences
 
 - Leave space empty when eligible entries run out. Derive proposals from the

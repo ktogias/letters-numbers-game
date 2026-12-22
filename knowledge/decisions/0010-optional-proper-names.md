@@ -1,0 +1,91 @@
+---
+type: Decision
+title: Optional proper names and isolated judge approvals
+description: Keep ordinary-word rules as default and add opt-in proper names with per-language curated lists, independent mode-specific approvals, and explicit fresh adjudication for unlisted words.
+status: draft
+generated:
+  by: openai/dot
+  at: "2026-12-22T11:38:00Z"
+x-project-knowledge:
+  id: lng.decision.0010-optional-proper-names
+  owners:
+    - human:ktogias
+  scope:
+    - letters round
+    - word eligibility
+    - saved state
+  relations:
+    - kind: governs
+      target: /requirements/letters-round.md
+    - kind: depends-on
+      target: /decisions/0003-greek-word-list-from-hunspell.md
+    - kind: depends-on
+      target: /decisions/0009-bilingual-primary-school-game.md
+---
+
+# Optional proper names and isolated judge approvals
+
+## Context
+
+On 2026-12-22 the owner requested an option to allow proper names, including
+people, cities, mountains and countries, in both languages. Existing Greek
+ordinary-word rules excluded proper names and let the judge adjudicate
+unlisted words. The new rules must preserve the default, fairness within a
+round and the teacher's authority. See [PR #1](https://github.com/ktogias/letters-numbers-game/pull/1).
+This record is draft; it does not claim human verification of every edge case.
+
+## Decision
+
+- Default the option off, including old started rounds. Enable it explicitly
+  before drawing tiles. Preserve it for an active draw, independent of later
+  Settings changes and across reload.
+- Maintain separate, non-exhaustive [Greek](../../data/proper-names-el.js) and
+  [English](../../data/proper-names-en.js) curated name lists. They add eligible
+  proper names only in the enabled mode. Ordinary dictionary words remain
+  eligible; homographs and omitted names need judge judgement. Do not treat
+  mere capitalisation or absence from a dictionary as proof of proper-name
+  status. Existing alphabet, tile multiplicity and length scoring rules apply.
+- A judge may accept an otherwise formable unlisted word. Store approvals
+  separately by language and by whether names were enabled. An unknown
+  word accepted in names mode must never become automatically eligible in
+  standard mode. However, an approval in names mode is not proof that the
+  word is a proper name: expose it as an unlisted answer eligible for fresh
+  adjudication in standard mode. Curated names that are not common-word
+  homographs remain blocked in standard mode.
+- Curated automatic projector suggestions remain ordinary-word educational
+  lists; proper names do not enter those lists through judge approval.
+- Persist only the existing local browser game state, not pupil records or
+  remotely shared lists. Score historical rounds from their recorded results.
+
+## Alternatives considered
+
+- Always allow names: rejected; changes the established default rules.
+- Merge name data and learned approvals into the main dictionary: rejected;
+  names approved in one mode or language could silently leak into another.
+- Treat every word accepted while names are enabled as a permanently
+  classified proper name: rejected; an ordinary word omitted from the source
+  dictionary could never be reconsidered. The implementation separates listed
+  proper names from mode-specific approvals, addressing the
+  [CodeAnt finding](https://github.com/ktogias/letters-numbers-game/pull/1#discussion_r5016076973).
+- Require a comprehensive proper-name database or infer from capitalisation:
+  rejected; finite tile combinations, normalisation and homographs make those
+  unsuitable as sole authorities. Retain the human judge.
+
+## Consequences
+
+The option enriches the vocabulary activity without changing default play.
+Known names and unknown manually accepted forms have distinct semantics.
+A judge may need to adjudicate an unknown ordinary word again in standard
+mode. Revisit the policy if teachers need explicit ordinary/proper-name
+classification on approval or a larger curated geography/name list.
+
+## Verification
+
+The [unit tests](../../tests/unit/greek-letters.test.js) cover known names,
+common-word homographs, tile and alphabet rules, and fresh adjudication.
+The [entry-point regressions](../../tests/regression/projector-reveal.test.js)
+cover legacy names-off behavior, enabled acceptance, reload, disabled next
+round and preserved past scores; the [data tests](../../tests/regression/wordlist-en.test.js)
+cover both proper-name lists. The fdcd826 candidate passed 71 regression and
+45 fast tests in the pinned runtime. Passing tests do not alone establish
+owner approval or the completeness of a dictionary.

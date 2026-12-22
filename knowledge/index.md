@@ -23,6 +23,8 @@ Canonical project knowledge for the primary-school letters-and-numbers game. Eve
   - [0006 Younger grades and mixed-grade matches](decisions/0006-younger-grades-and-mixed-grade-matches.md)
   - [0007 GitHub repository settings](decisions/0007-github-repository-settings.md)
   - [0008 Curated projector word suggestions](decisions/0008-curated-projector-word-suggestions.md)
+  - [0009 Bilingual game and primary-school documentation](decisions/0009-bilingual-primary-school-game.md)
+  - [0010 Optional proper names and isolated judge approvals](decisions/0010-optional-proper-names.md)
 - Sources
   - [Greek Wikipedia article](sources/wikipedia-grammata-kai-arithmoi.md) - Starting point; a stub with no rules.
   - [Setup research report](sources/setup-research-report.md) - Deep research on rules, ages, event design and Greek word games.

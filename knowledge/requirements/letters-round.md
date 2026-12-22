@@ -17,6 +17,10 @@ x-project-knowledge:
       target: /decisions/0004-child-friendly-default-parameters.md
     - kind: governed-by
       target: /decisions/0008-curated-projector-word-suggestions.md
+    - kind: governed-by
+      target: /decisions/0009-bilingual-primary-school-game.md
+    - kind: governed-by
+      target: /decisions/0010-optional-proper-names.md
 ---
 
 # Letters round

@@ -13,6 +13,8 @@ x-project-knowledge:
   relations:
     - kind: derived-from
       target: /sources/setup-research-report.md
+    - kind: governed-by
+      target: /decisions/0009-bilingual-primary-school-game.md
 ---
 
 # Projector display and operation

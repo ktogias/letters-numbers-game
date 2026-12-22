@@ -23,6 +23,8 @@ x-project-knowledge:
       target: /requirements/event-and-audience.md
     - kind: derived-from
       target: /sources/wikipedia-grammata-kai-arithmoi.md
+    - kind: governed-by
+      target: /decisions/0009-bilingual-primary-school-game.md
 ---
 
 # Γράμματα & Αριθμοί
