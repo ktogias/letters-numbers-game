@@ -59,7 +59,10 @@ This record is draft; it does not claim human verification of every edge case.
   A plain rejection is contextual; it does not change the learned list.
   Persist only actual membership changes on scoring and reverse the last
   round’s recorded changes on undo, in its original language and mode.
-  Do not retroactively infer older changes from historical scores.
+  Do not retroactively infer older changes from historical scores. If a later
+  dictionary build includes a previously learned spelling, preserve the bundled
+  eligibility rule and undo the other valid recorded membership changes.
+  Validate the entire recorded change set before applying any reversal.
 - Curated automatic projector suggestions remain ordinary-word educational
   lists; proper names do not enter those lists through judge approval.
 - Persist only the existing local browser game state, not pupil records or

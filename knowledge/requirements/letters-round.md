@@ -54,7 +54,9 @@ x-project-knowledge:
    for each language and proper-name policy. A learned approval may explicitly
    be rejected and forgotten on scoring, without affecting the base lists.
    Undo restores only actual learned-approval changes made by the undone round;
-   old history without that metadata is not inferred. Approval in either
+   a spelling since included in a bundled list is not re-learned and does not
+   prevent other valid changes from being reversed. Old history without that
+   metadata is not inferred; malformed records are not applied. Approval in either
    mode never automatically admits an unlisted answer in the other mode.
    A form listed only as a proper name is rejected by default in standard mode;
    the judge may explicitly accept its ordinary meaning for this round only.

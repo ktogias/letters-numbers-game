@@ -54,9 +54,11 @@ ASCII hyphen (`-`) are ignored in both languages and do not consume tiles;
 other punctuation is invalid. English uses unaccented A–Z letters.
 
 For a formable word absent from the lists, the judge can choose **Accept
-this round only** or **Accept and remember**. Approvals are remembered when the round is scored and are
-separate by language and name mode: approval in either mode does not carry
-over to the other. **Reject** affects only the current answer. For an entry
+this round only** or **Accept and remember**. Only **Accept and remember**
+adds an approval to the saved list when the round is scored. Round-only and
+ordinary-sense approvals are never added to it. Remembered approvals are
+separate by language and name mode: neither mode inherits the other's
+approvals. **Reject** affects only the current answer. For an entry
 remembered in the current language and name mode, **Reject and forget**
 also removes that approval when the round is scored. Undoing the last round
 reverses that round’s recorded changes to remembered approvals as well as

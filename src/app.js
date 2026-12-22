@@ -616,20 +616,21 @@
     if (!alphabet.test(detail.tiles) || detail.tiles.length > 10) return;
     const dict = (allowProperNames ? names : dictionaries)[language];
     const seen = new Set();
-    // Reject malformed or inconsistent metadata as a whole; never infer or
-    // mutate a bundled word or a name-list spelling from a corrupted save.
+    const isBundled = (word) => dictionaries[language].hasListed(word) || names[language].hasListed(word);
+    // Reject malformed or inconsistent metadata as a whole. A dictionary
+    // update may promote a learned word into a bundled list: validate its
+    // history too, but do not require the old learned membership to survive.
     for (const change of changes) {
       if (!isObject(change) || !string(change.word) || !alphabet.test(change.word) ||
           change.word.length > 10 || typeof change.added !== "boolean" ||
           seen.has(change.word) || !detail.words.includes(change.word) ||
           !letters.canForm(change.word, [...detail.tiles]) ||
-          dictionaries[language].hasListed(change.word) || names[language].hasListed(change.word) ||
-          dict.has(change.word) !== change.added) return;
+          (!isBundled(change.word) && dict.has(change.word) !== change.added)) return;
       seen.add(change.word);
     }
     for (const { word, added } of changes) {
-      if (added) dict.reject(word);
-      else dict.accept(word);
+      if (added) dict.reject(word); // deletes only learned extras, never a bundled word
+      else if (!isBundled(word)) dict.accept(word);
     }
   }
 

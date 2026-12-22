@@ -92,7 +92,8 @@ test("the offline reveal scores answers and filters suggestions on new and resto
   assert.match(app.innerHTML, /Δεν υπάρχει πρόταση για αυτά τα γράμματα/);
 });
 
-function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.stringify(initial) } } = {}) {
+function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.stringify(initial) },
+    dictionaryUpdate = {} } = {}) {
   const handlers = {};
   const app = {
     innerHTML: "",
@@ -122,7 +123,13 @@ function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.
   };
   globals.window = globals;
   const context = vm.createContext(globals);
-  for (const script of scripts) script.runInContext(context);
+  for (const script of scripts) {
+    // Simulate a later release's bundled dictionary immediately before app initialization.
+    if (script === scripts.at(-1)) {
+      for (const [key, words] of Object.entries(dictionaryUpdate)) globals.LNG[key] += "\n" + words;
+    }
+    script.runInContext(context);
+  }
   return {
     app,
     notice,
@@ -532,5 +539,51 @@ test("undo ignores legacy or malformed learning metadata rather than guessing di
     game.click("undo");
     assert.deepEqual(game.state().match.scores,[0,0]);
     assert.deepEqual(game.state().acceptedWordsEn,["XON","XEN"]);
+  }
+});
+
+
+test("undo reverses unaffected learning after a later dictionary release promotes a learned word", () => {
+  const initial = judgeRound(["XON", "XEN"], false, {acceptedWordsEn:["XEN"]});
+  const game = setupBrowser(initial);
+  game.click("check");
+  game.click("override", {team:"0",value:"accept"});
+  game.click("override", {team:"1",value:"reject-forget"});
+  game.click("reveal");
+  const scored = game.state();
+  assert.deepEqual(scored.match.scores,[3,0]);
+  assert.deepEqual(scored.acceptedWordsEn,["XON"]);
+  assert.deepEqual(scored.match.history.at(-1).detail.learning.changes,[{word:"XON",added:true},{word:"XEN",added:false}]);
+  for (const [key, expected] of [["wordsEn","valid"],["properNamesEn","proper-name"]]) {
+    const restored = setupBrowser(scored,{confirm:()=>true,dictionaryUpdate:{[key]:"XON"}});
+    restored.click("undo");
+    const after = restored.state();
+    assert.deepEqual(after.match.scores,[0,0]);
+    assert.deepEqual(after.acceptedWordsEn,["XEN"]);
+    const next = setupBrowser({...initial,match:after.match,acceptedWordsEn:after.acceptedWordsEn},
+      {dictionaryUpdate:{[key]:"XON"}});
+    next.click("check");
+    assert.equal(next.state().round.results[0].status,expected);
+    assert.equal(next.state().round.results[1].status,"valid");
+  }
+  // If the forgotten word itself is now bundled, do not restore an extra.
+  const restored = setupBrowser(scored,{confirm:()=>true,dictionaryUpdate:{wordsEn:"XEN"}});
+  restored.click("undo");
+  assert.deepEqual(restored.state().match.scores,[0,0]);
+  assert.deepEqual(restored.state().acceptedWordsEn,[]);
+});
+
+test("a newly bundled spelling does not bypass learning-history shape or duplicate validation", () => {
+  const initial = judgeRound(["XON","XEN"],false,{acceptedWordsEn:["XEN"]});
+  for (const changes of [
+    [{word:"XON",added:true},{word:"XON",added:false}],
+    [{word:"XEN",added:true},{word:"XON",added:"true"}],
+  ]) {
+    const scored = {...initial,match:tournament.recordRound(initial.match,{type:"letters",points:[3,3],
+      detail:{tiles:"XONXENABC",words:["XON","XEN"],learning:{language:"en",allowProperNames:false,changes}}})};
+    const game = setupBrowser(scored,{confirm:()=>true,dictionaryUpdate:{properNamesEn:"XON"}});
+    game.click("undo");
+    assert.deepEqual(game.state().match.scores,[0,0]);
+    assert.deepEqual(game.state().acceptedWordsEn,["XEN"]);
   }
 });
