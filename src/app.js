@@ -131,9 +131,9 @@
 
   function normaliseSettings(saved, defaults = DEFAULT_SETTINGS) {
     const settings = { ...defaults };
-    if (!isObject(saved)) return settings;
+    const source = isObject(saved) ? saved : {};
     for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
-      const candidate = saved[key];
+      const candidate = source[key];
       if (key === "language" && !["el", "en"].includes(candidate)) continue;
       if (key === "scoring" && !["own", "classic"].includes(candidate)) continue;
       if (Object.hasOwn(NUMBER_SETTINGS_RANGES, key) && !validNumberSetting(key, candidate)) continue;
@@ -149,7 +149,7 @@
       settings.targetMin = defaults.targetMin;
       settings.targetMax = defaults.targetMax;
     }
-    if (saved.titleIsCustom === true) settings.titleIsCustom = true;
+    if (source.titleIsCustom === true) settings.titleIsCustom = true;
     return settings;
   }
 
@@ -326,7 +326,7 @@
         delete round.settings;
       }
       if (round && !round.settings && (round.tiles?.length || round.numbers?.length)) {
-        round.settings = { ...s.settings, language: "el", allowProperNames: false, classroomFilter: true, ...drawnCount };
+        round.settings = normaliseSettings({}, { ...s.settings, language: "el", allowProperNames: false, classroomFilter: true, ...drawnCount });
       }
       return s;
     } catch (err) {
@@ -1377,7 +1377,7 @@
             <button class="op" data-action="backspace" data-team="${i}" aria-label="${tr("Σβήσιμο", "Delete")}">⌫</button></div>`;
           if (result !== undefined) verdict = numberVerdictHtml(result, round.target);
         }
-        const points = revealed ? `<div class="points">+${round.points[i]}</div>` : "";
+        const points = revealed ? `<span class="points">+${round.points[i]}</span>` : "";
         return `<section class="answer ${i === 1 ? "b" : ""} ${revealed ? "revealed" : ""}"><h2>${esc(names[i])}${points}</h2>${input}${keypad}${verdict}</section>`;
       })
       .join("")}</div>`;

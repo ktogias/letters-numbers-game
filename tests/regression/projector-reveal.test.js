@@ -1100,6 +1100,7 @@ test("a scored letters round with an incomplete result goes to recovery", () => 
     round: { type: "letters", phase: "reveal", tiles: [..."ΠΑΤΡΑΜΕ"], answers: ["ΠΑΤΡΑ", ""], recorded: true, points: [5, 0],
       results: [result, { status: "empty", word: "", length: 0 }], settings: { language: "el", letterCount: 7 } } }).app.innerHTML;
   assert.match(html(complete), /ΕΓΚΥΡΗ · ΠΑΤΡΑ · 5/);
+  assert.match(html(complete), /<h2>Α<span class="points">\+5<\/span><\/h2>/);
   for (const result of [{ status: "valid" }, { ...complete, length: "5" }, { ...complete, length: -1 }, { ...complete, length: 4 }, { ...complete, length: 6 }, { ...complete, status: "other" }])
     assert.match(html(result), /data-action="recover-save"/);
 });
@@ -1142,21 +1143,25 @@ test("saved number solution steps must be arithmetically correct, use available 
   const valid = setupBrowser({ view: "match", match, round: { ...round, solution: { steps: path } } });
   assert.equal(valid.notice.hidden, true);
   assert.match(valid.app.innerHTML, /5 × 4 = 20/);
-  for (const [label, steps] of [
+  for (const [label, steps, target = round.target] of [
     ["false arithmetic", [{ a: 2, op: "+", b: 3, result: 20 }]],
     ["unavailable operand", [{ a: 5, op: "*", b: 4, result: 20 }]],
-    ["reused tile", [{ a: 4, op: "+", b: 4, result: 8 }, { a: 8, op: "+", b: 2, result: 10 }, { a: 10, op: "*", b: 2, result: 20 }]],
-    ["reused intermediate", [{ a: 2, op: "+", b: 3, result: 5 }, { a: 5, op: "+", b: 5, result: 10 }, { a: 10, op: "*", b: 2, result: 20 }]],
-    ["fractional arithmetic", [{ a: 3, op: "/", b: 2, result: 1 }, { a: 1, op: "+", b: 4, result: 5 }, { a: 5, op: "*", b: 4, result: 20 }]],
+    ["reused tile", [{ a: 4, op: "+", b: 4, result: 8 }, { a: 8, op: "+", b: 2, result: 10 }, { a: 10, op: "*", b: 3, result: 30 }], 30],
+    ["reused intermediate", [{ a: 2, op: "+", b: 3, result: 5 }, { a: 5, op: "+", b: 5, result: 10 }, { a: 10, op: "*", b: 4, result: 40 }], 40],
+    ["fractional arithmetic", [{ a: 3, op: "/", b: 2, result: 1 }, { a: 1, op: "+", b: 4, result: 5 }, { a: 5, op: "*", b: 6, result: 30 }], 30],
     ["wrong final target", path.slice(0, 1)],
     ["false zero step", []],
   ]) {
-    const value = JSON.stringify({ view: "match", match, round: { ...round, solution: { steps } } });
+    const value = JSON.stringify({ view: "match", match, round: { ...round, target, solution: { steps } } });
     const storage = { value };
     const game = setupBrowser(null, { storage });
     assert.match(game.app.innerHTML, /data-action="recover-save"/, label);
     assert.equal(storage.value, value, label);
   }
+  const duplicates = setupBrowser({ view: "match", match, round: { ...round, numbers: [2, 3, 5, 4], target: 40,
+    solution: { steps: [{ a: 2, op: "+", b: 3, result: 5 }, { a: 5, op: "+", b: 5, result: 10 },
+      { a: 10, op: "*", b: 4, result: 40 }] } } });
+  assert.equal(duplicates.notice.hidden, true, "one drawn 5 and a distinct computed 5 can be used");
   const legacy = setupBrowser({ view: "match", match, round: { ...round, target: 6, solution: { steps: [] } } });
   assert.equal(legacy.notice.hidden, true);
   assert.match(legacy.app.innerHTML, /στόχος είναι ένας από τους αριθμούς/);
@@ -1181,4 +1186,22 @@ test("ruling buttons identify the team in their accessible names and numeric hel
     assert.match(game.app.innerHTML, new RegExp('<small id="' + name + '-help">'));
   }
   assert.doesNotMatch(game.app.innerHTML, /id="secondsLetters"[^>]*aria-describedby/);
+});
+
+test("legacy finished letter draws inherit feasible minima before Help and a second reload", () => {
+  const match = tournament.createMatch(["A", "B"], "free");
+  const settings = { language: "el", letterCount: 9, minVowels: 4, minConsonants: 4 };
+  for (const oldSettings of [undefined, null, {}, 0]) {
+    const round = { type: "letters", phase: "ready", tiles: [..."ΠΑΤΡΑΜΕ"], answers: ["", ""], settings: oldSettings };
+    const game = setupBrowser({ view: "match", match, settings, round });
+    game.click("open-help");
+    assert.match(game.app.innerHTML, /τουλάχιστον 3 φωνήεντα και 4 σύμφωνα/);
+    game.click("close-modal");
+    const saved = game.state().round.settings;
+    assert.equal(saved.letterCount, 7);
+    assert.ok(saved.minVowels + saved.minConsonants <= 7);
+    const reloaded = setupBrowser(game.state());
+    reloaded.click("open-help");
+    assert.match(reloaded.app.innerHTML, /τουλάχιστον 3 φωνήεντα και 4 σύμφωνα/);
+  }
 });
