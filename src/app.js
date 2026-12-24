@@ -32,6 +32,7 @@
     sound: true,
   });
 
+  const LETTER_STATUSES = ["empty", "valid", "letters", "dictionary", "proper-name", "not-greek", "inappropriate", "classroom-review", "rejected"];
   const NUMBER_SETTINGS_RANGES = Object.freeze({
     letterCount: [6, 10], minVowels: [1, 6], minConsonants: [1, 7], numberCount: [4, 6],
     secondsLetters: [10, 180], secondsNumbers: [10, 180], targetMin: [10, 999], targetMax: [20, 999],
@@ -207,6 +208,10 @@
     return validNumberSetting(key, count) ? drawn.length === count : drawn.length >= NUMBER_SETTINGS_RANGES[key][0];
   }
 
+  function validLetterResult(result) {
+    return result === null || (LETTER_STATUSES.includes(result.status) && string(result.word) && Number.isSafeInteger(result.length));
+  }
+
   function validSavedGame(saved) {
     const { match, bracket, round, matchRef } = saved;
     const listOf = (list, valid) => list == null || (Array.isArray(list) && list.every(valid));
@@ -232,6 +237,7 @@
         (round.phase === "reveal" && !pair(round.points, Number.isFinite))) return false;
     if (!drawMatchesPhase(round, saved.settings)) return false;
     if (round.type === T.LETTERS) return ["pick", "ready", "running", "answers", "reveal"].includes(round.phase) &&
+      (round.phase !== "reveal" || round.results == null || round.results.every(validLetterResult)) &&
       Array.isArray(round.tiles) && round.tiles.length <= 10 && round.tiles.every((tile) =>
       string(tile) && (round.settings?.language === "en" ? /^[A-Z]$/ : /^[Α-Ω]$/).test(tile)) && (round.overrides == null || pair(round.overrides, (v) =>
         v === null || ["accept", "accept-once", "accept-ordinary", "accept-classroom", "reject", "reject-forget"].includes(v)));
@@ -283,7 +289,10 @@
       }
       s.modal = null;
       const round = s.round;
-      if (round?.settings != null) round.settings = normaliseSettings(round.settings, { ...s.settings, language: "el", allowProperNames: false, classroomFilter: true });
+      // Older saves may lack the count. Take it from the finished draw, not from the current settings.
+      const drawnCount = !round || ["pick", "choose", "working"].includes(round.phase) ? {}
+        : round.type === T.LETTERS ? { letterCount: round.tiles.length } : { numberCount: round.numbers.length };
+      if (round?.settings != null) round.settings = normaliseSettings(round.settings, { ...s.settings, language: "el", allowProperNames: false, classroomFilter: true, ...drawnCount });
       if (round?.type === T.LETTERS) round.overrides ||= [null, null];
       if (round?.phase === "running" && !Number.isFinite(round.endsAt)) round.phase = "ready";
       if (round?.phase === "working") {
@@ -291,8 +300,7 @@
         delete round.settings;
       }
       if (round && !round.settings && (round.tiles?.length || round.numbers?.length)) {
-        round.settings = { ...s.settings, language: "el", allowProperNames: false, classroomFilter: true };
-        if (round.tiles?.length && round.phase !== "pick") round.settings.letterCount = round.tiles.length;
+        round.settings = { ...s.settings, language: "el", allowProperNames: false, classroomFilter: true, ...drawnCount };
       }
       return s;
     } catch (err) {
@@ -1430,8 +1438,8 @@
       parts.push(answerPanelsHtml(round));
       const steps = round.solution ? round.solution.steps : [];
       parts.push(`<section class="reveal"><div class="message">${tr("Μια λύση", "A solution")}</div>
-        <div class="solution">${steps.length
-          ? steps.map((s) => `<span>${s.a} ${opSymbol(s.op)} ${s.b} = ${s.result}</span>`).join("")
+        <div class="solution"${steps.length ? ' role="list"' : ""}>${steps.length
+          ? steps.map((s) => `<span role="listitem">${s.a} ${opSymbol(s.op)} ${s.b} = ${s.result}</span>`).join("")
           : tr("Ο στόχος είναι ένας από τους αριθμούς!", "The target is one of the numbers!")}</div></section>`);
       parts.push(nextControlsHtml());
     }

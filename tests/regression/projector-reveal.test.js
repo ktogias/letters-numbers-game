@@ -1036,7 +1036,7 @@ test("every screen has one first-level heading and key hints stay out of button 
     if (label === "match") game.click("next-letters");
     const html = game.app.innerHTML;
     assert.equal(html.match(/<h1[ >]/g)?.length, 1, label);
-    assert.doesNotMatch(html, /<kbd>[^<]*<\/kbd><\/button>/, label);
+    assert.doesNotMatch(html, /<kbd(?! aria-hidden="true">)[^>]*>[^<]*<\/kbd><\/button>/, label);
     if (label === "match") assert.match(html, /data-action="vowel"[^>]*>Φωνήεν<kbd aria-hidden="true">/);
   }
 });
@@ -1076,4 +1076,38 @@ test("headings step down one level and score buttons start with their visible te
   const buttons = [...game.app.innerHTML.matchAll(/data-action="adjust"[^>]*aria-label="([^"]*)">([^<]*)</g)];
   assert.equal(buttons.length, 4);
   for (const [, label, text] of buttons) assert.ok(label.startsWith(text), label);
+});
+
+test("an older round without a stored count survives a save and a second reload", () => {
+  const match = tournament.createMatch(["Α", "Β"], "free");
+  const lettersRound = { type: "letters", phase: "answers", tiles: [..."ΠΑΤΡΑΜΕΛ"], answers: ["ΜΕΛΑ", ""] };
+  const numbersRound = { type: "numbers", phase: "answers", numbers: [1, 2, 3, 4], target: 24, answers: ["4*3*2", ""] };
+  for (const round of [lettersRound, numbersRound]) for (const settings of [undefined, { language: "el" }]) {
+    const first = setupBrowser({ view: "match", match, round: { ...round, settings } });
+    first.click("check");
+    const saved = first.state();
+    assert.ok(saved.round.results, "the first load accepts the round and saves it");
+    const second = setupBrowser(saved);
+    assert.doesNotMatch(second.app.innerHTML, /data-action="recover-save"/, `${round.type}, settings: ${Boolean(settings)}`);
+    assert.match(second.app.innerHTML, /data-action="reveal"/);
+  }
+});
+
+test("a scored letters round with an incomplete result goes to recovery", () => {
+  const complete = { status: "valid", word: "ΠΑΤΡΑ", length: 5 };
+  const html = (result) => setupBrowser({ view: "match", match: tournament.createMatch(["Α", "Β"], "free"),
+    round: { type: "letters", phase: "reveal", tiles: [..."ΠΑΤΡΑΜΕ"], answers: ["ΠΑΤΡΑ", ""], recorded: true, points: [5, 0],
+      results: [result, { status: "empty", word: "", length: 0 }], settings: { language: "el", letterCount: 7 } } }).app.innerHTML;
+  assert.match(html(complete), /ΕΓΚΥΡΗ · ΠΑΤΡΑ · 5/);
+  for (const result of [{ status: "valid" }, { ...complete, length: "5" }, { ...complete, status: "other" }])
+    assert.match(html(result), /data-action="recover-save"/);
+});
+
+test("the solution is announced as a list of steps", () => {
+  const { app } = setupBrowser({ view: "match", match: tournament.createMatch(["Α", "Β"], "free"),
+    round: { type: "numbers", phase: "reveal", numbers: [2, 3, 4, 6], target: 20, answers: ["", ""], results: [null, null],
+      points: [0, 0], recorded: true, settings: { language: "el", numberCount: 4 },
+      solution: { steps: [{ a: 2, op: "+", b: 3, result: 5 }, { a: 5, op: "*", b: 4, result: 20 }] } } });
+  assert.match(app.innerHTML, /class="solution" role="list"/);
+  assert.equal(app.innerHTML.match(/<span role="listitem">/g).length, 2);
 });
