@@ -160,7 +160,7 @@ Split all players into two houses (for example, "Τάρανδοι" and "Χιον
 | 34–47 | **All-stars final**: the best squad from each house (or 4 volunteers per house) plays the app's standard match (2L + 1N) for a separate "champions" title |
 | 47–54 | Awards (house cup plus "best word" and "best calculation" awards) |
 | 54–60 | Buffer |
-Variant: drop the all-stars final and the audience round, and make each of the 6 relay rounds a short match (1L + 1N) between its two squads, so every squad plays both games (6 × about 7 min = 42 min).
+Variant: drop the all-stars final and the audience round, and let each pair of squads play one letters and one numbers game (6 × about 7 min = 42 min). In both versions run the whole relay as one free-play match between the two houses: starting a new match would reset the house scores.
 
 *3 classes (about 75 children, about 37 per house):* nine rounds with four per squad have 72 slots. To include 75 distinct volunteers in balanced houses of 37 and 38, use one five-player squad in the first house and two in the second, with four in the other squads. The same nine rounds × about 4.3 min ≈ 39 min, plus opening 5, awards 7 and buffer 9 = 60 min, with no all-stars final. If fewer children volunteer (for example 6 squads per house), use the 2-class timetable unchanged.
 
@@ -203,7 +203,7 @@ The five operational roles are host, computer operator, two judges (words and nu
 |---|---|---|
 | **Host (παρουσιαστής/-τρια)** | Confident teacher or parent, with a wireless mic | Follows a script with cue cards. Reads every letter, number and target aloud as it appears (this also helps the back rows and stage teams who cannot see the screen). Calls "3-2-1, πάνω!". Keeps comments warm and never mocks |
 | **Computer operator (χειριστής)** | Parent who rehearsed with the app | Draws letters and numbers, starts the clock, types each team's answer, applies the judge's ruling, shows scores, bracket and winner. Keeps a list of the next screens |
-| **Words judge (κριτής λέξεων), also head judge** | Teacher (ideally Greek language) | Checks the word against the pre-agreed dictionary or the app's word list. Final say on spelling and accents, and on every dispute after hearing the numbers judge |
+| **Words judge (κριτής λέξεων), also head judge** | Teacher (ideally Greek language) | Checks the word against the pre-agreed dictionary or the app's word list. Final say on spelling and meaning (accents and diaeresis do not affect validity), and on every dispute after hearing the numbers judge |
 | **Numbers judge (κριτής αριθμών)** | Teacher | Checks the locked written steps against the app's evaluation or a calculator. Confirms the distance to the target |
 | **Stage manager (υπεύθυνος σκηνής)** | Parent or teacher with a printed running order | Has the next team waiting at the steps before the current game ends. Hands out boards and markers. Handles relay swaps in 1 minute or less. Most important for Format B |
 | Timekeeper | The app (automatic clock), with the operator as backup | No separate person needed if the app plays sounds |

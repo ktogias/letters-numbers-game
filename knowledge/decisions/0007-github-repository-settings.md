@@ -4,8 +4,8 @@ title: GitHub repository settings
 description: Records the observed GitHub setup and the protection of main. The main ruleset is active as of 2026-12-24. Strict candidate checks compensate for the merge queue that a personal-account repository cannot use.
 status: draft
 generated:
-  by: claude/claude-opus-5-5
-  at: "2026-11-26T22:20:00Z"
+  by: claude/claude-opus-5-6
+  at: "2026-12-24T20:33:00Z"
 x-project-knowledge:
   id: lng.decision.0007-github-settings
   owners:

@@ -65,7 +65,7 @@ body {
   white-space: nowrap;
 }
 
-.title, .team .name, .answer h3, .answer-text, .bracket-team, .winner-banner .who, .stage-area > .message {
+.title, .team .name, .answer h2, .answer-text, .bracket-team, .winner-banner .who, .stage-area > .message {
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -511,7 +511,7 @@ textarea {
   border-top-color: var(--team-b);
 }
 
-.answer h3 {
+.answer h2 {
   margin: 0;
   font-size: 1.5rem;
   display: flex;
@@ -683,7 +683,8 @@ textarea {
   min-width: 15rem;
 }
 
-.bracket-round h3 {
+.bracket-round h2 {
+  font-size: 1.17em;
   text-align: center;
   color: var(--muted);
   margin: 0 0 0.5rem;

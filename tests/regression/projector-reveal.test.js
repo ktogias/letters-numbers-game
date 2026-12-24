@@ -85,7 +85,7 @@ test("the offline reveal scores answers and filters suggestions on new and resto
   assert.match(app.innerHTML, /δώρου<span/);
   assert.doesNotMatch(app.innerHTML, /ΠΟΡΔΟΥ|ΦΟΥΡΟΥ/);
 
-  after.round.tiles = [..."ΥΥΩΦΦΞΨ"];
+  after.round.tiles = [..."ΥΥΩΩΦΦΞΨΨ"];
   after.settings.title = "Τελικός του σχολείου";
   saved = JSON.stringify(after);
   assert.equal(openGame().title, "Τελικός του σχολείου");
@@ -421,7 +421,7 @@ test("English names mode, judge acceptance, reload and mode switch do not leak i
   restored.click("vowel");
   const next = restored.state();
   assert.equal(next.round.settings.allowProperNames, false);
-  next.round = {...next.round, phase:"answers", tiles:[..."LONDONABCX"], answers:["XON","CAB"], results:null, overrides:[null,null], recorded:false};
+  next.round = {...next.round, phase:"answers", settings:{...next.round.settings,letterCount:10}, tiles:[..."LONDONABCX"], answers:["XON","CAB"], results:null, overrides:[null,null], recorded:false};
   const plain = setupBrowser(next);
   plain.click("check");
   assert.equal(plain.state().round.results[0].status, "dictionary");
@@ -617,7 +617,7 @@ test("a newly bundled spelling does not bypass learning-history shape or duplica
 test("restored tied result resumes the tournament and Enter leads to a tiebreak", () => {
   const match = tournament.recordRound(tournament.recordRound(tournament.createMatch(["A", "B"], "short"),
     {type:"letters", points:[3,3]}), {type:"numbers", points:[5,5]});
-  const round = {type:"numbers",phase:"reveal",numbers:[2,3],target:5,answers:["2+3","2+3"],
+  const round = {type:"numbers",phase:"reveal",numbers:[2,3,4,6],target:5,answers:["2+3","2+3"],
     results:[{ok:true,value:5},{ok:true,value:5}],points:[5,5],recorded:true};
   const bracket = tournament.createBracket(["A","B","C","D"]);
   const matchRef = {round:0,match:0,teams:[0,1]};
@@ -1039,4 +1039,41 @@ test("every screen has one first-level heading and key hints stay out of button 
     assert.doesNotMatch(html, /<kbd>[^<]*<\/kbd><\/button>/, label);
     if (label === "match") assert.match(html, /data-action="vowel"[^>]*>Φωνήεν<kbd aria-hidden="true">/);
   }
+});
+
+test("a saved round whose draw does not match its phase goes to recovery", () => {
+  const match = tournament.createMatch(["Α", "Β"], "free");
+  const lettersRound = (phase, tiles, settings = { language: "el", letterCount: 7 }) =>
+    ({ type: "letters", phase, tiles: [...tiles], answers: ["", ""], settings });
+  const numbersRound = (phase, drawn, target, settings = { language: "el", numberCount: 5 }) =>
+    ({ type: "numbers", phase, numbers: drawn, target, answers: ["", ""], settings });
+  const rejected = (round, settings) => setupBrowser({ view: "match", match, round, settings })
+    .app.innerHTML.includes('data-action="recover-save"');
+  const invalid = {
+    "finished draw still picking": lettersRound("pick", "ΠΑΤΡΑΜΕ"),
+    "short draw ready": lettersRound("ready", "ΠΑΤΡ"),
+    "short draw without a stored count": lettersRound("ready", "ΠΑΤΡ", undefined),
+    "short draw answered": lettersRound("answers", "ΠΑΤΡΑΜ"),
+    "no target": numbersRound("ready", [1, 2, 3, 4, 5], null),
+    "too few numbers": numbersRound("answers", [1, 2, 3, 4], 24),
+  };
+  for (const [label, round] of Object.entries(invalid)) assert.equal(rejected(round), true, label);
+  const valid = {
+    picking: lettersRound("pick", "ΠΑΤΡΑΜ"),
+    "letters ready": lettersRound("ready", "ΠΑΤΡΑΜΕ"),
+    "older round without a stored count": lettersRound("answers", "ΠΑΤΡΑΜΕΛ", { language: "el" }),
+    choosing: numbersRound("choose", [], null),
+    "numbers ready": numbersRound("ready", [1, 2, 3, 4, 5], 15),
+  };
+  for (const [label, round] of Object.entries(valid)) assert.equal(rejected(round), false, label);
+});
+
+test("headings step down one level and score buttons start with their visible text", () => {
+  const bracket = setupBrowser({ view: "bracket", bracket: tournament.createBracket(["Α", "Β", "Γ"]) });
+  assert.doesNotMatch(bracket.app.innerHTML, /<h3/);
+  assert.match(bracket.app.innerHTML, /<h2>Ημιτελικοί<\/h2>/);
+  const game = setupBrowser({ view: "match", match: tournament.createMatch(["Α", "Β"], "free") });
+  const buttons = [...game.app.innerHTML.matchAll(/data-action="adjust"[^>]*aria-label="([^"]*)">([^<]*)</g)];
+  assert.equal(buttons.length, 4);
+  for (const [, label, text] of buttons) assert.ok(label.startsWith(text), label);
 });

@@ -191,6 +191,22 @@
         bracket.headStarts.every((x) => Number.isSafeInteger(x) && x >= 0)));
   }
 
+  /** An unfinished draw must still need letters; a later phase needs a full draw. */
+  function drawMatchesPhase(round, savedSettings) {
+    if (round.phase === "choose" || round.phase === "working") return true;
+    const isLetters = round.type === T.LETTERS;
+    const drawn = isLetters ? round.tiles : round.numbers;
+    if (!Array.isArray(drawn)) return false;
+    if (round.phase === "pick") {
+      return drawn.length < normaliseSettings(round.settings, normaliseSettings(savedSettings)).letterCount;
+    }
+    if (!isLetters && round.target == null) return false;
+    const key = isLetters ? "letterCount" : "numberCount";
+    const count = round.settings?.[key];
+    // Older saves may not hold the count.
+    return validNumberSetting(key, count) ? drawn.length === count : drawn.length >= NUMBER_SETTINGS_RANGES[key][0];
+  }
+
   function validSavedGame(saved) {
     const { match, bracket, round, matchRef } = saved;
     const listOf = (list, valid) => list == null || (Array.isArray(list) && list.every(valid));
@@ -214,6 +230,7 @@
         !["pick", "choose", "working", "ready", "running", "answers", "reveal"].includes(round.phase) ||
         (round.results != null && !pair(round.results, (v) => v === null || isObject(v))) ||
         (round.phase === "reveal" && !pair(round.points, Number.isFinite))) return false;
+    if (!drawMatchesPhase(round, saved.settings)) return false;
     if (round.type === T.LETTERS) return ["pick", "ready", "running", "answers", "reveal"].includes(round.phase) &&
       Array.isArray(round.tiles) && round.tiles.length <= 10 && round.tiles.every((tile) =>
       string(tile) && (round.settings?.language === "en" ? /^[A-Z]$/ : /^[Α-Ω]$/).test(tile)) && (round.overrides == null || pair(round.overrides, (v) =>
@@ -1130,12 +1147,12 @@
    * name until all of it, wrapped as needed, fits that height.
    */
   function fitBracketNames() {
-    for (const el of app.querySelectorAll?.(".bracket-large .bracket-name") || []) {
-      const height = 1.25 * parseFloat(getComputedStyle(el.parentElement).fontSize);
-      for (const size of [1, 0.85, 0.7, 0.6, 0.55, 0.5, 0.45, 0.4]) {
-        el.style.fontSize = `${size}em`;
-        if (el.offsetHeight <= height && el.scrollWidth <= el.clientWidth + 1) break;
-      }
+    let tooBig = Array.from(app.querySelectorAll?.(".bracket-large .bracket-name") || [], (el) =>
+      ({ el, height: 1.25 * parseFloat(getComputedStyle(el.parentElement).fontSize) }));
+    // Write every size before measuring, so each step needs a single layout.
+    for (const size of [1, 0.85, 0.7, 0.6, 0.55, 0.5, 0.45, 0.4]) {
+      for (const { el } of tooBig) el.style.fontSize = `${size}em`;
+      tooBig = tooBig.filter(({ el, height }) => el.offsetHeight > height || el.scrollWidth > el.clientWidth + 1);
     }
   }
 
@@ -1169,7 +1186,7 @@
             </div>`;
           })
           .join("");
-        return `<section class="bracket-round"><h3>${localRoundName(b, r)}</h3>${matches}</section>`;
+        return `<section class="bracket-round"><h2>${localRoundName(b, r)}</h2>${matches}</section>`;
       })
       .join("");
     const banner = champion !== null
@@ -1323,7 +1340,7 @@
           if (result !== undefined) verdict = numberVerdictHtml(result, round.target);
         }
         const points = revealed ? `<div class="points">+${round.points[i]}</div>` : "";
-        return `<section class="answer ${i === 1 ? "b" : ""} ${revealed ? "revealed" : ""}"><h3>${esc(names[i])}${points}</h3>${input}${keypad}${verdict}</section>`;
+        return `<section class="answer ${i === 1 ? "b" : ""} ${revealed ? "revealed" : ""}"><h2>${esc(names[i])}${points}</h2>${input}${keypad}${verdict}</section>`;
       })
       .join("")}</div>`;
   }
@@ -1488,10 +1505,10 @@
         <div class="right">
           ${inMatch ? `
             <span>${tr("Διόρθωση σκορ:", "Adjust score:")}</span>
-            <button data-action="adjust" data-team="0" data-delta="-1" aria-label="${tr("Μείον 1 στην πρώτη ομάδα", "Subtract 1 from first team")}">${tr("Α", "A")} −1</button>
-            <button data-action="adjust" data-team="0" data-delta="1" aria-label="${tr("Συν 1 στην πρώτη ομάδα", "Add 1 to first team")}">${tr("Α", "A")} +1</button>
-            <button data-action="adjust" data-team="1" data-delta="-1" aria-label="${tr("Μείον 1 στη δεύτερη ομάδα", "Subtract 1 from second team")}">${tr("Β", "B")} −1</button>
-            <button data-action="adjust" data-team="1" data-delta="1" aria-label="${tr("Συν 1 στη δεύτερη ομάδα", "Add 1 to second team")}">${tr("Β", "B")} +1</button>
+            <button data-action="adjust" data-team="0" data-delta="-1" aria-label="${tr("Α −1: μείον 1 στην πρώτη ομάδα", "A −1: subtract 1 from first team")}">${tr("Α", "A")} −1</button>
+            <button data-action="adjust" data-team="0" data-delta="1" aria-label="${tr("Α +1: συν 1 στην πρώτη ομάδα", "A +1: add 1 to first team")}">${tr("Α", "A")} +1</button>
+            <button data-action="adjust" data-team="1" data-delta="-1" aria-label="${tr("Β −1: μείον 1 στη δεύτερη ομάδα", "B −1: subtract 1 from second team")}">${tr("Β", "B")} −1</button>
+            <button data-action="adjust" data-team="1" data-delta="1" aria-label="${tr("Β +1: συν 1 στη δεύτερη ομάδα", "B +1: add 1 to second team")}">${tr("Β", "B")} +1</button>
             <button data-action="undo">${tr("Αναίρεση γύρου", "Undo round")}</button>` : ""}
         </div>
       </footer>`;
