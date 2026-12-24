@@ -38,7 +38,7 @@ By Δ΄, Greek pupils have the multiplication table (taught in Γ΄). They work 
 - "Αριθμοί και Πράξεις" (12 items): **64,5%** correct, 14,7% partial, 20,0% wrong. "Επίλυση προβλημάτων" (6 items): **58,5%** correct, 24,7% wrong.
 
 **Later rounds.**
-- The 2024 round was held on 22 May 2024 with 4.815 Στ΄ pupils from 330 schools — [ΙΕΠ Έκθεση 2024 (link returned 404 when fetched; details from search snippet)](https://iep.edu.gr/images/eedx/2023-2024/apotelesmata/Έκθεση_2024_Τελικό.pdf)
+- Unverified: the 2024 round was held on 22 May 2024 with 4.815 Στ΄ pupils from 330 schools — [ΙΕΠ Έκθεση 2024 (link returned 404 when fetched; details from search snippet)](https://iep.edu.gr/images/eedx/2023-2024/apotelesmata/Έκθεση_2024_Τελικό.pdf)
 - A report on the 2025 exams, dated 19 Jan 2026, exists. I did not read it — [ΙΕΠ Επιστημονική Επιτροπή 2026](https://www.iep.edu.gr/wp-content/uploads/2026/07/Επιστημονική-Επιτροπή-ΕΔΧ-_2026-ebook-Συλλογικό.pdf)
 
 **Solvability of the numbers round (general, not age-specific).**

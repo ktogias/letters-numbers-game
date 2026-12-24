@@ -198,6 +198,11 @@ textarea {
   color: var(--muted);
 }
 
+@media (max-width: 40rem) {
+  .field { grid-template-columns: minmax(0, 1fr); }
+  .field small { grid-column: 1; }
+}
+
 .team-list {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -686,6 +691,7 @@ textarea {
 }
 
 .bracket-team {
+  position: relative;
   display: flex;
   justify-content: space-between;
   font-size: 1.4rem;
@@ -717,7 +723,7 @@ textarea {
   text-decoration: line-through;
 }
 
-.bracket-name { position: relative; min-width: 0; }
+.bracket-name { min-width: 0; }
 
 .bracket-team.pending {
   color: var(--muted);

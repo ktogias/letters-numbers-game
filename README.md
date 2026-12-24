@@ -26,6 +26,9 @@ save is not overwritten.
 
 ## How to play
 
+The numbers below are the defaults. Grade presets change the tiles, times and
+targets. With classic scoring only the best answer scores (both, if tied).
+
 - **Letters:** the choosing team requests a vowel or a consonant until nine
   tiles are drawn (at least four of each by default). In 60 seconds each team
   writes its longest word in the chosen language. Dictionary inflections
@@ -101,7 +104,7 @@ for rehearsal, team organisation and scoring. Background research remains in
 | `F` / `S` | vowel / consonant |
 | `0`–`4` | number of large numbers |
 | `Space` | start the timer |
-| `Enter` | score and reveal / next round in fixed-format matches; choose the next type in free play |
+| `Enter` | score and reveal / next round in fixed-format matches; choose the next type in free play. Works when no input field has focus: click outside the field or use the on-screen button |
 
 In Greek word fields a Latin keyboard is mapped to Greek letters (A→Α, F→Φ,
 V→Ω…). Use Latin letters in English mode or select the on-screen tiles.

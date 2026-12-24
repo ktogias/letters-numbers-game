@@ -6,7 +6,7 @@ The input digests are recorded in the output. Expand the simple prefix/suffix
 rules and their permitted cross products in this pinned affix file. Keep only
 lowercase ASCII letter forms, length 2–10, and exclude NOSUGGEST-flagged
 stems and their expansions. Remove explicitly reviewed abbreviation-only
-forms (the source lacks a dedicated abbreviation flag). Verify generated forms against Hunspell
+forms (the source lacks a dedicated abbreviation flag) and Roman numerals. Verify generated forms against Hunspell
 1.7.6. No claim is made that the resulting list excludes all adult vocabulary
 or contains every English word; a presenter remains the judge.
 """
@@ -33,6 +33,11 @@ ABBREVIATION_ONLY = frozenset("""
     cf dept etc excl govt incl intl kph ltd misc mph mtn natl oz pg pp
     qty resp rpm tsp tbsp univ vs wk yr yrs
 """.split())
+
+# The source lists lowercase Roman numerals. Keep only the reviewed forms that
+# are also words: "div", "mi", "mix" and the Greek letter "xi".
+ROMAN_NUMERAL = re.compile(r"m{0,3}(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})")
+NUMERAL_WORDS = frozenset({"div", "mi", "mix", "xi"})
 
 
 def sha(path):
@@ -89,7 +94,8 @@ def build(dic: Path, aff: Path):
             continue
         target = excluded if "!" in flags else words
         target.update(expansions(word, flags))
-    candidates = sorted(w for w in words - excluded - ABBREVIATION_ONLY if re.fullmatch(r"[a-z]{2,10}", w))
+    candidates = sorted(w for w in words - excluded - ABBREVIATION_ONLY if re.fullmatch(r"[a-z]{2,10}", w)
+                        and (w in NUMERAL_WORDS or not ROMAN_NUMERAL.fullmatch(w)))
     check = subprocess.run(
         ["hunspell", "-d", str(dic.with_suffix("")), "-l"],
         input="\n".join(candidates) + "\n", text=True, capture_output=True, check=True,
@@ -112,6 +118,7 @@ def main():
  * Fedora hunspell-en-US-0.20260225-3.fc45; dic SHA-256 {DIC_SHA},
  * aff SHA-256 {AFF_SHA}. {len(words)} normalized forms; lengths 2..10.
  * Explicit abbreviation-only exclusions: see ABBREVIATION_ONLY in the generator.
+ * Roman numerals are excluded unless listed in NUMERAL_WORDS there.
  * Reproduce with tools/build-wordlist-en.py and the pinned inputs, Hunspell 1.7.6.
  */
 (function (root) {{

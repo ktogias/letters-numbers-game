@@ -79,7 +79,8 @@ x-project-knowledge:
 7. After scoring, the app shows formable, approved word forms from the
    [projector list](../../data/projector-words-el.js). Familiar words appear
    first, then less familiar entries where available. English suggestions are
-   selected separately for English rounds. Each
+   selected from a separate
+   [English list](../../data/projector-words-en.js) for English rounds. Each
    group is ordered longest first. The list can be shorter than the
    configured maximum, including empty.
 

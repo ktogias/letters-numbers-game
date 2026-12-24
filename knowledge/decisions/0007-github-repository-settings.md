@@ -47,7 +47,7 @@ mapped through the [kit checklist](https://github.com/ktogias/gnostoa/blob/39aa4
 
 ## Decision
 
-Activate these settings during publication.
+This was the activation plan; the ruleset above now applies it.
 
 - On `main`, activate one ruleset with no bypass actors. Block deletion and
   non-fast-forward updates. Require a pull request and resolved conversations,

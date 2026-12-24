@@ -12,12 +12,15 @@ git config user.name 'Hook Test'
 git config user.email 'hook-test@example.invalid'
 mkdir -p ci .githooks
 export HOOK_TEST_LOG="$fixture/verification.log"
+export LNG_VERIFY_IN_RUNTIME=1
 cp "$root"/.githooks/{pre-commit,pre-push,verify-snapshot} .githooks/
 cat > ci/verify <<'VERIFY'
 #!/bin/sh
 set -eu
 # Verify stdin isolation: any ref line here is a failure, not evidence.
 if read -r ignored; then exit 3; fi
+# The quick host-runtime override must not reach a hook.
+[ -z "${LNG_VERIFY_IN_RUNTIME:-}" ]
 printf 'checked\n' >> "$HOOK_TEST_LOG"
 [ "$1" = fast ] && [ "$LNG_VERIFY_USE_CACHED_IMAGE" = 1 ] && [ "$(cat verdict)" = pass ]
 VERIFY
@@ -45,7 +48,9 @@ printf pass > verdict
 if printf 'refs/heads/good %s refs/heads/good %s\nrefs/heads/bad %s refs/heads/bad %s\n' "$pass" "$zero" "$fail" "$zero" | .githooks/pre-push; then
   echo 'bad outgoing snapshot passed' >&2; exit 1
 fi
+: > "$HOOK_TEST_LOG"
 printf '(delete) %s refs/heads/gone %s\n' "$zero" "$fail" | .githooks/pre-push
+[[ ! -s "$HOOK_TEST_LOG" ]]
 # Multiple refs (including annotated tags) to one commit run once.
 git tag -a -m test-tag test-tag "$pass"
 tag=$(git rev-parse test-tag)

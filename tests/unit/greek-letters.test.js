@@ -303,3 +303,9 @@ test("a round never exhausts either bag, so tiles are drawn without replacement"
     assert.ok(Object.values(tiles).reduce((a, b) => a + b, 0) >= 10);
   }
 });
+
+test("iota subscript is not silently dropped as if it were an accent", () => {
+  assert.equal(greek.isGreekWord(greek.normalize("ᾳ")), false);
+  assert.equal(greek.isGreekWord(greek.normalize("τῷ")), false);
+  assert.equal(greek.normalize("άϊΐ"), "ΑΙΙ");
+});

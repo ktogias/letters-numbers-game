@@ -143,3 +143,15 @@ test("only a played match can be corrected", () => {
   assert.throws(() => T.correctWinner(b, 0, 0)); // bye
   assert.throws(() => T.correctWinner(b, 0, 1)); // not played
 });
+
+test("a bracket needs formats that produce a winner", () => {
+  for (const options of [{ matchFormat: "free" }, { finalFormat: "free" }, { matchFormat: "unknown" }, { finalFormat: "toString" }]) {
+    assert.throws(() => T.createBracket(["1", "2"], options), JSON.stringify(options));
+  }
+});
+
+test("a decided match changes winner only through correction", () => {
+  const b = T.setWinner(T.createBracket(["1", "2", "3", "4"]), 0, 0, 0);
+  assert.throws(() => T.setWinner(b, 0, 0, 1));
+  assert.equal(T.correctWinner(b, 0, 0).rounds[0][0].winner, 1);
+});

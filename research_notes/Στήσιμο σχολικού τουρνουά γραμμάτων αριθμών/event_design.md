@@ -92,6 +92,8 @@ Two desks allow only one match at a time. Once opening (about 5 min), awards (ab
 
 **3.1 Unit time budget (my estimates for children aged 9–12 in a noisy hall)**
 
+The schedules in this section assume a 60 s numbers clock. The app presets use 90 s: set 60 s explicitly, or add 30 s for each numbers game.
+
 | Unit | Estimate | Breakdown |
 |---|---|---|
 | Letters game | **2.5–3 min** | Letters drawn by the app (or a child picks vowel/consonant): 20–45 s. Thinking clock: 45–60 s (the TV convention is 30 s; children need more, and other researchers set the exact value). Boards up, read out, operator types, judge checks the dictionary, points shown: 60–90 s |
@@ -144,7 +146,7 @@ Strengths: fair (same-age opponents), suspense in every final, every grade has a
 
 **3.4 Format B: mixed-house relay ("Σκυταλοδρομία των Σπιτιών"), an alternative inclusive format**
 
-This mixed-grade alternative is historical; the adopted preference is same-grade duels or grade blocks, with mixed teams only when needed (Decision 0006).
+If it is used, announce one shared preset (that of the youngest grade in the squads) for every mixed game. This mixed-grade alternative is historical; the adopted preference is same-grade duels or grade blocks, with mixed teams only when needed (Decision 0006).
 Split all players into two houses (for example, "Τάρανδοι" and "Χιονάνθρωποι"), each with an equal mix of grades. Squads of 4 follow the UKMT-style mix, for example 2 Ε΄ + 2 Στ΄, or 1 Δ΄ + 1 Ε΄ + 2 Στ΄. Desk 1 always belongs to house 1 and desk 2 to house 2. In each round one fresh squad per house comes up and plays **one** game; rounds alternate letters and numbers. Points add up to a house total, which is on screen the whole time.
 
 *2 classes (about 50 children, about 25 per house, so 6 squads per house: five squads of 4 and one squad of 5):*
@@ -337,6 +339,8 @@ I found no research on motivation at school-fair quizzes specifically. The recom
 The research did not establish a specific rule for this type of voluntary school activity. Practice is that the principal or school council approves use of the premises and teachers supervise pupils during school-linked events, but I could not cite this. On photos the guidance is clearer. Pupil photos are personal data. The Ministry advises against posting pupil photos on school websites and allows storing or posting them only with guardians' consent. Parents photographing their own children for personal use generally falls under the GDPR household exemption, but public posting does not. The ΑΠΔΠΧ has acted when an identifiable school photo spread online.
 
 ### Cited Findings
+Historical source: the 2016 circular cites Law 2472/1997, which predates the GDPR. Before taking or publishing pupil images, follow the school's current privacy policy and ask its data protection officer.
+
 - ΥΠΑΙΘ circular on mobile phones and electronic devices in primary schools (reported 15.09.2016), based on decision 14/21-04-2016 of the board of the Institute of Educational Policy (ΙΕΠ):
   - Photos are personal data (Law 2472/1997).
   - "θα πρέπει να αποφεύγεται η ανάρτηση φωτογραφιών και βίντεο με μαθητές στους δικτυακούς τόπους των σχολικών μονάδων".

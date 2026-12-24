@@ -2,6 +2,8 @@
 # Advisory local evidence for the actual Git snapshot, not unstaged files.
 set -euo pipefail
 export LNG_VERIFY_USE_CACHED_IMAGE=1
+# An exported quick-feedback override must not replace the pinned image here.
+unset LNG_VERIFY_IN_RUNTIME
 snapshot=
 cleanup() { if [[ -n "$snapshot" ]]; then rm -rf -- "$snapshot"; fi; }
 trap cleanup EXIT

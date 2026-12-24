@@ -34,7 +34,7 @@
     if (typeof text !== "string") return "";
     return text
       .normalize("NFD")
-      .replace(/[̀-ͯ]/g, "")
+      .replace(/[\u0300-\u0344\u0346-\u036f]/g, "") // U+0345, iota subscript, is not an accent
       .replace(/[\s\-]+/g, "")
       .replace(/[α-ω]/g, (letter) => letter.toUpperCase())
       .normalize("NFC");

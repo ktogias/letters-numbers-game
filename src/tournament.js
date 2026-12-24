@@ -144,6 +144,10 @@
     if (names.length < 2) throw new Error("Χρειάζονται τουλάχιστον 2 ομάδες.");
     if (names.length > MAX_TEAMS) throw new Error(`Το πολύ ${MAX_TEAMS} ομάδες.`);
     const opts = Object.assign({ matchFormat: "standard", finalFormat: "final" }, options);
+    for (const id of [opts.matchFormat, opts.finalFormat]) {
+      // Free play never has a winner, so its bracket could not advance.
+      if (!Object.hasOwn(FORMATS, id) || id === "free") throw new Error("Μη έγκυρη μορφή αγώνα τουρνουά.");
+    }
     const headStarts = kept.map((t) => Math.max(0, Math.round(Number((opts.headStarts || [])[t.i]) || 0)));
     const size = nextPowerOfTwo(names.length);
     const byes = size - names.length;
@@ -183,6 +187,7 @@
   function setWinner(bracket, r, m, team) {
     const rounds = cloneRounds(bracket.rounds);
     const match = rounds[r][m];
+    if (match.winner !== null) throw new Error("Το ματς έχει ήδη νικητή. Χρησιμοποιήστε τη διόρθωση.");
     if (match.slots.indexOf(team) < 0) throw new Error("Η ομάδα δεν παίζει σε αυτό το ματς.");
     match.winner = team;
     if (r + 1 < rounds.length) {
@@ -213,13 +218,13 @@
       throw new Error("Μόνο ένα ματς που έχει παιχτεί μπορεί να διορθωθεί.");
     }
     const dependent = dependentResults(bracket, r, m);
-    const corrected = setWinner(bracket, r, m, slots[0] === winner ? slots[1] : slots[0]);
-    const rounds = cloneRounds(corrected.rounds);
+    const rounds = cloneRounds(bracket.rounds);
+    rounds[r][m].winner = null;
     for (const later of dependent) {
       rounds[later.round][later.match].winner = null;
       if (later.round + 1 < rounds.length) rounds[later.round + 1][later.match >> 1].slots[later.match % 2] = null;
     }
-    return Object.assign({}, corrected, { rounds });
+    return setWinner(Object.assign({}, bracket, { rounds }), r, m, slots[0] === winner ? slots[1] : slots[0]);
   }
 
   /** Matches that have two teams and no winner yet, in playing order. */

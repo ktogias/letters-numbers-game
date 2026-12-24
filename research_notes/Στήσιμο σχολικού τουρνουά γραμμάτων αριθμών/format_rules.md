@@ -132,7 +132,7 @@ The canonical pool is 24 tiles: two each of 1–10 plus one each of 25/50/75/100
 
 ### Inferences
 - The integer-only rule (no fractions or negatives), the "each tile once" rule, and "not all tiles required" are documented for the versions with source-supported arithmetic rules; the available Greek evidence does not establish them.
-- Countdown's "7 for within 5, 5 for within 10" bands give partial credit even when nobody is exact. The France/Jumbo rule ("7 for the closest regardless of distance") always awards someone. Both are documented official precedents for rewarding approximate answers.
+- Countdown's "7 for within 5, 5 for within 10" bands give partial credit even when nobody is exact. The Jumbo rule ("7 for the closest regardless of distance") always awards someone who has a valid result; the current French rule gives zero beyond 100. Both are documented official precedents for rewarding approximate answers.
 - Since about 0.9% of Countdown games allow no points and almost all of those use six small numbers, a pool with large tiles keeps the round almost always solvable. The Greek pool (many multiples of 5 and 10 up to 100) is a documented alternative to 25/50/75/100.
 - The Greek 6/4 numbers scoring was scaled against 8-letter words (maximum 8 per letters round). Countdown pairs 10 for numbers with a maximum of 18 per letters round. Each show balanced the two rounds on its own scale.
 

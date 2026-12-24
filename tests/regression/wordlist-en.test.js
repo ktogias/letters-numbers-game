@@ -73,3 +73,10 @@ test("abbreviation-only entries require judge adjudication in both modes", () =>
     assert.equal(checkWord("ID", [..."IDRECTION"], dictionary, options).status, "valid");
   }
 });
+
+test("Roman numerals are not words, while real words made of the same letters stay", () => {
+  const listed = new Set(require("../../data/words-en.js").split("\n"));
+  const numeral = /^M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$/;
+  assert.deepEqual([...listed].filter((word) => numeral.test(word)), ["DIV", "MI", "MIX", "XI"]);
+  for (const word of ["DIM", "CIVIL", "LIVID", "MILD", "VIM", "ILL"]) assert.ok(listed.has(word), word);
+});

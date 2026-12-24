@@ -264,7 +264,7 @@ No Greek source sets rules for children's word games. The Greek Scrabble terms a
   - **Spelling variants.** αυγό and αβγό are both present, as are αετός, αητός and αϊτός. πάρτι is present and πάρτυ is not. 6,582 entries contain dialytika.
   - **Vulgar words** are present: μαλάκας, γαμώ, γαμιέσαι, σκατά, πουτάνα, πούστης, κώλος, χέστης, αρχίδια.
   - **Accent collisions.** After normalisation there are 794,707 distinct lowercase-based forms. 13,522 of them come from two or more accent variants (άβαθες/αβαθές).
-  - **Word lengths.** 210,573 distinct normalised forms have ≤9 letters: 9 letters 83,549; 8 letters 59,587; 7 letters 36,915; 6 letters 19,597; 5 letters 8,045; 4 letters 2,425; 3 letters 365.
+  - **Word lengths.** 210,573 distinct normalised forms have ≤9 letters: 9 letters 83,549; 8 letters 59,587; 7 letters 36,915; 6 letters 19,597; 5 letters 8,045; 4 letters 2,425; 3 letters 365; 2 letters 67; 1 letter 23.
 
 ### Inferences
 Recommendations for the host's rule sheet:

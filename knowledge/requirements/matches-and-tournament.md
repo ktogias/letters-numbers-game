@@ -23,7 +23,9 @@ x-project-knowledge:
    numbers), final (standard twice), and free play where the presenter picks every round and nobody wins.
 2. A match tied after its regular rounds continues with numbers rounds. The
    uniquely closest valid answer earns one point and wins. Equal distances or
-   two invalid or missing answers lead to another round.
+   two invalid or missing answers lead to another round. The relay in
+   [event and audience](event-and-audience.md) deliberately leaves a tied
+   final before this round and decides on combined totals.
 3. The presenter can undo the last round and correct a score by ±1. Undo
    reverses that round’s recorded learned-word additions or removals, if
    available; it does not guess about older rounds without that metadata.

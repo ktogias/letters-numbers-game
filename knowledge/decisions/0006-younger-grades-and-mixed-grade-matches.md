@@ -48,7 +48,9 @@ In order of preference:
    agree and announce a symmetric grade distribution and team-size rule before
    forming teams; if that cannot be achieved, prefer the other documented options.
 4. **Head start** ("αβάντζ") only when a younger team must play an older one.
-   The app supports starting points per team. Suggested starting value: about
+   The app supports starting points per team. In a tournament they apply to
+   all of that team's matches, so use them only where every opponent is older;
+   otherwise run separate tournaments per grade. Suggested starting value: about
    2 points per round per grade of difference (for example 6 points for Δ΄
    against Ε΄ in a Γ-Γ-Α match). This value is an assumption; calibrate it in
    the class practice before the event.

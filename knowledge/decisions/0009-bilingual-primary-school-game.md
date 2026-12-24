@@ -62,8 +62,9 @@ remain draft pending accountable review.
   [English dictionary](../../data/words-en.js) generated from SCOWL en_US
   Hunspell data, with pinned input hashes and licence notice; its forms use
   American spelling, with judge discretion for omissions. Explicit known
-  abbreviation exclusions complement the pinned source filters; these filters
-  are not exhaustive. Use a separate
+  abbreviation exclusions, and the exclusion of Roman numerals that are not
+  also words, complement the pinned source filters; these filters are not
+  exhaustive. Use a separate
   [English projector list](../../data/projector-words-en.js) following the
   curated-suggestion principle of Decision 0008. Never show arbitrary long
   dictionary matches as automatic classroom suggestions. No runtime network

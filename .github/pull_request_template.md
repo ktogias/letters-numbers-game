@@ -34,6 +34,9 @@
 - Human semantic evidence:
 - Exact commands:
 
+<!-- Author and reviewer guidance: GitHub enforces the required status checks
+and resolved conversations, not these boxes. -->
+
 - [ ] Required checks pass.
 - [ ] Required checks belong to the latest merge-candidate revision.
 - [ ] CI policy and verification manifest validate.
@@ -59,6 +62,5 @@
 - [ ] Profile, bundle and link validation passes with the pinned toolkit.
 - [ ] Derived sites, indexes, graphs and context packs remain reproducible.
 - [ ] Required checks, specialized approvals and review resolution are complete.
-- [ ] Required tests assert behavior, are deterministic and are not flaky.
 - [ ] CI policy, verification capabilities and required suite commands agree.
 - [ ] The latest merge candidate owns the required centralized evidence.

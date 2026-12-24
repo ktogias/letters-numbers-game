@@ -36,8 +36,8 @@ MPL 1.1 / GPL 2.0+ / LGPL 2.1+ and available as the `hunspell-el` package.
   [data/LICENSE-words-el.txt](../../data/LICENSE-words-el.txt), so the
   application code can carry its own licence.
 - The judge can reject a listed answer for the round and admit a formable
-  unlisted word. Only an explicit accept-and-remember admission persists when scoring is
-  revealed; round-only and ordinary-sense rulings do not persist.
+  unlisted word. Only an explicit accept-and-remember or reject-and-forget ruling changes
+  the saved words, when scoring is revealed; round-only and ordinary-sense rulings do not persist.
 - Current projector suggestions use the set of forms described in
   [decision 0008](0008-curated-projector-word-suggestions.md).
 

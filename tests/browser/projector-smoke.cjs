@@ -310,9 +310,16 @@ function signalGroup(signal) {
   try { return Boolean(browser.pid) && process.kill(-browser.pid, signal); }
   catch (err) { if (err.code === "ESRCH") return false; throw err; }
 }
+function removeProfile() {
+  fs.rmSync(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
+}
 // The group no longer receives the terminal's signals, so pass them on.
 for (const [signal, code] of [["SIGINT", 130], ["SIGTERM", 143]]) {
-  process.once(signal, () => { signalGroup("SIGKILL"); process.exit(code); });
+  process.once(signal, () => {
+    signalGroup("SIGKILL");
+    try { removeProfile(); } catch (err) { console.error(err.message); }
+    process.exit(code);
+  });
 }
 
 main().catch((err) => { console.error(err); process.exitCode = 1; }).finally(async () => {
@@ -329,5 +336,5 @@ main().catch((err) => { console.error(err); process.exitCode = 1; }).finally(asy
   for (let i = 0; i < 50 && signalGroup("SIGKILL"); i += 1) await sleep(100);
   // Retry only transient filesystem errors, with a bounded cleanup interval; a
   // real persistent cleanup failure still fails CI.
-  fs.rmSync(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
+  removeProfile();
 });

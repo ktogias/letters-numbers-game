@@ -364,7 +364,7 @@ test("a failed winner save is visible until the in-memory bracket is saved succe
 
 function settingsForm(settings, changes = {}) {
   const values = { ...settings, ...changes };
-  for (const key of ["sound", "allowProperNames"]) values[key] = values[key] ? "on" : null;
+  for (const key of ["sound", "allowProperNames", "classroomFilter"]) values[key] = values[key] ? "on" : null;
   return values;
 }
 
@@ -970,4 +970,34 @@ test("a teacher can accept the school word spelled like a flagged form", () => {
   game.click("override", { team: "0", value: "accept-classroom" });
   game.click("reveal");
   assert.deepEqual(game.state().match.scores, [7, 0]);
+});
+
+test("malformed saved setup rows use the recovery flow instead of stopping startup", () => {
+  for (const extra of [{ setupTeams: [{ toString: null }] }, { setupHeadStarts: [{ valueOf: null, toString: null }] },
+    { setupTeams: "Α" }]) {
+    const value = JSON.stringify({ view: "setup-tournament", ...extra });
+    const storage = { value };
+    const game = setupBrowser(null, { storage });
+    assert.match(game.app.innerHTML, /data-action=/);
+    assert.equal(game.notice.hidden, false);
+    assert.equal(storage.value, value);
+  }
+  const good = setupBrowser({ view: "setup-tournament", setupTeams: ["Α", ""], setupHeadStarts: [2, 0] });
+  assert.equal(good.notice.hidden, true);
+  assert.match(good.app.innerHTML, /value="Α"/);
+});
+
+test("ruling buttons, keypads and pending bracket slots expose their state and context", () => {
+  const settings = { language: "el", letterCount: 9 };
+  const game = setupBrowser({ view: "match", settings, match: tournament.createMatch(["Άλφα", "Βήτα"], "short"),
+    round: { type: "letters", phase: "answers", settings, tiles: [..."ΜΑΛΑΚΙΑΟΣ"], answers: ["ΜΑΛΑΚΙΑ", ""],
+      results: null, overrides: [null, null], recorded: false } });
+  assert.match(game.app.innerHTML, /class="mini-tiles" role="group" aria-label="Πληκτρολόγιο: Βήτα"/);
+  game.click("check");
+  assert.match(game.app.innerHTML, /data-value="reject" aria-pressed="false"/);
+  game.click("override", { team: "0", value: "reject" });
+  assert.match(game.app.innerHTML, /data-value="reject" aria-pressed="true"/);
+  assert.match(game.app.innerHTML, /data-value="accept-classroom" aria-pressed="false"/);
+  const bracket = setupBrowser({ view: "bracket", bracket: tournament.createBracket(["Α", "Β", "Γ", "Δ"]) });
+  assert.match(bracket.app.innerHTML, /pending"><span aria-hidden="true">—<\/span><span class="visually-hidden">Εκκρεμεί ομάδα/);
 });

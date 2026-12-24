@@ -38,6 +38,8 @@ jobs:
           pinned='@sha256:[a-f0-9]{64}$'
           [[ "${KNOWLEDGE_KIT_IMAGE}" =~ ${pinned} ]]
           [[ "${PROJECT_VERIFICATION_IMAGE}" =~ ${pinned} ]]
+          # ci/verify enters the image from the manifest; both pins must agree.
+          grep -qxF "  image: ${PROJECT_VERIFICATION_IMAGE}" .knowledge/verification.yaml
 
           knowledge() {
             docker run --rm --network none --read-only --tmpfs /tmp \

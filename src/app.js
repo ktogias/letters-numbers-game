@@ -193,6 +193,8 @@
 
   function validSavedGame(saved) {
     const { match, bracket, round, matchRef } = saved;
+    const listOf = (list, valid) => list == null || (Array.isArray(list) && list.every(valid));
+    if (!listOf(saved.setupTeams, string) || !listOf(saved.setupHeadStarts, Number.isFinite)) return false;
     if (match != null && (!isObject(match) || !pair(match.teams, string) ||
         !Object.hasOwn(T.FORMATS, match.format) || !pair(match.scores, Number.isFinite) ||
         !Array.isArray(match.rounds) || !Array.isArray(match.history) ||
@@ -1121,7 +1123,7 @@
             }
             const teamsHtml = match.slots
               .map((slot) => {
-                if (typeof slot !== "number") return `<div class="bracket-team pending" aria-label="${tr("Εκκρεμεί ομάδα", "Team pending")}">—</div>`;
+                if (typeof slot !== "number") return `<div class="bracket-team pending"><span aria-hidden="true">—</span><span class="visually-hidden">${tr("Εκκρεμεί ομάδα", "Team pending")}</span></div>`;
                 const cls = match.winner === null ? "" : match.winner === slot ? "winner" : "loser";
                 const correct = cls === "loser"
                   ? `<button class="correct-winner" data-action="correct-winner" data-round="${r}" data-match="${m}" title="${tr("Διόρθωση νικητή", "Correct winner")}" aria-label="${tr("Διόρθωση: νικητής είναι", "Correct: the winner is")} ${esc(b.teams[slot])}">⇄</button>`
@@ -1261,19 +1263,19 @@
         if (round.type === T.LETTERS) {
           input = input || `<input type="${masked ? "password" : "text"}" data-answer="${i}" value="${esc(round.answers[i])}" placeholder="${tr("Λέξη της ομάδας", "Team word")}" aria-label="${tr("Λέξη:", "Word:")} ${esc(names[i])}"
             autocomplete="off" spellcheck="false" ${revealed ? "disabled" : ""} ${i === 0 && !round.results ? "data-autofocus" : ""}>`;
-          keypad = revealed ? "" : `<div class="mini-tiles">${round.tiles
+          keypad = revealed ? "" : `<div class="mini-tiles" role="group" aria-label="${tr("Πληκτρολόγιο:", "Keypad:")} ${esc(names[i])}">${round.tiles
             .map((t) => `<button data-action="type" data-team="${i}" data-text="${t}">${t}</button>`)
             .join("")}<button class="op" data-action="backspace" data-team="${i}" aria-label="${tr("Σβήσιμο", "Delete")}">⌫</button></div>`;
           if (result !== undefined) {
             verdict = letterVerdictHtml(result, round.overrides[i]);
             if (!revealed && result && result.status !== "empty" && result.status !== "letters" && result.status !== "not-greek" && result.status !== "inappropriate") {
               verdict += `<div class="controls">
-                ${result.status === "dictionary" ? `<button data-action="override" data-team="${i}" data-value="accept">${round.overrides[i] === "accept" ? "✓ " : ""}${tr("Δεκτή και αποθήκευση", "Accept and remember")}</button>` : ""}
-                ${result.status === "dictionary" ? `<button data-action="override" data-team="${i}" data-value="accept-once">${round.overrides[i] === "accept-once" ? "✓ " : ""}${tr("Δεκτή μόνο για τον γύρο", "Accept this round only")}</button>` : ""}
-                ${result.status === "valid" && result.accepted ? `<button data-action="override" data-team="${i}" data-value="reject-forget">${round.overrides[i] === "reject-forget" ? "✓ " : ""}${tr("Απόρριψη και διαγραφή από τις αποθηκευμένες λέξεις", "Reject and forget")}</button>` : ""}
-                ${result.status === "classroom-review" ? `<button data-action="override" data-team="${i}" data-value="accept-classroom">${round.overrides[i] === "accept-classroom" ? "✓ " : ""}${tr("Κατάλληλη σημασία σύμφωνα με τους κανόνες", "Classroom-appropriate meaning allowed by rules")}</button>` : ""}
-                ${result.status === "proper-name" ? `<button data-action="override" data-team="${i}" data-value="accept-ordinary">${round.overrides[i] === "accept-ordinary" ? "✓ " : ""}${tr("Δεκτή ως κοινή λέξη", "Accept as ordinary word")}</button>` : ""}
-                <button data-action="override" data-team="${i}" data-value="reject">${round.overrides[i] === "reject" ? "✓ " : ""}${tr("Απορρίπτεται", "Reject")}</button>
+                ${result.status === "dictionary" ? `<button data-action="override" data-team="${i}" data-value="accept" aria-pressed="${round.overrides[i] === "accept"}">${round.overrides[i] === "accept" ? "✓ " : ""}${tr("Δεκτή και αποθήκευση", "Accept and remember")}</button>` : ""}
+                ${result.status === "dictionary" ? `<button data-action="override" data-team="${i}" data-value="accept-once" aria-pressed="${round.overrides[i] === "accept-once"}">${round.overrides[i] === "accept-once" ? "✓ " : ""}${tr("Δεκτή μόνο για τον γύρο", "Accept this round only")}</button>` : ""}
+                ${result.status === "valid" && result.accepted ? `<button data-action="override" data-team="${i}" data-value="reject-forget" aria-pressed="${round.overrides[i] === "reject-forget"}">${round.overrides[i] === "reject-forget" ? "✓ " : ""}${tr("Απόρριψη και διαγραφή από τις αποθηκευμένες λέξεις", "Reject and forget")}</button>` : ""}
+                ${result.status === "classroom-review" ? `<button data-action="override" data-team="${i}" data-value="accept-classroom" aria-pressed="${round.overrides[i] === "accept-classroom"}">${round.overrides[i] === "accept-classroom" ? "✓ " : ""}${tr("Κατάλληλη σημασία σύμφωνα με τους κανόνες", "Classroom-appropriate meaning allowed by rules")}</button>` : ""}
+                ${result.status === "proper-name" ? `<button data-action="override" data-team="${i}" data-value="accept-ordinary" aria-pressed="${round.overrides[i] === "accept-ordinary"}">${round.overrides[i] === "accept-ordinary" ? "✓ " : ""}${tr("Δεκτή ως κοινή λέξη", "Accept as ordinary word")}</button>` : ""}
+                <button data-action="override" data-team="${i}" data-value="reject" aria-pressed="${round.overrides[i] === "reject"}">${round.overrides[i] === "reject" ? "✓ " : ""}${tr("Απορρίπτεται", "Reject")}</button>
               </div>`;
             }
           }
@@ -1281,7 +1283,7 @@
           input = input || `<textarea data-answer="${i}" placeholder="${tr("π.χ. (75 + 25) × 3 − 7 ή ένα βήμα σε κάθε γραμμή", "e.g. (75 + 25) × 3 − 7 or one step per line")}" aria-label="${tr("Πράξεις:", "Calculation:")} ${esc(names[i])}"
             spellcheck="false" ${revealed ? "disabled" : ""} ${i === 0 && !round.results ? "data-autofocus" : ""}>${esc(round.answers[i])}</textarea>`;
           const ops = ["+", "−", "×", "÷", "(", ")", "="];
-          keypad = revealed ? "" : `<div class="mini-tiles">${round.numbers
+          keypad = revealed ? "" : `<div class="mini-tiles" role="group" aria-label="${tr("Πληκτρολόγιο:", "Keypad:")} ${esc(names[i])}">${round.numbers
             .map((n) => `<button class="num" data-action="type" data-team="${i}" data-text=" ${n} ">${n}</button>`)
             .join("")}${ops
             .map((o) => `<button class="op" data-action="type" data-team="${i}" data-text=" ${o} ">${o}</button>`)
@@ -1329,7 +1331,7 @@
       parts.push(entries.length
         ? `<section class="reveal"><h2 class="message">${tr("Προτάσεις λέξεων", "Word suggestions")}</h2>
            <ul class="word-suggestions">${entries.map(({ word, length, explanation }) =>
-             `<li>${esc(word)}<span class="len" aria-label="${length} ${tr("γράμματα", "letters")}">${length}</span>
+             `<li>${esc(word)}<span class="len">${length}<span class="visually-hidden"> ${tr("γράμματα", "letters")}</span></span>
                ${explanation ? `<span class="word-explanation">${esc(explanation)}</span>` : ""}</li>`
            ).join("")}</ul></section>`
         : `<p class="message">${tr("Δεν υπάρχει πρόταση για αυτά τα γράμματα.", "No suggestions for these letters.")}</p>`);

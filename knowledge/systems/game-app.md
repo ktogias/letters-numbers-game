@@ -51,7 +51,7 @@ and under Node.js tests; the user interface is one module.
 | [src/classroom.js](../../src/classroom.js) | Exact blocked and teacher-ruling word forms for the classroom filter |
 | [src/numbers.js](../../src/numbers.js) | Number draw, operation-bounded solver, exactly reachable targets, calculation checker, scoring |
 | [src/tournament.js](../../src/tournament.js) | Match formats, rounds, tiebreak, knockout bracket with byes |
-| [src/dictionary.js](../../src/dictionary.js) | Word sets and judge-accepted words, isolated by language and name mode |
+| [src/dictionary.js](../../src/dictionary.js) | Word set with judge-accepted additions; `src/app.js` keeps one instance per language and name mode |
 | [src/app.js](../../src/app.js) | Presenter/projector UI, timer, sounds, keyboard shortcuts, localStorage persistence |
 | [data/words-el.js](../../data/words-el.js) | Generated word list, built by [tools/build-wordlist.py](../../tools/build-wordlist.py) |
 | [data/projector-words-el.js](../../data/projector-words-el.js) | Approved spellings and plain Greek explanations for automatic projector suggestions |

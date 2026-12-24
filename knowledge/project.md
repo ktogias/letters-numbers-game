@@ -49,7 +49,9 @@ of any television show.
 
 ## Non-goals
 
-- No online multiplayer, accounts or data about children.
+- No online multiplayer, accounts or remote collection of data. The browser
+  stores the typed team names, title, answers and scores locally; use team
+  names that do not identify children.
 - No recorded music or imagery from any television programme.
 
 ## Source authority
