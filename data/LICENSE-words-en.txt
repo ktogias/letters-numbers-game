@@ -162,5 +162,5 @@ forms (ABBREVIATION_ONLY in the generator), deduplicates and uppercases them.
 The abbreviation filter is not exhaustive; ordinary homographs are retained. See tools/build-wordlist-en.py
 for exact input identities and generation. These files are modified by the game
 project and are not an official spelling dictionary. No general content-safety
-guarantee is implied. This notice covers the derived word list only. The application code licence
-is pending; see README.md.
+guarantee is implied. This notice covers the derived word list only. The original application code is licensed separately
+under MIT; see LICENSE and README.md.

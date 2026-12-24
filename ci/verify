@@ -154,14 +154,20 @@ with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent) as
 }
 
 if [ -n "${GNOSTOA_ADOPTION_OBSERVATION_PATH:-}" ] && [ -n "${GNOSTOA_ADOPTION_INVOCATION_BINDING:-}" ]; then
-  started_at=$(docker container inspect --format '{{.State.StartedAt}}' "${container}") || started_at=
-  case "${started_at}" in
-    ""|0001-*) ;;  # Docker did not start the suite container.
-    *) if ! write_observation; then
-         echo "ERROR: project runtime observation could not be written" >&2
-         if [ "${status}" -eq 0 ]; then status=1; fi
-       fi ;;
-  esac
+  observation_failed() {
+    echo "$1" >&2
+    if [ "${status}" -eq 0 ]; then status=1; fi
+  }
+  if ! started_at=$(docker container inspect --format '{{.State.StartedAt}}' "${container}"); then
+    observation_failed "ERROR: project suite container start could not be inspected"
+  else
+    case "${started_at}" in
+      ""|0001-*) observation_failed "ERROR: project suite container was not observed started" ;;
+      *) if ! write_observation; then
+           observation_failed "ERROR: project runtime observation could not be written"
+         fi ;;
+    esac
+  fi
 fi
 
 cleanup

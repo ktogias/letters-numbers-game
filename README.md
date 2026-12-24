@@ -115,11 +115,14 @@ V→Ω…). Use Latin letters in English mode or select the on-screen tiles.
 
 ## Licences
 
+- The original application code and its associated application documentation
+  are licensed under the [MIT License](LICENSE). Third-party materials and
+  separately licensed datasets retain their own terms.
 - The Greek dictionary (`data/words-el.js`) derives from Hunspell el_GR 0.9
   (elspell), with a choice of MPL 1.1, GPL 2.0 or later, or LGPL 2.1 or later.
   See [data/LICENSE-words-el.txt](data/LICENSE-words-el.txt).
 - The English dictionary derives from SCOWL via Fedora’s Hunspell US English
   dictionary (`hunspell-en-US-0.20260225-3.fc45`); see
   [data/LICENSE-words-en.txt](data/LICENSE-words-en.txt).
-- The application code licence is pending. Other datasets retain their own
-  provenance and licence notices in `data/`.
+- Other datasets retain their own provenance and licence notices in `data/`.
+  The Gnostoa submodule retains its own licence.

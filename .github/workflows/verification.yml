@@ -64,6 +64,7 @@ jobs:
         with:
           persist-credentials: false
       - run: bash tests/hook-snapshots.sh
+      - run: bash tests/runtime-observation.sh
       - run: ./ci/verify fast
 
   regression:
