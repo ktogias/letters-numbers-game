@@ -173,3 +173,22 @@ test("calculation failure evidence can be displayed in either UI language", () =
   assert.match(en.message, /whole number/);
   assert.deepEqual(numbers.checkCalculation("7 + 3", [7, 3], "en"), numbers.checkCalculation("7 + 3", [7, 3]));
 });
+
+test("overlong, over-nested and over-tokenized calculations return localized errors, not exceptions", () => {
+  const tiles = [1, 2, 3, 4, 5, 6];
+  for (const language of ["el", "en"]) {
+    for (const source of [
+      "(".repeat(20000) + "1" + ")".repeat(20000),
+      "(".repeat(33) + "1" + ")".repeat(33),
+      "1+".repeat(70) + "1",
+      ("1=1\n").repeat(33),
+    ]) {
+      const result = numbers.checkCalculation(source, tiles, language);
+      assert.equal(result.ok, false);
+      assert.equal(result.code, "too-complex");
+      assert.ok(result.messageEl && result.messageEn);
+      assert.equal(result.message, language === "en" ? result.messageEn : result.messageEl);
+    }
+    assert.equal(numbers.checkCalculation("(1+2)*3", tiles, language).value, 9);
+  }
+});

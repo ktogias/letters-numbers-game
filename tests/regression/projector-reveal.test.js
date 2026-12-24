@@ -112,10 +112,11 @@ function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.
       addEventListener(name, handler) { handlers[name] = handler; },
     },
     localStorage: {
-      getItem: () => storage.value,
-      setItem(_key, value) {
-        if (storage.error) throw storage.error;
-        storage.value = value;
+      getItem: (key) => key === "lng-state-v1" ? storage.value : storage.backups?.[key] ?? null,
+      setItem(key, value) {
+        if (storage.error || (key !== "lng-state-v1" && storage.backupError)) throw storage.error || storage.backupError;
+        if (key === "lng-state-v1") storage.value = value;
+        else (storage.backups ||= {})[key] = value;
       },
     },
     confirm,
@@ -195,14 +196,21 @@ test("replacing a suspended match requires confirmation and only then resets it"
 });
 
 test("malformed cached fields do not prevent loading, and compatible preferences survive", () => {
-  const game = setupBrowser({
+  const original = {
     view: "match", match: { teams: {} }, round: { type: "numbers", answers: {} },
     acceptedWords: {}, settings: { title: "Πρόβα", titleIsCustom: true, letterCount: "broken" },
-  });
+  };
+  const storage = { value: JSON.stringify(original) };
+  const game = setupBrowser(original, { storage, confirm: () => true });
   assert.equal(game.document.title, "Πρόβα");
   assert.match(game.app.innerHTML, /Πρόβα/);
   game.click("end-timer");
   game.click("go-home");
+  assert.deepEqual(game.state(), original, "ordinary navigation must not destroy the rejected snapshot");
+  assert.equal(game.notice.hidden, false);
+  assert.match(game.app.innerHTML, /data-action="recover-save"/);
+  game.click("recover-save");
+  assert.ok(Object.values(storage.backups).includes(JSON.stringify(original)));
   const saved = game.state();
   assert.equal(saved.settings.letterCount, 9);
   assert.deepEqual(saved.acceptedWords, []);
@@ -713,7 +721,8 @@ test("restored tile attribute injection is rejected before rendering", () => {
     assert.doesNotMatch(game.app.innerHTML, /data-injected/);
     assert.match(game.app.innerHTML, /<main class="home">/);
     game.click("open-help");
-    assert.equal(game.state().round, null);
+    assert.equal(game.state().round.tiles.length, 1, "rejected original must not be overwritten");
+    assert.equal(game.notice.hidden, false);
   }
 });
 
@@ -753,4 +762,41 @@ test("scoreboard chooser label is true localized text", () => {
     assert.match(game.app.innerHTML, language === "en" ? /class="chooser-note"> • chooses/ : /class="chooser-note"> • διαλέγει/);
     assert.equal((game.app.innerHTML.match(/class="chooser-note"/g) || []).length, 1);
   }
+});
+
+test("restore rejects missing winner and inconsistent match references without replacing stored data", () => {
+  const bracket = tournament.createBracket(["A","B","C","D"]);
+  const match = tournament.createMatch(["A","B"], "short");
+  const round = { type: "letters", phase: "pick", tiles: [], answers: ["",""], overrides: [null,null], recorded: false };
+  for (const corrupt of [
+    {view:"bracket", bracket:{...bracket,rounds:bracket.rounds.map((r,i)=>i===0?r.map((m,j)=>j===0?{slots:m.slots}:m):r)}},
+    {view:"match", bracket,match,round,matchRef:{round:0,match:0,teams:[2,3]}},
+  ]) {
+    const storage={value:JSON.stringify(corrupt)};
+    const game=setupBrowser(corrupt,{storage});
+    assert.match(game.app.innerHTML, /<main class="home">/);
+    assert.equal(game.notice.hidden,false);
+    game.click("open-help");game.click("close-modal");
+    assert.equal(storage.value,JSON.stringify(corrupt));
+  }
+});
+test("corrupt save reset requires confirmation, preserves raw backup, and fails closed on write failure or newer save", () => {
+  const corrupt={view:"match",match:{teams:{}},settings:{language:"en",sound:false}};
+  const raw=JSON.stringify(corrupt), storage={value:raw};
+  let approve=false;
+  const game=setupBrowser(corrupt,{storage,confirm:()=>approve});
+  game.click("recover-save");
+  assert.equal(storage.value,raw);
+  approve=true;storage.backupError=new Error("quota");
+  game.click("recover-save");
+  assert.equal(storage.value,raw);assert.equal(game.notice.hidden,false);
+  delete storage.backupError;
+  storage.value=JSON.stringify({view:"home",settings:{language:"el"}});
+  const newer=storage.value;game.click("recover-save");
+  assert.equal(storage.value,newer);
+  storage.value=raw;
+  const next=setupBrowser(corrupt,{storage,confirm:()=>true});
+  next.click("recover-save");
+  assert.ok(Object.values(storage.backups).includes(raw));
+  assert.equal(next.state().match,null);assert.equal(next.notice.hidden,true);
 });
