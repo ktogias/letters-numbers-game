@@ -25,7 +25,7 @@ commands.
 
 ## Decision
 
-- [ci/verify](../../ci/verify) is the single entry point. `fast` runs
+- [ci/verify](../../ci/verify) is the single entry point for the declared Gnostoa OCI suites. `fast` runs
   `tests/unit`, `regression` runs unit and regression tests. Other suites are
   declared absent and report `SKIP`.
 - `ci/verify` enters the same project image locally and in GitHub Actions.
@@ -41,7 +41,15 @@ commands.
   container configuration. The invocation-bound observation is published
   atomically alongside the suite evidence.
 - Capabilities `integration`, `smoke`, `extended` and `deployable_artifact`
-  are false until a real suite or deployment exists.
+  are false for this OCI adapter. As a separate mandatory provider regression
+  step, run [ci/browser-smoke](../../ci/browser-smoke) on the hosted Linux
+  runner with Chrome for Testing 159.0.8154.112 (archive SHA-256
+  `6b10f4a9d82f26bff4c2ad4884f3ff955245de7cd8c9ec0745eee485fdd2f4eb`) and
+  Node 22.23.4. The OS is provider-managed, not an OCI-pinned runtime. The
+  browser probe starts a fresh profile and disables page networking; it
+  exercises persistence, timers, audio activation, error handling and layout
+  through the real offline entry point. No production build or browser package
+  is required to play.
 
 ## Consequences
 

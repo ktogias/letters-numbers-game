@@ -217,6 +217,16 @@
     ["/", "/"], ["÷", "/"], [":", "/"],
   ]);
 
+  const MAX_CALC_LENGTH = 1024;
+  const MAX_CALC_TOKENS = 128;
+  const MAX_CALC_DEPTH = 32;
+  const MAX_CALC_STEPS = 32;
+
+  function tooComplex() {
+    return new CalcError("too-complex", "Η πράξη είναι υπερβολικά μεγάλη ή σύνθετη. Γράψτε λιγότερα βήματα.",
+      "The calculation is too long or complex. Enter fewer steps.");
+  }
+
   function tokenize(text) {
     const tokens = [];
     let i = 0;
@@ -238,6 +248,7 @@
       } else {
         throw new CalcError("syntax", `Άγνωστο σύμβολο «${ch}».`, `Unknown symbol “${ch}”.`);
       }
+      if (tokens.length > MAX_CALC_TOKENS) throw tooComplex();
     }
     return tokens;
   }
@@ -247,7 +258,8 @@
     let pos = 0;
     const peek = () => tokens[pos];
 
-    function primary() {
+    function primary(depth) {
+      if (depth > MAX_CALC_DEPTH) throw tooComplex();
       const t = peek();
       if (!t) throw new CalcError("syntax", "Η πράξη τελειώνει απότομα.", "The calculation ends unexpectedly.");
       if (t.type === "num") {
@@ -256,7 +268,7 @@
       }
       if (t.type === "(" || t.type === "[") {
         pos += 1;
-        const node = expression();
+        const node = expression(depth + 1);
         const closing = t.type === "(" ? ")" : "]";
         if (peek()?.type !== closing) {
           throw new CalcError("syntax", `Χρειάζεται «${closing}» για να κλείσει το «${t.type}».`, `Expected “${closing}” to close “${t.type}”.`);
@@ -267,27 +279,27 @@
       throw new CalcError("syntax", "Λείπει ένας αριθμός.", "A number is missing.");
     }
 
-    function term() {
-      let node = primary();
+    function term(depth) {
+      let node = primary(depth);
       while (peek() && peek().type === "op" && (peek().value === "*" || peek().value === "/")) {
         const op = tokens[pos].value;
         pos += 1;
-        node = { kind: "op", op, left: node, right: primary() };
+        node = { kind: "op", op, left: node, right: primary(depth) };
       }
       return node;
     }
 
-    function expression() {
-      let node = term();
+    function expression(depth) {
+      let node = term(depth);
       while (peek() && peek().type === "op" && (peek().value === "+" || peek().value === "-")) {
         const op = tokens[pos].value;
         pos += 1;
-        node = { kind: "op", op, left: node, right: term() };
+        node = { kind: "op", op, left: node, right: term(depth) };
       }
       return node;
     }
 
-    const tree = expression();
+    const tree = expression(0);
     if (pos !== tokens.length) throw new CalcError("syntax", "Η πράξη δεν είναι σωστά γραμμένη.", "The calculation is not written correctly.");
     return tree;
   }
@@ -341,13 +353,16 @@
    */
   function checkCalculation(text, numbers, language = "el") {
     try {
-      const source = String(text || "").trim();
+      const input = String(text || "");
+      if (input.length > MAX_CALC_LENGTH) throw tooComplex();
+      const source = input.trim();
       if (!source) throw new CalcError("empty", "Δεν δόθηκε πράξη.", "No calculation was entered.");
       const pool = numbers.slice();
       const steps = [];
       let value;
       if (source.includes("=")) {
         const parts = source.split(/[\n;,]+/).map((s) => s.trim()).filter(Boolean);
+        if (parts.length > MAX_CALC_STEPS) throw tooComplex();
         for (const part of parts) {
           const sides = part.split("=");
           if (sides.length !== 2 || !sides[0].trim()) {

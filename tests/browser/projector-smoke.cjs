@@ -1,0 +1,274 @@
+"use strict";
+// Real offline entry point. No packages, actual user profile, or live HTTP game service.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+const { spawn } = require("node:child_process");
+const { once } = require("node:events");
+const T = require("../../src/tournament.js");
+const root = path.resolve(__dirname, "../..");
+const profile = fs.mkdtempSync(path.join(os.tmpdir(), "lng-browser-"));
+const browser = spawn(process.env.LNG_CHROME_BIN || "google-chrome", [
+  "--headless=new", "--disable-gpu", "--mute-audio", "--no-first-run",
+  "--no-default-browser-check", "--disable-background-networking", "--disable-component-update",
+  "--disable-sync", "--remote-debugging-address=127.0.0.1", "--remote-debugging-port=0",
+  "--user-data-dir=" + profile,
+  ...(process.env.LNG_CHROME_NO_SANDBOX === "1" ? ["--no-sandbox"] : []),
+  "about:blank",
+], { stdio: "ignore" });
+let ws, id = 0, expectedDialog = false, launchError;
+const pending = new Map(), exceptions = [], requests = [];
+browser.on("error", (e) => { launchError = e; });
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+async function until(fn, description, ms = 10000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (launchError) throw launchError;
+    const value = await fn();
+    if (value) return value;
+    await sleep(50);
+  }
+  throw Error("Timed out: " + description);
+}
+function command(method, params = {}) {
+  const current = ++id;
+  return new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => { pending.delete(current); reject(Error("CDP timeout: " + method)); }, 10000);
+    pending.set(current, { resolve, reject, timeout });
+    ws.send(JSON.stringify({ id: current, method, params }));
+  });
+}
+async function evaluate(expression) {
+  const response = await command("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
+  assert.ok(!response.exceptionDetails, response.exceptionDetails?.exception?.description || response.exceptionDetails?.text);
+  return response.result.value;
+}
+async function ready(previous = null) {
+  await until(() => evaluate(`performance.timeOrigin !== ${JSON.stringify(previous)} && !!window.LNG &&
+    !!document.querySelector('[data-action]')`).catch(() => false), "offline game load");
+}
+function read() { return evaluate("JSON.parse(localStorage.getItem('lng-state-v1'))"); }
+async function click(selector, trusted = false) {
+  if (trusted) {
+    const position = await evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});
+      if(!e||e.disabled||e.closest('[hidden]'))throw Error("Unavailable control"); e.scrollIntoView({block:"center"});
+      const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
+    for (const type of ["mousePressed", "mouseReleased"])
+      await command("Input.dispatchMouseEvent", { type, ...position, button: "left", clickCount: 1 });
+  } else {
+    await evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});
+      if(!e||e.disabled||e.closest('[hidden]'))throw Error("Unavailable control");e.click();return true;})()`);
+  }
+}
+async function reload() {
+  const before = await evaluate("performance.timeOrigin");
+  await command("Page.reload", { ignoreCache: true });
+  await ready(before);
+}
+async function seed(snapshot) {
+  await evaluate(`localStorage.setItem("lng-state-v1",${JSON.stringify(JSON.stringify(snapshot))})`);
+  await reload();
+}
+async function settings(values) {
+  await click('[data-action="open-settings"]');
+  await evaluate(`(()=>{const f=document.querySelector("#settings-form");
+    for(const [k,v] of Object.entries(${JSON.stringify(values)})){
+      const e=f.elements.namedItem(k);if(e.type==="checkbox")e.checked=v;else e.value=String(v);
+      e.dispatchEvent(new Event("input",{bubbles:true}));
+    }f.requestSubmit();return true;})()`);
+}
+async function enterAnswer(team, answer) {
+  await evaluate(`(()=>{const e=document.querySelector('[data-answer="${team}"]');
+    e.value=${JSON.stringify(answer)};e.dispatchEvent(new Event("input",{bubbles:true}));return true;})()`);
+}
+async function geometry() {
+  return evaluate(`(()=>{const m=document.querySelector(".modal"),f=document.querySelector(".footer"),
+    save=document.querySelector("#settings-form button[type=submit]");
+    return {w:document.documentElement.scrollWidth,h:document.documentElement.scrollHeight,
+      vw:innerWidth,vh:innerHeight,footer:f?.getBoundingClientRect().bottom,
+      modalHeight:m?.clientHeight,modalScroll:m?.scrollHeight,saveBottom:save?.getBoundingClientRect().bottom};})()`);
+}
+function assertFit(g, label) {
+  assert.ok(g.w <= g.vw + 1 && g.h <= g.vh + 1, label + ": " + JSON.stringify(g));
+  if (g.footer !== undefined) assert.ok(g.footer <= g.vh + 1, label + ": footer");
+  if (g.saveBottom !== undefined) assert.ok(g.modalScroll <= g.modalHeight + 1 && g.saveBottom <= g.vh,
+    label + ": settings scroll");
+}
+async function main() {
+  const port = await until(() => {
+    try { return fs.readFileSync(path.join(profile, "DevToolsActivePort"), "utf8").split("\n")[0]; }
+    catch { return false; }
+  }, "Chrome debugger");
+  const response = await fetch("http://127.0.0.1:" + port + "/json/list");
+  const tabs = await response.json();
+  ws = new WebSocket(tabs.find((t) => t.type === "page").webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => {
+    ws.addEventListener("open", resolve, { once: true });
+    ws.addEventListener("error", reject, { once: true });
+  });
+  ws.addEventListener("message", (event) => {
+    const message = JSON.parse(event.data);
+    if (message.id) {
+      const entry = pending.get(message.id);
+      if (!entry) return;
+      pending.delete(message.id);
+      clearTimeout(entry.timeout);
+      if (message.error) entry.reject(Error(message.error.message)); else entry.resolve(message.result);
+    } else if (message.method === "Runtime.exceptionThrown") {
+      exceptions.push(message.params.exceptionDetails.exception?.description || message.params.exceptionDetails.text);
+    } else if (message.method === "Network.requestWillBeSent") requests.push(message.params.request.url);
+    else if (message.method === "Page.javascriptDialogOpening") {
+      const accept = expectedDialog;
+      expectedDialog = false;
+      if (!accept) exceptions.push("Unexpected browser dialog: " + message.params.message);
+      command("Page.handleJavaScriptDialog", { accept }).catch((e) => exceptions.push(e.message));
+    }
+  });
+  await command("Page.enable");
+  await command("Runtime.enable");
+  await command("Network.enable");
+  await command("Network.emulateNetworkConditions", { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
+  await command("Emulation.setDeviceMetricsOverride", { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
+  // Inspect the existing audio graph state and scheduled cue count, not sound output.
+  await command("Page.addScriptToEvaluateOnNewDocument", { source: `(()=>{
+    const Original=window.AudioContext; window.__audioContexts=[]; window.__cueStarts=0;
+    if(!Original)return;
+    const originalCreate=Original.prototype.createOscillator;
+    Original.prototype.createOscillator=function(...args){
+      const o=originalCreate.apply(this,args);const start=o.start;
+      o.start=function(...args){window.__cueStarts++;return start.apply(this,args)};return o;
+    };
+    window.AudioContext=new Proxy(Original,{construct(Target,args){const a=new Target(...args);window.__audioContexts.push(a);return a}});
+  })()` });
+  const version = await command("Browser.getVersion");
+  console.log("Browser:", version.product, "Node:", process.version);
+  await command("Page.navigate", { url: pathToFileURL(path.join(root, "index.html")).href });
+  await ready();
+  await settings({ language: "en", sound: false, secondsLetters: 45, secondsNumbers: 30, allowProperNames: true });
+  let state = await read();
+  assert.equal(state.settings.secondsLetters, 45);
+  assert.equal(state.settings.secondsNumbers, 30);
+  await click('[data-action="free-play"]');
+  await click('[data-action="next-letters"]');
+  for (let i = 0; i < 9; i++) await click('[data-action="' + (i < 4 ? "vowel" : "consonant") + '"]');
+  const start = Date.now();
+  await click('[data-action="start-timer"]', true);
+  state = await read();
+  assert.ok(Math.abs(state.round.endsAt - start - 45000) < 1000);
+  const deadline = state.round.endsAt;
+  await reload();
+  assert.equal((await read()).round.endsAt, deadline);
+  await settings({ language: "el", secondsLetters: 15, secondsNumbers: 30, allowProperNames: false });
+  state = await read();
+  assert.equal(state.round.settings.language, "en");
+  assert.equal(state.round.settings.secondsLetters, 45);
+  assert.equal(state.round.settings.allowProperNames, true);
+  await click('[data-action="open-help"]');
+  assert.match(await evaluate('document.querySelector(".modal").textContent'), /Επιτρέπονται κύρια ονόματα/);
+  assert.match(await evaluate('document.querySelector(".modal").textContent'), /Λεξικό: Αγγλικά/);
+  await click('[data-action="close-modal"]');
+  await click('[data-action="end-timer"]');
+  await enterAnswer(0, state.round.tiles.join(""));
+  await click('[data-action="check"]');
+  if ((await read()).round.results[0].status === "dictionary")
+    await click('[data-action="override"][data-team="0"][data-value="accept-once"]');
+  await click('[data-action="reveal"]');
+  assert.equal((await read()).match.history.length, 1);
+  console.log("PASS actual offline 45s letters, reload, frozen language and scoring");
+  await click('[data-action="next-numbers"]');
+  await click('[data-action="large"][data-count="2"]');
+  await until(async () => (await read()).round.phase === "ready", "numbers draw");
+  const numberStarted = Date.now();
+  await click('[data-action="start-timer"]', true);
+  state = await read();
+  assert.ok(Math.abs(state.round.endsAt - numberStarted - 30000) < 1000);
+  await click('[data-action="end-timer"]');
+  const solution = state.round.solution.steps.map((s) => s.a + s.op + s.b + "=" + s.result).join("\n") ||
+    String(state.round.target);
+  await enterAnswer(0, solution);
+  await click('[data-action="check"]');
+  await click('[data-action="reveal"]');
+  assert.equal((await read()).round.results[0].value, state.round.target);
+  assertFit(await geometry(), "numbers reveal");
+  console.log("PASS numbers 30s and score");
+  const match = T.createMatch(["Team A", "Team B"], "short");
+  const bracket = T.createBracket(Array.from({ length: 16 }, (_, i) => "Team " + (i + 1)));
+  for (const language of ["en", "el"]) {
+    await seed({ view: "bracket", bracket, settings: { language, sound: false } });
+    assertFit(await geometry(), language + " 16-team bracket");
+    await click('[data-action="open-settings"]');
+    assertFit(await geometry(), language + " settings");
+    await click('[data-action="close-modal"]');
+  }
+  await seed({ view: "match", match, settings: { language: "en", sound: false },
+    round: { type: "letters", phase: "answers", settings: { language: "en", letterCount: 9 },
+      tiles: [..."ABCDEFIJK"], answers: ["ABCDEFIJK", "KJIFEDCBA"], overrides: [null, null], recorded: false } });
+  await click('[data-action="check"]');
+  assertFit(await geometry(), "two checked unknown words");
+  console.log("PASS 1600×900 bracket, both settings languages and checked words");
+  const numbers = { type: "numbers", phase: "answers", numbers: [1,2,3,4,5,6], target: 21,
+    solution: { steps: [{ a:5,op:"*",b:4,result:20 },{ a:20,op:"+",b:1,result:21 }] },
+    answers: ["",""], results: null, recorded: false, settings: { language:"en", secondsNumbers:30 } };
+  await seed({ view:"match", match, round:numbers, settings:{language:"en",sound:false} });
+  await enterAnswer(0, "(".repeat(20000) + "1" + ")".repeat(20000));
+  await click('[data-action="check"]');
+  assert.equal((await read()).round.results[0].code, "too-complex");
+  await enterAnswer(0, "5*4+1");
+  await click('[data-action="reveal"]');
+  assert.equal((await read()).round.results[0].value, 21);
+  console.log("PASS overcomplex paste is localized; corrected calculation scores");
+  const corrupt = { view:"match", match:T.recordRound(match,{type:"letters",points:[5,3]}),
+    bracket:T.createBracket(["Team A","Team B","Team C","Team D"]), matchRef:{round:0,match:0,teams:[0,1]},
+    round:{...numbers, answers:null}, settings:{language:"en",sound:false} };
+  await seed(corrupt);
+  assert.equal(await evaluate('document.querySelector("#save-notice").hidden'), false);
+  await click('[data-action="open-settings"]'); await click('[data-action="close-modal"]');
+  assert.deepEqual(await read(), corrupt);
+  expectedDialog = true;
+  await click('[data-action="recover-save"]', true);
+  await until(async () => (await read()).match === null, "explicit recovery backup");
+  const savedBackup = await evaluate(`Object.keys(localStorage).filter(k=>k.startsWith("lng-state-v1-recovery"))
+    .map(k=>localStorage.getItem(k))`);
+  assert.ok(savedBackup.includes(JSON.stringify(corrupt)));
+  assert.equal(await evaluate('document.querySelector("#save-notice").hidden'), true);
+  console.log("PASS rejected original preserved until explicit verified backup");
+  // Restore a partially elapsed 30-second round without a user gesture.
+  // Synthetic deadlines are short so CI doesn't wait an entire classroom round.
+  const restored = (ms) => ({ view:"match", match, settings:{language:"en",sound:true,secondsNumbers:30},
+    round:{...numbers,phase:"running",endsAt:Date.now()+ms} });
+  const almostExpired = restored(6000);
+  await seed(almostExpired);
+  assert.equal((await read()).round.endsAt, almostExpired.round.endsAt);
+  assert.equal(await evaluate('document.querySelector("#audio-notice").hidden'), false);
+  assert.equal(await evaluate("navigator.userActivation.hasBeenActive"), false);
+  await until(async () => (await read()).round.phase === "answers", "expiry without audio gesture", 12000);
+  assert.equal(await evaluate("__cueStarts"), 0, "never queue stale cues");
+  const newRound = restored(10000);
+  await seed(newRound);
+  await click('[data-action="enable-audio"]', true);
+  await until(() => evaluate('__audioContexts.some(a=>a.state==="running")'), "audio resumed by user gesture");
+  assert.equal(await evaluate('document.querySelector("#audio-notice").hidden'), true);
+  assert.equal((await read()).round.endsAt, newRound.round.endsAt);
+  await until(async()=> (await read()).round.phase==="answers", "expiry with sound enabled", 15000);
+  assert.ok(await evaluate("__cueStarts >= 3"), "existing end cue scheduled only on running context");
+  console.log("PASS restored countdown, explicit audio gesture, no queued stale cues");
+  assert.deepEqual(exceptions, []);
+  assert.deepEqual(requests.filter((u) => /^https?:/.test(u)), []);
+  console.log("PASS no page HTTP(S) requests or uncaught exceptions");
+}
+
+main().catch((err) => { console.error(err); process.exitCode = 1; }).finally(async () => {
+  for (const entry of pending.values()) { clearTimeout(entry.timeout); entry.reject(Error("Closing browser")); }
+  pending.clear();
+  try { ws?.close(); } catch {}
+  if (browser.exitCode === null && browser.signalCode === null) {
+    const exited = once(browser, "exit").catch(() => {});
+    browser.kill("SIGTERM");
+    await Promise.race([exited, sleep(2000)]);
+    if (browser.exitCode === null && browser.signalCode === null) browser.kill("SIGKILL");
+    await Promise.race([exited, sleep(1000)]);
+  }
+  fs.rmSync(profile, { recursive: true, force: true });
+});

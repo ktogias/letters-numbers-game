@@ -800,3 +800,27 @@ test("corrupt save reset requires confirmation, preserves raw backup, and fails 
   assert.ok(Object.values(storage.backups).includes(raw));
   assert.equal(next.state().match,null);assert.equal(next.notice.hidden,true);
 });
+
+test("help uses frozen active rules and current UI language, other round shows next settings", () => {
+  const match = tournament.createMatch(["A","B"], "short");
+  const current = {language:"en",allowProperNames:true,secondsLetters:45,secondsNumbers:30,scoring:"own",sound:false};
+  const letter = setupBrowser({view:"match",match,settings:current,round:{
+    type:"letters",phase:"answers",settings:{language:"el",allowProperNames:false,secondsLetters:60,scoring:"classic"},
+    tiles:[..."ΠΑΤΡΑΜΕΛΙ"],answers:["",""],overrides:[null,null],recorded:false
+  }});
+  letter.click("open-help");
+  assert.match(letter.app.innerHTML,/Each team has 60 seconds/);
+  assert.match(letter.app.innerHTML,/Proper names are not allowed/);
+  assert.match(letter.app.innerHTML,/Dictionary: Greek/);
+  assert.match(letter.app.innerHTML,/Only the longest valid word scores/);
+  assert.match(letter.app.innerHTML,/In 30 seconds approach the target/);
+  const number=setupBrowser({view:"match",match,settings:current,round:{
+    type:"numbers",phase:"answers",settings:{language:"el",secondsNumbers:90,scoring:"classic"},
+    numbers:[1,2,3,4],target:10,answers:["",""],recorded:false
+  }});
+  number.click("open-help");
+  assert.match(number.app.innerHTML,/Each team has 45 seconds/);
+  assert.match(number.app.innerHTML,/Proper names are allowed/);
+  assert.match(number.app.innerHTML,/In 90 seconds approach the target/);
+  assert.match(number.app.innerHTML,/Only the closest answer scores/);
+});

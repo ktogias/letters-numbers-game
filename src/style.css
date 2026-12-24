@@ -838,3 +838,30 @@ textarea {
     animation: none;
   }
 }
+
+
+/* Keep the ordinary projector screens on one 1600×900 display. Smaller
+ * displays and unusual content still scroll instead of clipping controls. */
+.recovery-actions, .audio-notice { padding: .35rem 1rem; }
+.audio-notice:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .75rem;
+  color: var(--accent);
+}
+.audio-notice button { padding: .25em .6em; }
+#settings-form { width: min(74rem, 94vw); }
+@media (min-aspect-ratio: 5/3) and (max-height: 1000px) {
+  #settings-form { padding: .9rem 1.5rem; }
+  #settings-form .field { gap: .3rem .6rem; margin: .15rem 0; }
+  #settings-form .actions { margin-top: .6rem; }
+  #settings-form h2 { margin-bottom: .4rem; }
+  .match-stage--answers, .match-stage--reveal { gap: .4rem; }
+  .match-stage--answers > .hint, .match-stage--reveal > .hint { margin: .15rem 0; }
+  .match-stage--answers .answer, .match-stage--reveal .answer { padding: .6rem .9rem; gap: .3rem; }
+  .match-stage--answers .mini-tiles button { padding: .3em .6em; }
+  .match-stage--answers .answer .controls { gap: .35rem; }
+  .match-stage--answers .answer .controls button { padding: .3em .65em; }
+  .match-stage--reveal .reveal .message { margin: .2em 0; }
+}

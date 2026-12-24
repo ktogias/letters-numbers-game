@@ -77,3 +77,15 @@ jobs:
         with:
           persist-credentials: false
       - run: ./ci/verify regression
+      # Provider browser evidence is separate from the pinned Node container.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.23.4'
+          package-manager-cache: false
+      - name: Required offline projector browser smoke
+        env:
+          # Only this disposable, credential-free hosted runner. Never reuse
+          # a real user profile; the page network is disabled by the test.
+          LNG_CHROME_NO_SANDBOX: '1'
+          LNG_CHROME_BIN: ''
+        run: ./ci/browser-smoke

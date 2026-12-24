@@ -36,7 +36,12 @@ x-project-knowledge:
    Remaining teams are paired in entry order. The last round uses the selected
    final format.
 6. With browser storage available, settings, bracket, current match and round,
-   active countdown deadline and judge-accepted words survive a reload.
+   active countdown deadline and judge-accepted words survive a reload. Validate
+   bracket topology, winner fields and active match references before restoring.
+   If a snapshot is invalid, keep its original bytes and show a warning; do not
+   overwrite it through normal navigation. Explicit new saving requires
+   confirmation and a separate verified backup, and fails closed if backup
+   storage is unavailable or a newer snapshot is detected.
 
 ## Evidence
 

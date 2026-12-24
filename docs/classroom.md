@@ -4,7 +4,9 @@ English | [Ελληνικά](classroom.el.md)
 
 - Use one laptop and projector, paper and pencils. Rehearse a practice round
   in class. Check that the last row can read the board and hear the timer,
-  and that a disposable score survives a reload. Use one browser tab.
+  and that a disposable score survives a reload. Use one browser tab. After
+  reloading, press **Enable sound** if prompted; the visual countdown keeps
+  its original deadline even while audio is blocked.
 - Teams of three to five children (four is a good starting point) share a
   desk. Let other pupils play along on paper. Keep participation voluntary.
 - Prefer same-grade rounds with age-appropriate presets. For younger children,
@@ -30,7 +32,9 @@ English | [Ελληνικά](classroom.el.md)
   scores tie, play a separate numbers tiebreak and award one point for the
   uniquely closest valid answer. Repeat if necessary.
 - Keep a paper score sheet as backup. A storage warning means recent changes
-  were not saved; record the current scores and bracket before reloading.
+  were not saved; record the current scores and bracket before reloading. An
+  invalid saved game is kept intact; download the original before starting a
+  new save. A new save requires an explicit confirmation and verified backup.
 
 For technical setup, keyboard shortcuts and licence information see the
 [README](../README.md). For development decisions see the

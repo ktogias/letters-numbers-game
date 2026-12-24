@@ -30,16 +30,23 @@ x-project-knowledge:
    round number and round type, and which team chooses.
 4. Countdown timer with a ring, warning colour in the last 10 seconds, ticks in
    the last 5 and an end chime (generated tones only), and a "silence in the
-   audience" cue.
+   audience" cue. After reload or autoplay blocking, explicitly offer sound
+   activation without changing the saved deadline; never queue missed cues
+   on a suspended audio clock.
 5. Operator controls: F vowel, S consonant, 0–4 large numbers, Space start
    timer, Enter next step; on-screen tiles and keypads to type answers without
    a physical keyboard; Greek mode maps Latin keys to Greek, and English
    mode takes Latin letters. Interface labels, help, settings and verdicts
    follow the selected UI language; active letter rounds retain their own
-   alphabet and word policy.
+   alphabet and word policy. Help shows the active round’s frozen rules for
+   its type, with the other type showing the next settings.
 6. A winner screen per match and a champion banner on the bracket.
 
 ## Evidence
 
 Display and browser behaviour are verified on the offline entry point. The
-repository currently declares Node suites for logic and data integrity.
+repository declares Node suites for logic and data integrity; the required
+provider regression job also runs the [real browser smoke](../../tests/browser/projector-smoke.cjs)
+using a SHA-256-pinned Chrome-for-Testing archive, automation of 1600×900
+geometry and an isolated offline page. Audio state is observed without speaker
+measurement; the teacher checks actual audible volume and distant readability.

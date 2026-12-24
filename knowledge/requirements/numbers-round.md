@@ -30,7 +30,9 @@ x-project-knowledge:
    (`75 + 25 = 100`, one per line); later steps may reuse earlier results.
 4. Every intermediate result must be a positive whole number; each drawn
    number and each step result is used at most once; a wrong stated result is
-   reported with the correct value.
+   reported with the correct value. Reject overlong or overcomplex input with a
+   localized error rather than throwing an unhandled exception. The checker
+   bounds source length, statement count, token count and nesting depth.
 5. Regular-round points by distance from the target: exact 10, up to 5 away
    7, up to 10 away 5, and 0 otherwise. In own scoring, apply the tiers to
    every valid answer. In classic scoring, apply them only to the closest

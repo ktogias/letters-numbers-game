@@ -14,9 +14,15 @@ timer, scores, bracket and winner. Children work together on paper.
 3. Choose Full screen on the projector.
 
 The browser saves the bracket, score, settings and current round if local
-storage is available. Reloading retains the original countdown deadline.
+storage is available. Reloading retains the original countdown deadline. If the
+browser blocks audio after reload, use **Enable sound**; the visual timer never
+pauses and missed cues are not replayed.
 Use one browser tab: an older tab stops saving when it detects a newer saved
-snapshot and must be reloaded. If a save fails, write down the scores.
+snapshot and must be reloaded. If a save fails, write down the scores. An invalid
+stored game is preserved, rather than silently replaced. Download the original
+save if needed; **Start a new save** requires confirmation and first creates and
+verifies a separate local backup. If that backup cannot be written, the original
+save is not overwritten.
 
 ## How to play
 
@@ -95,6 +101,10 @@ V→Ω…). Use Latin letters in English mode or select the on-screen tiles.
   are bundled locally in `data/`.
 - Greek projector suggestions: [curated entries and explanations](data/projector-words-el.js).
 - Verification: `./ci/verify fast` and `./ci/verify regression` (Docker required).
+  `./ci/browser-smoke` runs the real offline entry point with the pinned
+  Chrome-for-Testing archive; it is required in the central regression job.
+  It uses Node 22, GNU timeout, curl and unzip on Linux; an existing matching
+  browser may be supplied via `LNG_CHROME_BIN`.
 - For Gnostoa checks in a fresh clone initialise the toolkit with
   `git submodule update --init`. Optional Git hooks use
   `git config --local core.hooksPath .githooks` and require the locally available

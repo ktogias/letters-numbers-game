@@ -49,7 +49,10 @@ Activate these settings during publication.
   publishes separate advisory names on topic branch pushes. The PR workflow
   checks the GitHub-generated test merge commit. Keep Actions token permissions
   read-only and the workflow free of path filters.
-- Exercise an intentionally failing candidate and a corrected candidate. Check
+- Exercise an intentionally failing candidate and a corrected candidate.
+  [Red PR candidate 70cd1e0](https://github.com/ktogias/letters-numbers-game/actions/runs/51605718081)
+  on 2026-12-24 had a failed required fast check and skipped regression;
+  GitHub reported mergeStateStatus=BLOCKED. No merge was attempted. Check
   that failure blocks integration and associate the passing checks with the
   latest merge candidate. Record the PR, commit and check URLs with the
   baseline review. [CODEOWNERS](../../.github/CODEOWNERS) identifies the

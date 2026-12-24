@@ -66,7 +66,13 @@ and under Node.js tests; the user interface is one module.
   (seeded solver/checker agreement and target constraints).
 - Run through [ci/verify](../../ci/verify).
 
+- Real browser checks: [projector smoke](../../tests/browser/projector-smoke.cjs)
+  via [ci/browser-smoke](../../ci/browser-smoke), required in the provider
+  regression job; uses checksum-pinned Chrome plus exact Node version on the
+  hosted runner, isolated profile and disabled page network. The Gnostoa
+  Node adapter remains an OCI-pinned fast/regression route.
+
 ## Open questions
 
-- A browser smoke test is not yet a declared CI capability; the UI was checked
-  manually with headless Chrome during development.
+- Hearing the timer and reading the projection from the back row still needs
+  human verification on the actual classroom equipment.

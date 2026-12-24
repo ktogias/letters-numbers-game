@@ -73,6 +73,7 @@
   let lastSavedSnapshot = null;
   let staleSnapshot = false;
   let saveFailed = false;
+  let restoreProblem = false;
   let state = loadState();
   state.acceptedWords.forEach((w) => dictionaries.el.accept(w));
   state.acceptedWordsEn.forEach((w) => dictionaries.en.accept(w));
@@ -96,6 +97,7 @@
     b.rounds.length - r === 3 ? tr("Προημιτελικοί", "Quarterfinals") : tr(`Γύρος ${r + 1}`, `Round ${r + 1}`);
   let timer = null;
   let audio = null;
+  const activeTones = new Set();
   let settingsDraft = null;
   let renderedView = null;
   let modalOpener = null;
@@ -154,41 +156,83 @@
     return Number.isInteger(value) && value >= min && value <= max;
   }
 
+  function validBracket(bracket) {
+    if (!isObject(bracket) || !Array.isArray(bracket.teams) || !bracket.teams.every(string) ||
+        bracket.teams.length < 2 || bracket.teams.length > T.MAX_TEAMS ||
+        !Array.isArray(bracket.rounds) || !bracket.rounds.length) return false;
+    const size = 2 ** Math.ceil(Math.log2(bracket.teams.length));
+    if (bracket.rounds.length !== Math.log2(size)) return false;
+    const validTeam = (slot) => Number.isInteger(slot) && slot >= 0 && slot < bracket.teams.length;
+    const seeded = [];
+    for (let r = 0; r < bracket.rounds.length; r += 1) {
+      const row = bracket.rounds[r];
+      if (!Array.isArray(row) || row.length !== size / (2 ** (r + 1))) return false;
+      for (let m = 0; m < row.length; m += 1) {
+        const match = row[m];
+        if (!isObject(match) || !pair(match.slots, (slot) => slot === null || slot === T.BYE || validTeam(slot)) ||
+            !(match.winner === null || (validTeam(match.winner) && match.slots.includes(match.winner)))) return false;
+        const [a, b] = match.slots;
+        if (r === 0) {
+          if (!validTeam(a) || !(validTeam(b) || b === T.BYE) ||
+              (b === T.BYE && match.winner !== a) || (validTeam(b) && a === b)) return false;
+          seeded.push(a);
+          if (b !== T.BYE) seeded.push(b);
+        } else {
+          const earlier = bracket.rounds[r - 1];
+          if (a !== earlier[m * 2].winner || b !== earlier[m * 2 + 1].winner ||
+              (match.winner !== null && (!validTeam(a) || !validTeam(b)))) return false;
+        }
+      }
+    }
+    return seeded.length === bracket.teams.length && new Set(seeded).size === bracket.teams.length &&
+      ["matchFormat", "finalFormat"].every((key) => Object.hasOwn(T.FORMATS, bracket[key]) && bracket[key] !== "free") &&
+      (bracket.headStarts == null || (Array.isArray(bracket.headStarts) && bracket.headStarts.length === bracket.teams.length &&
+        bracket.headStarts.every((x) => Number.isSafeInteger(x) && x >= 0)));
+  }
+
   function validSavedGame(saved) {
     const { match, bracket, round, matchRef } = saved;
     if (match != null && (!isObject(match) || !pair(match.teams, string) ||
         !Object.hasOwn(T.FORMATS, match.format) || !pair(match.scores, Number.isFinite) ||
         !Array.isArray(match.rounds) || !Array.isArray(match.history) ||
         match.history.some((entry) => !isObject(entry) || !pair(entry.points, Number.isFinite)))) return false;
-    if (bracket != null && (!isObject(bracket) || !Array.isArray(bracket.teams) || !bracket.teams.every(string) ||
-        !Array.isArray(bracket.rounds) || !bracket.rounds.length || bracket.rounds.some((matches) =>
-          !Array.isArray(matches) || !matches.length || matches.some((m) =>
-            !isObject(m) || !pair(m.slots, (slot) => slot === null || slot === T.BYE ||
-              (Number.isInteger(slot) && slot >= 0 && slot < bracket.teams.length)))))) return false;
-    if (matchRef != null && (!match || !isObject(matchRef) || !pair(matchRef.teams, Number.isInteger) ||
-        !bracket?.rounds[matchRef.round]?.[matchRef.match])) return false;
+    if (bracket != null && !validBracket(bracket)) return false;
+    if (match?.headStart != null && !pair(match.headStart, (x) => Number.isSafeInteger(x) && x >= 0)) return false;
+    if (matchRef != null) {
+      if (!match || !isObject(matchRef) || !pair(matchRef.teams, Number.isInteger) ||
+          !Number.isInteger(matchRef.round) || !Number.isInteger(matchRef.match) ||
+          matchRef.round < 0 || matchRef.match < 0) return false;
+      const slot = bracket?.rounds[matchRef.round]?.[matchRef.match];
+      if (!slot || slot.winner !== null ||
+          !matchRef.teams.every((team, i) => team === slot.slots[i] && match.teams[i] === bracket.teams[team])) return false;
+    }
     if (round == null) return true;
     if (!match || !isObject(round) || !pair(round.answers, string) ||
         !["pick", "choose", "working", "ready", "running", "answers", "reveal"].includes(round.phase) ||
         (round.results != null && !pair(round.results, (v) => v === null || isObject(v))) ||
         (round.phase === "reveal" && !pair(round.points, Number.isFinite))) return false;
-    if (round.type === T.LETTERS) return Array.isArray(round.tiles) && round.tiles.every((tile) =>
+    if (round.type === T.LETTERS) return ["pick", "ready", "running", "answers", "reveal"].includes(round.phase) &&
+      Array.isArray(round.tiles) && round.tiles.length <= 10 && round.tiles.every((tile) =>
       string(tile) && (round.settings?.language === "en" ? /^[A-Z]$/ : /^[Α-Ω]$/).test(tile)) && (round.overrides == null || pair(round.overrides, (v) =>
         v === null || ["accept", "accept-once", "accept-ordinary", "reject", "reject-forget"].includes(v)));
-    return round.type === T.NUMBERS && Array.isArray(round.numbers) && round.numbers.every(Number.isFinite) &&
-      (round.target === null || Number.isFinite(round.target)) && (round.solution == null ||
+    const positive = (v) => Number.isSafeInteger(v) && v > 0;
+    return round.type === T.NUMBERS && ["choose", "working", "ready", "running", "answers", "reveal"].includes(round.phase) &&
+      Array.isArray(round.numbers) && round.numbers.length <= 6 && round.numbers.every(positive) &&
+      (round.target === null || positive(round.target)) &&
+      (round.phase !== "reveal" || (round.results == null || round.results.every((v) => v == null || !v.ok || positive(v.value)))) &&
+      (round.solution == null ||
         (Array.isArray(round.solution.steps) && round.solution.steps.every((step) =>
-          isObject(step) && [step.a, step.b, step.result].every(Number.isFinite) && string(step.op))));
+          isObject(step) && [step.a, step.b, step.result].every(positive) && ["+", "-", "*", "/"].includes(step.op))));
   }
 
   function loadState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       lastSavedSnapshot = raw;
-      if (!raw) return initialState();
+      if (raw === null) return initialState();
       const saved = JSON.parse(raw);
       const s = initialState();
-      if (!isObject(saved)) return s;
+      if (!isObject(saved)) { restoreProblem = true; return s; }
       s.settings = normaliseSettings(saved.settings);
       for (const key of ["acceptedWords", "acceptedWordsEn", "acceptedNamesEl", "acceptedNamesEn"]) {
         if (Array.isArray(saved[key])) s[key] = saved[key].filter(string);
@@ -205,7 +249,7 @@
         for (const key of ["setupMatchFormat", "setupFinalFormat"]) {
           if (Object.hasOwn(T.FORMATS, saved[key])) s[key] = saved[key];
         }
-      }
+      } else restoreProblem = true;
       if (!["home", "setup-tournament", "setup-match", "bracket", "match", "result"].includes(s.view)) s.view = "home";
       if (s.view === "result" && (!s.match || T.winnerOf(s.match) === null)) {
         s.view = s.match ? "match" : "home";
@@ -232,11 +276,13 @@
       }
       return s;
     } catch (err) {
+      if (lastSavedSnapshot !== null) restoreProblem = true;
+      else saveFailed = true;
       return initialState();
     }
   }
 
-  function saveState() {
+  function saveState({ recover = false } = {}) {
     try {
       state.acceptedWords = dictionaries.el.accepted;
       state.acceptedWordsEn = dictionaries.en.accepted;
@@ -247,10 +293,13 @@
         staleSnapshot = true;
         return;
       }
+      // A rejected snapshot remains byte-for-byte intact until explicit recovery.
+      if (restoreProblem && !recover) return;
       const persisted = { ...state, modal: null, settingsError: null };
       const snapshot = JSON.stringify(persisted);
       localStorage.setItem(STORAGE_KEY, snapshot);
       lastSavedSnapshot = snapshot;
+      restoreProblem = false;
       saveFailed = false;
     } catch (err) {
       // Keep playing in memory but never imply that the current state was saved.
@@ -265,12 +314,62 @@
     if (!notice || notice === app) return;
     const message = staleSnapshot
       ? tr("Άλλη καρτέλα άλλαξε την αποθήκευση. Οι αλλαγές εδώ δεν αποθηκεύονται. Ανανεώστε τη σελίδα για να φορτώσετε το αποθηκευμένο παιχνίδι.", "Another tab changed the saved game. Changes here are not being saved. Reload to load the saved game.")
-      : saveFailed
+      : restoreProblem
+        ? tr("Το αποθηκευμένο παιχνίδι δεν μπορεί να ανακτηθεί με ασφάλεια. Το αρχικό αντίγραφο διατηρείται. Οι νέες αλλαγές δεν αποθηκεύονται μέχρι να επιλέξετε νέα αποθήκευση.",
+          "The saved game cannot be restored safely. The original snapshot is preserved. New changes are not saved until you choose a new save.") +
+          (saveFailed ? tr(" Η δημιουργία αντιγράφου ή η νέα αποθήκευση απέτυχε.", " The backup or new save failed.") : "")
+        : saveFailed
         ? tr("Ο browser δεν αποθήκευσε τις τελευταίες αλλαγές. Σημειώστε το σκορ και το ταμπλό πριν κλείσετε ή ανανεώσετε τη σελίδα.", "The browser did not save the latest changes. Write down the score and bracket before closing or reloading.")
         : "";
     if (notice.textContent !== message) {
       notice.hidden = !message;
       notice.textContent = message;
+    }
+  }
+
+  function recoveryControlsHtml() {
+    if (!restoreProblem) return "";
+    return `<div class="controls recovery-actions">
+      <button data-action="download-save">${tr("Λήψη αρχικού αντιγράφου", "Download original save")}</button>
+      <button data-action="recover-save" ${staleSnapshot ? "disabled" : ""}>${tr("Έναρξη νέας αποθήκευσης", "Start a new save")}</button>
+    </div>`;
+  }
+
+  function downloadOriginalSave() {
+    if (!restoreProblem || lastSavedSnapshot === null) return;
+    const url = URL.createObjectURL(new Blob([lastSavedSnapshot], { type: "application/json" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "letters-numbers-recovery.json";
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function recoverSave() {
+    if (!restoreProblem || lastSavedSnapshot === null || staleSnapshot) return;
+    if (!window.confirm(tr("Να αποθηκευτεί η τρέχουσα κατάσταση; Πρώτα θα διατηρηθεί ξεχωριστό αντίγραφο της αρχικής αποθήκευσης.",
+      "Save the current game? A separate backup of the original save will be preserved first."))) return;
+    try {
+      if (localStorage.getItem(STORAGE_KEY) !== lastSavedSnapshot) {
+        staleSnapshot = true;
+        return;
+      }
+      // Never overwrite an earlier recovery or erase the rejected snapshot
+      // unless a separate byte-identical backup has been read back.
+      let key = STORAGE_KEY + "-recovery";
+      for (let i = 1; ; i += 1) {
+        const existing = localStorage.getItem(key);
+        if (existing === null) { localStorage.setItem(key, lastSavedSnapshot); break; }
+        if (existing === lastSavedSnapshot) break;
+        if (i >= 100) throw Error("No free recovery key");
+        key = STORAGE_KEY + "-recovery-" + i;
+      }
+      if (localStorage.getItem(key) !== lastSavedSnapshot) throw Error("Recovery backup mismatch");
+      saveState({ recover: true });
+    } catch (err) {
+      saveFailed = true;
+    } finally {
+      render();
     }
   }
 
@@ -340,10 +439,53 @@
   // Sound (generated tones, no recorded music)
   // ------------------------------------------------------------------
 
-  function tone(freq, duration, delay, volume) {
-    if (!state.settings.sound) return;
+  function showAudioNotice() {
+    const notice = document.getElementById("audio-notice");
+    if (!notice || notice === app) return;
+    const blocked = state.settings.sound && audio?.state !== "running";
+    if (!blocked && notice.contains?.(document.activeElement)) {
+      app.querySelector("[data-autofocus], [data-action=end-timer], [data-action=go-home]")?.focus();
+    }
+    notice.hidden = !blocked;
+  }
+
+  function cancelTones() {
+    for (const playing of activeTones) {
+      try { playing.osc.disconnect(); playing.gain.disconnect(); playing.osc.stop(); } catch { /* Already ended. */ }
+    }
+    activeTones.clear();
+  }
+
+  // This is invoked only by user controls or keyboard interaction, never
+  // by a timer or restoration. Autoplay may otherwise leave a context suspended.
+  function activateAudio() {
+    if (!state.settings.sound || audio?.state === "running") return;
     try {
-      audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+      if (!audio || audio.state === "closed") {
+        const context = new (window.AudioContext || window.webkitAudioContext)();
+        audio = context;
+        context.addEventListener?.("statechange", () => {
+          if (audio !== context) return;
+          if (context.state !== "running") cancelTones();
+          showAudioNotice();
+        });
+      }
+      if (audio.state !== "running") audio.resume().then(showAudioNotice, showAudioNotice);
+    } catch (err) { /* User can still operate the visual countdown. */ }
+    showAudioNotice();
+  }
+
+  function audioNoticeHtml() {
+    return `<div class="audio-notice" id="audio-notice" hidden>
+      <span role="status">${tr("Ο ήχος δεν είναι ενεργός. Ο χρόνος συνεχίζει κανονικά.", "Sound is not active. The timer continues normally.")}</span>
+      <button data-action="enable-audio">${tr("Ενεργοποίηση ήχου", "Enable sound")}</button>
+    </div>`;
+  }
+
+  function tone(freq, duration, delay, volume) {
+    // Never queue a past cue on a suspended Web Audio clock.
+    if (!state.settings.sound || audio?.state !== "running") return;
+    try {
       const t0 = audio.currentTime + (delay || 0);
       const osc = audio.createOscillator();
       const gain = audio.createGain();
@@ -353,6 +495,9 @@
       gain.gain.exponentialRampToValueAtTime(volume || 0.25, t0 + 0.02);
       gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
       osc.connect(gain).connect(audio.destination);
+      const playing = { osc, gain };
+      activeTones.add(playing);
+      osc.onended = () => { activeTones.delete(playing); osc.disconnect(); gain.disconnect(); };
       osc.start(t0);
       osc.stop(t0 + duration + 0.05);
     } catch (err) {
@@ -782,11 +927,12 @@
       match: renderMatch,
       result: renderResult,
     };
-    const screen = (views[state.view] || renderHome)();
+    const screen = recoveryControlsHtml() + (views[state.view] || renderHome)();
     app.innerHTML = state.modal ? '<div class="game-screen" inert>' + screen + '</div>' + renderModal() : screen;
     document.title = activeTitle();
     if (document.documentElement) document.documentElement.lang = state.settings.language;
     showSaveNotice();
+    showAudioNotice();
     if (state.view === "match" && state.round && state.round.phase === "running" && timer) {
       updateTimerDom(Math.max(0, timer.endsAt - Date.now()), timer.duration);
     }
@@ -1203,7 +1349,7 @@
     if (!state.match) return renderHome();
     const round = state.round;
     const stage = !round ? nextControlsHtml() : round.type === T.LETTERS ? renderLettersStage(round) : renderNumbersStage(round);
-    return `${scoreboardHtml()}<main class="stage-area">${stage}</main>${footerHtml()}`;
+    return `${scoreboardHtml()}${audioNoticeHtml()}<main class="stage-area match-stage match-stage--${round?.phase || "choose"}">${stage}</main>${footerHtml()}`;
   }
 
   function confettiHtml() {
@@ -1321,24 +1467,28 @@
   }
 
   function renderHelp() {
-    const s = state.settings;
+    const frozen = state.round?.settings;
+    const letter = state.round?.type === T.LETTERS && frozen ? roundSettings() : state.settings;
+    const number = state.round?.type === T.NUMBERS && frozen ? roundSettings() : state.settings;
     return `
       <div class="modal-backdrop">
         <div class="modal" role="dialog" aria-modal="true" aria-labelledby="help-heading" tabindex="-1">
           <h2 id="help-heading">${tr("Κανόνες και πλήκτρα", "Rules and keys")}</h2>
-          <p>${tr(`<strong>Γράμματα:</strong> η ομάδα διαλέγει φωνήεντα ή σύμφωνα μέχρι να γίνουν ${s.letterCount} γράμματα
-          (τουλάχιστον ${s.minVowels} φωνήεντα και ${s.minConsonants} σύμφωνα). Σε ${s.secondsLetters}″ κάθε ομάδα γράφει τη μεγαλύτερη λέξη που βρίσκει.`,
-          `<strong>Letters:</strong> the team chooses vowels or consonants until there are ${s.letterCount} letters (at least ${s.minVowels} vowels and ${s.minConsonants} consonants). Each team has ${s.secondsLetters} seconds to find the longest word.`)}
-          ${tr("Μετράνε οι λέξεις του επιλεγμένου λεξικού σε όλες τις καταχωρημένες μορφές τους. Οι τόνοι δεν μετράνε στα ελληνικά.", "Words in the selected dictionary count in all listed forms. Greek accents do not count.")}
-          ${s.allowProperNames ? tr("Επιτρέπονται κύρια ονόματα.", "Proper names are allowed.") : tr("Δεν επιτρέπονται κύρια ονόματα.", "Proper names are not allowed.")}
-          ${s.scoring === "classic" ? tr("Πόντους παίρνει μόνο η μεγαλύτερη σωστή λέξη. Αν έχουν το ίδιο μήκος, παίρνουν και οι δύο.", "Only the longest valid word scores; equal lengths both score.")
+          ${frozen ? `<p class="hint">${tr("Για το ενεργό είδος γύρου εμφανίζονται οι ήδη ορισμένοι κανόνες του. Για το άλλο είδος εμφανίζονται οι ρυθμίσεις του επόμενου γύρου.", "The active round type shows its frozen rules. The other type shows the settings for the next round.")}</p>` : ""}
+          <p>${tr(`<strong>Γράμματα:</strong> η ομάδα διαλέγει φωνήεντα ή σύμφωνα μέχρι να γίνουν ${letter.letterCount} γράμματα
+          (τουλάχιστον ${letter.minVowels} φωνήεντα και ${letter.minConsonants} σύμφωνα). Σε ${letter.secondsLetters}″ κάθε ομάδα γράφει τη μεγαλύτερη λέξη που βρίσκει.`,
+          `<strong>Letters:</strong> the team chooses vowels or consonants until there are ${letter.letterCount} letters (at least ${letter.minVowels} vowels and ${letter.minConsonants} consonants). Each team has ${letter.secondsLetters} seconds to find the longest word.`)}
+          ${letter.language === "en" ? tr("Λεξικό: Αγγλικά.", "Dictionary: English.") : tr("Λεξικό: Ελληνικά.", "Dictionary: Greek.")}
+          ${tr("Μετράνε οι λέξεις του λεξικού σε όλες τις καταχωρημένες μορφές τους. Οι τόνοι δεν μετράνε στα ελληνικά.", "Words in the dictionary count in all listed forms. Greek accents do not count.")}
+          ${letter.allowProperNames ? tr("Επιτρέπονται κύρια ονόματα.", "Proper names are allowed.") : tr("Δεν επιτρέπονται κύρια ονόματα.", "Proper names are not allowed.")}
+          ${letter.scoring === "classic" ? tr("Πόντους παίρνει μόνο η μεγαλύτερη σωστή λέξη. Αν έχουν το ίδιο μήκος, παίρνουν και οι δύο.", "Only the longest valid word scores; equal lengths both score.")
             : tr("Κάθε σωστή λέξη παίρνει έναν πόντο ανά γράμμα.", "Every valid word gets one point per letter.")}
           ${tr("Λέξη με όλα τα γράμματα παίρνει διπλούς πόντους.", "Using all letters doubles the points.")}</p>
           <p>${tr(`<strong>Αριθμοί:</strong> διαλέξτε 0–4 μεγάλους αριθμούς (25, 50, 75, 100). Οι υπόλοιποι είναι μικροί (1–10).
-          Σε ${s.secondsNumbers}″ πλησιάζετε τον στόχο με + − × ÷. Κάθε αριθμός χρησιμοποιείται το πολύ μία φορά και κάθε αποτέλεσμα είναι θετικός ακέραιος.`,
+          Σε ${number.secondsNumbers}″ πλησιάζετε τον στόχο με + − × ÷. Κάθε αριθμός χρησιμοποιείται το πολύ μία φορά και κάθε αποτέλεσμα είναι θετικός ακέραιος.`,
           `<strong>Numbers:</strong> choose 0–4 large numbers (25, 50, 75, 100). The remaining numbers are small (1–10).
-          In ${s.secondsNumbers} seconds approach the target using + − × ÷. Use each number at most once and keep every result a positive integer.`)}
-          ${s.scoring === "classic" ? tr("Πόντους παίρνει μόνο όποιος είναι πιο κοντά:", "Only the closest answer scores:")
+          In ${number.secondsNumbers} seconds approach the target using + − × ÷. Use each number at most once and keep every result a positive integer.`)}
+          ${tr("Σε κανονικό γύρο:", "In a regular round:")} ${number.scoring === "classic" ? tr("Πόντους παίρνει μόνο όποιος είναι πιο κοντά:", "Only the closest answer scores:")
             : tr("Κάθε σωστή πράξη παίρνει πόντους ανάλογα με την απόσταση από τον στόχο:", "Each valid calculation scores according to its distance from the target:")}
           ${tr("ακριβώς 10, έως 5 μακριά 7, έως 10 μακριά 5.", "exactly 10, within 5 gets 7, within 10 gets 5.")}</p>
           <p>${tr("<strong>Ισοπαλία:</strong> η ομάδα με τη μοναδική πιο κοντινή έγκυρη απάντηση κερδίζει με έναν πόντο. Αν δεν υπάρχει, παίζεται άλλος γύρος αριθμών.",
@@ -1391,6 +1541,9 @@
   }
 
   const actions = {
+    "recover-save": recoverSave,
+    "download-save": downloadOriginalSave,
+    "enable-audio": activateAudio,
     "go-home": () => { stopTimer(); update((s) => { s.view = "home"; s.modal = null; }); },
     "resume-match": resumeMatch,
     "show-bracket": () => { stopTimer(); update((s) => { s.view = "bracket"; }); },
@@ -1463,6 +1616,7 @@
     const action = actions[el.dataset.action];
     if (action) {
       event.preventDefault();
+      if (event.isTrusted && el.dataset.action !== "enable-audio") activateAudio();
       action(el);
     }
   });
@@ -1577,10 +1731,13 @@
       // A repeated identical error may not trigger a live-region change.
       // Focus the visible error inside the modal, including on repeated saves.
       if (error) app.querySelector("#settings-error")?.focus();
+      else if (!state.settings.sound) cancelTones();
+      else if (event.isTrusted) activateAudio();
     }
   });
 
   document.addEventListener("keydown", (event) => {
+    if (event.isTrusted && !event.repeat) activateAudio();
     const tag = (event.target.tagName || "").toLowerCase();
     const typing = tag === "input" || tag === "textarea" || tag === "select";
     if (state.modal) {
