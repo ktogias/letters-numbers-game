@@ -16,7 +16,7 @@
 set -eu
 
 suite="${1:-}"
-root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 
 usage() {
   echo "usage: ./ci/verify {fast|regression|integration|smoke|extended|release}" >&2
@@ -45,7 +45,12 @@ run_in_runtime() {
   esac
 }
 
-if [ "${LNG_VERIFY_IN_RUNTIME:-}" = "1" ]; then
+if [ -n "${GNOSTOA_ADOPTION_OBSERVATION_PATH:-}" ] || [ -n "${GNOSTOA_ADOPTION_INVOCATION_BINDING:-}" ]; then
+  if [ -z "${GNOSTOA_ADOPTION_OBSERVATION_PATH:-}" ] || [ -z "${GNOSTOA_ADOPTION_INVOCATION_BINDING:-}" ]; then
+    echo "ERROR: incomplete adoption runtime observation request" >&2
+    exit 2
+  fi
+elif [ "${LNG_VERIFY_IN_RUNTIME:-}" = "1" ]; then
   run_in_runtime
 fi
 
@@ -156,4 +161,6 @@ if [ -n "${GNOSTOA_ADOPTION_OBSERVATION_PATH:-}" ] && [ -n "${GNOSTOA_ADOPTION_I
   esac
 fi
 
+cleanup
+trap - EXIT
 exit "${status}"

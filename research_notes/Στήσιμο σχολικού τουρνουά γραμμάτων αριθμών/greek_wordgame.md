@@ -1,8 +1,10 @@
 # Greek word-game conventions, letter distributions, word lists and licensing for a children's letters round
 
+> Historical design research (November 2026), not the implemented rule contract. For current defaults, decisions and presenter instructions see [canonical knowledge](../../knowledge/index.md) and [classroom guide](../../docs/classroom.md). Alternatives and estimates below are not mandatory app behavior.
+
 Scope: Greek-language conventions only (accents, word validity, dictionaries, letter frequencies, word lists, licensing). Researched 26 Nov 2026.
 
-Note on "local analysis": several findings below come from my own analysis of the Hunspell el_GR 0.9 word list installed on this machine (`/usr/share/hunspell/el_GR.dic`, Fedora package hunspell-el 0.9-21.fc45, source: [Fedora hunspell-el](https://src.fedoraproject.org/rpms/hunspell-el)) and of the Greek FrequencyWords 50k list ([hermitdave/FrequencyWords el_50k.txt](https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/el/el_50k.txt)). Normalisation used: Unicode NFD, remove all combining marks (tonos, dialytika), uppercase, ς→Σ. Proper nouns were taken to be entries that start with a capital letter. Simulations drew 9 letters without replacement from a fresh vowel bag and a fresh consonant bag, 800–1,500 draws for each setting. They found the longest word whose letters are a sub-multiset of the draw. These numbers can be reproduced but were not peer reviewed. Expect about ±1–2 percentage points of sampling noise.
+Note on "local analysis": several findings below come from my own analysis of the Hunspell el_GR 0.9 word list installed on this machine (`/usr/share/hunspell/el_GR.dic`, Fedora package hunspell-el 0.9-21.fc45, source: [Fedora hunspell-el](https://src.fedoraproject.org/rpms/hunspell-el)) and of the Greek FrequencyWords 50k list ([hermitdave/FrequencyWords el_50k.txt](https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/el/el_50k.txt)). Normalisation used: Unicode NFD, remove all combining marks (tonos, dialytika), uppercase, ς→Σ. Proper nouns were taken to be entries that start with a capital letter. Simulations drew 9 letters without replacement from a fresh vowel bag and a fresh consonant bag, 800–1,500 draws for each setting. They found the longest word whose letters are a sub-multiset of the draw. The procedure is described, but the original FrequencyWords URL was not pinned and its input bytes/checksum were not retained, so exact reproduction is not established. These results were not peer reviewed. Expect about ±1–2 percentage points of sampling noise.
 
 ## 1. Greek Scrabble and other Greek word games: accents, final sigma, valid word forms, reference dictionaries, official word list
 
@@ -271,14 +273,14 @@ Recommendations for the host's rule sheet:
 - **Reject.**
   - Proper nouns. Drop all el_GR entries that begin with a capital. A word that also exists in lowercase stays valid.
   - Acronyms and abbreviations. Drop all-capital entries and the vowel-less lowercase abbreviations listed above.
-  - Single letters. Set a minimum of 3 letters, which never matters for "longest word" in practice.
+  - Single letters: the historical suggestion was three letters for a longest-word-only variant; the shipped game supports listed two-letter words, which can score in both scoring modes.
 - **Foreign words.** Accept them only if they are in the dictionary in Greek script (for example πάρτι, πικνίκ). Reject Latin-script words.
 - **Spelling (ι/η/υ/ει/οι, ο/ω, single or double consonants).**
   - Use strict validity for points: the word must exist as spelled with the drawn letters. Any error produces a string the dictionary does not know.
   - Make it educational: the host or laptop shows the correct spelling (for example "ΤΡΕΝΟ, όχι ΤΡΕΝΩ"), and the team scores 0 for that word.
   - A lenient option, if organisers want one, is to award points for a correctly spelled shorter word the team wrote down as a backup. Encourage teams to write one.
   - Avoid "near-miss" partial credit. It needs judgement calls on stage.
-- **Dispute protocol, adapted from Greek Scrabble.**
+- **Dispute protocol, adapted from Greek Scrabble.** For the shipped offline game use the bundled dictionary or prepare a reference copy before the event; a live Internet lookup is not required.
   1. The laptop list is the first and default arbiter.
   2. If a team believes a rejected word is valid, it says "ένσταση" immediately.
   3. One adult judge (the έφορος) checks the online Τριανταφυλλίδη dictionary at greek-language.gr within about 30 s. If the word or its lemma is there and the form is regular, it is accepted.

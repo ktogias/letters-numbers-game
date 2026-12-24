@@ -22,6 +22,7 @@ test("easy targets (at most two operations) exist for every large-number choice"
   for (let large = 0; large <= 4; large += 1) {
     for (let i = 0; i < 5; i += 1) {
       const round = numbers.createRound(large, { targetMin: 101, targetMax: 500, maxOperations: 2 }, rng);
+      assert.equal(round.solution.distance, 0);
       assert.ok(round.solution.operations <= 2);
       assert.ok(round.target >= 101 && round.target <= 500);
     }
@@ -53,5 +54,16 @@ test("solver identity pruning retains every optimal reachable target", () => {
     const actual = numbers.analyze(tiles);
     assert.equal(actual.size, expected.size, String(tiles));
     for (const [v,ref] of expected) assert.deepEqual([actual.get(v)?.operations,actual.get(v)?.peak], [ref.ops,ref.peak], `${tiles} -> ${v}`);
+  }
+});
+
+test("operation-bounded analysis preserves every target and optimal witness within the bound", () => {
+  for(const tiles of [[1,2,3,4,5,6],[1,1,2,2,3,3],[25,50,75,100,2,9]]) {
+    const full=numbers.analyze(tiles,2000);
+    for(const max of [1,2,3,4,5]) {
+      const expected=[...full].filter(([,v])=>v.operations<=max).map(([v,i])=>[v,i.operations,i.peak]).sort((a,b)=>a[0]-b[0]);
+      const got=[...numbers.analyze(tiles,2000,max)].map(([v,i])=>[v,i.operations,i.peak]).sort((a,b)=>a[0]-b[0]);
+      assert.deepEqual(got,expected);
+    }
   }
 });

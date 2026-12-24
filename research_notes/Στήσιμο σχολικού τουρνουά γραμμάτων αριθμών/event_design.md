@@ -1,5 +1,7 @@
 # Designing a 1-hour on-stage "letters and numbers" team tournament for a Greek primary-school Christmas fair (Δ΄–Στ΄, ages 9–12)
 
+> Historical design research (November 2026), not the implemented rule contract. For current defaults, decisions and presenter instructions see [canonical knowledge](../../knowledge/index.md) and [classroom guide](../../docs/classroom.md). Alternatives and estimates below are not mandatory app behavior.
+
 Scope note: The coordinator confirmed that each grade has exactly one class (τμήμα) of at most 25 pupils. The player pool is therefore Ε΄ + Στ΄ (about 50 children) or Δ΄ + Ε΄ + Στ΄ (about 75 children). The format recommendations below are concrete for those two cases. Other class counts appear only where they help the reasoning.
 
 How to read these notes: "Cited Findings" lists only what sources say. "Inferences" holds my reasoning and recommendations. Every timing figure in the format plans is my own estimate, not sourced data. No source I found measures stage-changeover times for children. TV-format rules and difficulty parameters are out of scope; other researchers cover them.
@@ -140,10 +142,12 @@ In the week before the fair, each class plays in class in teams of 4 (about 6 te
 
 Strengths: fair (same-age opponents), suspense in every final, every grade has a winner. Weakness: only 16–24 children get stage time. Everyone else plays in class and from the audience.
 
-**3.4 Format B: mixed-house relay ("Σκυταλοδρομία των Σπιτιών"), the most inclusive**
+**3.4 Format B: mixed-house relay ("Σκυταλοδρομία των Σπιτιών"), an alternative inclusive format**
+
+This mixed-grade alternative is historical; the adopted preference is same-grade duels or grade blocks, with mixed teams only when needed (Decision 0006).
 Split all players into two houses (for example, "Τάρανδοι" and "Χιονάνθρωποι"), each with an equal mix of grades. Squads of 4 follow the UKMT-style mix, for example 2 Ε΄ + 2 Στ΄, or 1 Δ΄ + 1 Ε΄ + 2 Στ΄. Desk 1 always belongs to house 1 and desk 2 to house 2. In each round one fresh squad per house comes up and plays **one** game; rounds alternate letters and numbers. Points add up to a house total, which is on screen the whole time.
 
-*2 classes (about 50 children, about 25 per house, so 6 squads of 4 with one squad of 5):*
+*2 classes (about 50 children, about 25 per house, so 6 squads per house: five squads of 4 and one squad of 5):*
 | Min | Segment |
 |---|---|
 | 0–5 | Opening |
@@ -182,7 +186,7 @@ Desk 1 holds the champion and desk 2 the challenger. Each challenge is one game 
 ## 4. Roles and operations: who does what, revealing answers, disputes, pace
 
 ### Takeaway
-A smooth hour needs at least 5 adults: host, computer operator, two judges (words and numbers) and a stage manager who lines up the next teams. Teachers should be the judges and should sit with their classes. Simultaneous reveal on mini-whiteboards ("3-2-1, πάνω!") prevents copying and speeds up checking. A pre-announced reference dictionary, a single head judge and a 30-second limit on disputes keep the pace. Most of this section is practitioner reasoning, because sources on operating school game shows were thin.
+The five operational roles are host, computer operator, two judges (words and numbers), and a stage manager. Plan additional class teachers or designated audience supervisors so each class remains supervised while the judges work; five role assignments alone are not a sufficient staffing minimum. Simultaneous reveal on mini-whiteboards ("3-2-1, πάνω!") prevents copying and speeds up checking. A pre-announced reference dictionary, a single head judge and a 30-second limit on disputes keep the pace. Most of this section is practitioner reasoning, because sources on operating school game shows were thin.
 
 ### Cited Findings
 - School competitions require supervising adults: "a responsible adult should be present throughout the challenge". — [HFL Education (PDF)](https://www.hfleducation.org/sites/default/files/2024-12/year7-and-year8-challenges-2025.pdf)
@@ -252,7 +256,7 @@ At 15–25 m, text needs a character height of roughly 85–145 mm to be legible
 **Contrast and colour**
 - Aim for at least 7:1 (white or pale yellow on dark navy, or near-black on white). Projectors lose contrast under hall lighting, so **test both a dark and a light theme in the actual hall** and pick the one that reads better from the last row.
 - **Team colours**: blue and orange, a colour-blind-safe pair, never red and green. Always pair the colour with a team name and a fixed **left/right position**: the team at the left desk (as the audience sees it) always appears on the left of the screen.
-- Correct or incorrect must never be shown by colour alone: use ✓/✗ symbols and the words ΕΓΚΥΡΗ/ΑΚΥΡΗ, or "ΣΤΟΧΟΣ!" plus "±3".
+- Correct or incorrect must never be shown by colour alone: use ✓/✗ symbols and the words ΕΓΚΥΡΗ/ΑΚΥΡΗ, and for numbers show the computed distance from target and the applicable points (not a fixed tolerance).
 
 **What to show (one focus per screen)**
 1. Waiting/title screen: event name, Christmas theme, house or class names.

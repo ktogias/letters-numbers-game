@@ -26,6 +26,8 @@ test("isGreekWord rejects Latin look-alikes and digits", () => {
 test("vowels and consonants partition the 24 letters", () => {
   assert.equal(greek.VOWELS.length, 7);
   assert.equal(greek.CONSONANTS.length, 17);
+  assert.deepEqual([...new Set([...greek.VOWELS,...greek.CONSONANTS])].sort(), [..."ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ"].sort());
+  assert.deepEqual([...greek.ALPHABET].sort(), [..."ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ"].sort());
   for (const v of greek.VOWELS) assert.equal(greek.isVowel(v), true);
   for (const c of greek.CONSONANTS) assert.equal(greek.isConsonant(c), true);
 });
@@ -211,4 +213,18 @@ test("English proper names ignore whitespace and ASCII hyphens, but not other pu
   }
   assert.equal(letters.checkWord("New York", [..."NEWYOR"], ordinary, { ...opts, allowProperNames: true }).status, "letters");
   assert.equal(letters.checkWord("ap-ple", [..."APPLE"], ordinary, opts).status, "valid");
+});
+
+test("Greek symbol variants cannot be normalized into valid alphabet tiles", () => {
+  for (const [input,regular] of [["ϐΑΡΟΣ","ΒΑΡΟΣ"],["ϑΕΑ","ΘΕΑ"],["ϕΩΣ","ΦΩΣ"],["ϖΑΙ","ΠΑΙ"]]) {
+    assert.equal(greek.isGreekWord(greek.normalize(input)),false,input);
+    assert.equal(letters.checkWord(input,[...regular],createDictionary(regular)).status,"not-greek");
+  }
+  assert.equal(greek.normalize("βάρος"),"ΒΑΡΟΣ");
+});
+test("dictionary seed approvals do not duplicate listed forms", () => {
+  const d=createDictionary("ΑΒ\nΓΔ",["ΑΒ","ΕΖ","ΕΖ"]);
+  assert.deepEqual(d.accepted,["ΕΖ"]);
+  assert.equal(d.size,3);
+  assert.equal(d.hasListed("ΑΒ"),true);
 });

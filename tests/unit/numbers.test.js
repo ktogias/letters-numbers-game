@@ -68,7 +68,8 @@ test("among equally short solutions, solve prefers smaller intermediate results"
 test("solve returns the closest value when the target is unreachable", () => {
   const drawn = [1, 1, 2, 2, 3, 3];
   const best = numbers.solve(drawn, 999);
-  assert.ok(best.distance > 0);
+  assert.equal(best.value, 81);
+  assert.equal(best.distance, 918);
   assertLegalSteps(drawn, best.steps, best.value);
 });
 

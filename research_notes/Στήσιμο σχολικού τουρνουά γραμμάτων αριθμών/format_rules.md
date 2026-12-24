@@ -1,5 +1,7 @@
 # Official rules of the "letters and numbers" TV game family (FR / UK / GR / AU and others) and its junior, school and club variants
 
+> Historical design research (November 2026), not the implemented rule contract. For current defaults, decisions and presenter instructions see [canonical knowledge](../../knowledge/index.md) and [classroom guide](../../docs/classroom.md). Alternatives and estimates below are not mandatory app behavior.
+
 Source key (full URLs are also given inline):
 - FR-WP = French Wikipedia, "Des chiffres et des lettres": https://fr.wikipedia.org/wiki/Des_chiffres_et_des_lettres
 - EN-WP-C = English Wikipedia, "Countdown (game show)": https://en.wikipedia.org/wiki/Countdown_(game_show)
@@ -177,7 +179,7 @@ Countdown ran 9 rounds in 30 minutes (1982–2001), then 15 rounds in about 45 m
 
 ### Inferences
 - The ERT Greek match scores (64–114 points per player, with at most 8 per letters round and 6 per numbers round) cannot come from only three rounds. The Wikipedia line "two letters rounds and one numbers round per episode" most likely describes a **repeating block** (L-L-N, like France and Australia's sections), not the whole episode. This is an inference from the scores; no source states the number of rounds.
-- Every TV version alternates letters and numbers in fixed blocks and ends with a fast buzzer or anagram element (Conundrum, duels, Word Mix). The 9-round Countdown/L&N structure (24–30 min) is the shortest documented complete broadcast match.
+- The documented UK and Australian formats end with a conundrum; the French format includes buzzer duels. The evidence does not establish a Greek end-of-match conundrum or tiebreak. The 9-round Countdown/L&N structure (24–30 min) is the shortest documented complete broadcast match.
 
 ### Gaps
 - No source gives the ERT Greek episode length or total rounds per episode, or says whether a final anagram/buzzer round for contestants existed. The "επισκεπτήριο" was a home-viewer puzzle.
@@ -188,7 +190,7 @@ Countdown ran 9 rounds in 30 minutes (1982–2001), then 15 rounds in about 45 m
 ## 4. Players, team play, champions and tournament structures
 
 ### Takeaway
-Every TV version is strictly one player against one. No official TV rules define team play, except France's club cup (teams of 3 + 1 substitute) and the 2018 France 3 children's special (pairs split into a "numbers" child and a "letters" child). Champions return until a win cap: 8 in the UK, 6 in Australia, 12→10→5→10 in France, and 12, then 6, in Greece. End-of-series knockouts or round-robins decide overall winners.
+Standard TV matches are one player against one. The documented TV team exception is the 2018 France 3 children's special (pairs split into a "numbers" child and a "letters" child); France also has a club cup with teams of 3 + 1 substitute. Champions return until a win cap: 8 in the UK, 6 in Australia, 12→10→5→10 in France, and 12, then 6, in Greece. End-of-series knockouts or round-robins decide overall winners.
 
 ### Cited Findings
 - France: 2 candidates per match — [FR-WP](https://fr.wikipedia.org/wiki/Des_chiffres_et_des_lettres). The UK and Australian formats are also one-on-one — [EN-WP-C](https://en.wikipedia.org/wiki/Countdown_(game_show)); [EN-WP-LN](https://en.wikipedia.org/wiki/Letters_and_Numbers)

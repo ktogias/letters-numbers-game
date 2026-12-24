@@ -19,7 +19,7 @@
   function createDictionary(text, extraWords) {
     const words = text ? text.split("\n").filter(Boolean) : [];
     const set = new Set(words);
-    const extra = new Set(extraWords || []);
+    const extra = new Set(Array.from(extraWords || []).filter((word) => !set.has(word)));
     return {
       words,
       get size() {

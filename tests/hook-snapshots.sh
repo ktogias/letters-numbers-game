@@ -62,7 +62,10 @@ VERIFY
 git add ci/verify
 : > "$HOOK_TEST_LOG"
 status=0
-TMPDIR="$fixture/snapshots" timeout --kill-after=2s 1s bash .githooks/verify-snapshot commit || status=$?
+if command -v gtimeout >/dev/null 2>&1 && gtimeout --help 2>&1 | grep -q -- "--kill-after"; then limiter=gtimeout
+elif command -v timeout >/dev/null 2>&1 && timeout --help 2>&1 | grep -q -- "--kill-after"; then limiter=timeout
+else echo "GNU timeout or gtimeout required" >&2; exit 127; fi
+TMPDIR="$fixture/snapshots" "$limiter" --kill-after=2s 1s bash .githooks/verify-snapshot commit || status=$?
 [[ $status -eq 124 && $(cat "$HOOK_TEST_LOG") = started ]]
 [[ -z $(find "$fixture/snapshots" -mindepth 1 -maxdepth 1 -print -quit) ]]
 echo 'PASS: staged snapshots, outgoing revisions, multiple refs, deduplication, stdin isolation, deletion and timed cleanup'

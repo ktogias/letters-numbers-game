@@ -14,8 +14,8 @@ x-project-knowledge:
 
 # Greek Wikipedia – Γράμματα και αριθμοί
 
-URL: https://el.wikipedia.org/wiki/Γράμματα_και_αριθμοί (read 2026-11-26,
-oldid 10875888).
+Recorded revision URL: https://el.wikipedia.org/w/index.php?oldid=10875888
+(read 2026-11-26, oldid 10875888).
 
 Facts used: two letter rounds and one numbers round per episode; letters and
 numbers chosen alternately by the players; presenter Χρήστος Οικονόμου;

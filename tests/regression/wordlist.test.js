@@ -82,18 +82,19 @@ test("the licence notice for the derived word list is present", () => {
   assert.match(notice, /GNU Lesser General Public License/);
 });
 
-test("every nine-letter draw from the bags has a valid word of three or more letters", () => {
-  // Characterisation over fixed seeds: the bag distribution and minimum
-  // vowel rule should never leave the children without a reasonable answer.
+test("40 seeded legal nine-letter draws have a valid word of at least three letters", () => {
   const random = require("../../src/random.js");
+  const candidates = dict.words.filter((word) => word.length >= 3 && word.length <= 9);
   for (let seed = 1; seed <= 40; seed += 1) {
     const source = letters.createLetterSource({ rng: random.seeded(seed) });
     const tiles = [];
-    for (let i = 0; i < 3; i += 1) tiles.push(source.drawVowel());
-    for (let i = 0; i < 4; i += 1) tiles.push(source.drawConsonant());
-    tiles.push(seed % 2 ? source.drawVowel() : source.drawConsonant());
-    tiles.push(source.drawVowel());
-    const best = letters.findLongestWords(tiles, dict.words, 1);
-    assert.ok(best.length === 1 && best[0].length >= 3, `seed ${seed}: ${tiles.join("")}`);
+    // Preserve the original representative distribution and check each call
+    // through the production minimum-vowel/consonant selection guard.
+    const kinds = ["vowel","vowel","vowel","consonant","consonant","consonant","consonant",seed % 2 ? "vowel" : "consonant","vowel"];
+    for (const kind of kinds) {
+      assert.equal(letters.allowedKinds(tiles)[kind], true);
+      tiles.push(kind === "vowel" ? source.drawVowel() : source.drawConsonant());
+    }
+    assert.ok(candidates.some((word) => letters.canForm(word, tiles)), `seed ${seed}: ${tiles.join("")}`);
   }
 });

@@ -865,3 +865,14 @@ textarea {
   .match-stage--answers .answer .controls button { padding: .3em .65em; }
   .match-stage--reveal .reveal .message { margin: .2em 0; }
 }
+
+/* The champion and all four bracket columns share the projector viewport. */
+.bracket-stage--champion-large .winner-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2rem;
+  flex-wrap: wrap;
+}
+.bracket-stage--champion-large .trophy { font-size: min(7vh, 5vw); }
+.bracket-stage--champion-large .who { font-size: min(5vh, 4vw); }

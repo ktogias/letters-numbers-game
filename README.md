@@ -88,7 +88,7 @@ for rehearsal, team organisation and scoring. Background research remains in
 | `F` / `S` | vowel / consonant |
 | `0`–`4` | number of large numbers |
 | `Space` | start the timer |
-| `Enter` | score and reveal / next round |
+| `Enter` | score and reveal / next round in fixed-format matches; choose the next type in free play |
 
 In Greek word fields a Latin keyboard is mapped to Greek letters (A→Α, F→Φ,
 V→Ω…). Use Latin letters in English mode or select the on-screen tiles.

@@ -36,8 +36,7 @@
       .normalize("NFD")
       .replace(/[̀-ͯ]/g, "")
       .replace(/[\s\-]+/g, "")
-      .toLocaleUpperCase("el")
-      .replace(/ς/g, "Σ")
+      .replace(/[α-ω]/g, (letter) => letter.toUpperCase())
       .normalize("NFC");
   }
 

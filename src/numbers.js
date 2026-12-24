@@ -55,7 +55,7 @@
    * largest intermediate result is smallest (easier for children). A step is { a, op, b, result } with
    * op one of + - * /.
    */
-  function analyze(numbers, limit) {
+  function analyze(numbers, limit, maxOperations = numbers.length - 1) {
     const maxValue = limit || 2000;
     const found = new Map();
     const n = numbers.length;
@@ -87,9 +87,12 @@
 
     for (let i = 0; i < n; i += 1) record(i);
 
-    function search(items) {
+    function search(items, used = 0) {
       const len = items.length;
-      if (len < 2) return;
+      // Any solution using k operations has a construction with exactly k
+      // merges and no unrelated intermediate calculations. Deeper branches
+      // cannot yield a newly optimal solution within the configured bound.
+      if (len < 2 || used >= maxOperations) return;
       for (let i = 0; i < len - 1; i += 1) {
         for (let j = i + 1; j < len; j += 1) {
           let a = items[i];
@@ -121,7 +124,7 @@
             peak.push(Math.max(result, peak[a], peak[b]));
             record(id);
             rest.push(id);
-            search(rest);
+            search(rest, used + 1);
             rest.pop();
             value.pop();
             left.pop();
@@ -164,7 +167,7 @@
    */
   function chooseTarget(numbers, rules, rng, analysis) {
     const r = Object.assign({}, DEFAULT_RULES, rules);
-    const table = analysis || analyze(numbers, Math.max(2000, r.targetMax * 2));
+    const table = analysis || analyze(numbers, Math.max(2000, r.targetMax * 2), r.maxOperations);
     const options = [];
     for (const [v, info] of table) {
       if (v >= r.targetMin && v <= r.targetMax && info.operations <= r.maxOperations) {
@@ -182,7 +185,7 @@
     const source = rng || random.system;
     for (let attempt = 0; attempt < 20; attempt += 1) {
       const numbers = drawNumbers(largeCount, source, r.count);
-      const analysis = analyze(numbers, Math.max(2000, r.targetMax * 2));
+      const analysis = analyze(numbers, Math.max(2000, r.targetMax * 2), r.maxOperations);
       const target = chooseTarget(numbers, r, source, analysis);
       if (target !== null) {
         return { numbers, target, solution: solve(numbers, target, analysis) };

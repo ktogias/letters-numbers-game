@@ -423,7 +423,13 @@
 
   function toGreekLetters(text) {
     let out = "";
-    for (const ch of String(text).toUpperCase()) out += LATIN_TO_GREEK[ch] || ch;
+    for (const ch of String(text)) {
+      if (/^[A-Za-z]$/.test(ch)) out += LATIN_TO_GREEK[ch.toUpperCase()] || ch;
+      else {
+        const normalized = greek.normalize(ch);
+        out += greek.isGreekWord(normalized) ? normalized : ch;
+      }
+    }
     return out;
   }
 
@@ -1100,7 +1106,7 @@
            <div class="who">${esc(b.teams[champion])}</div><div class="message">${tr("Πρωταθλητές!", "Champions!")}</div></div>${confettiHtml()}`
       : `<div class="message">${esc(activeTitle())} · ${tr("Ταμπλό · απομένουν περίπου", "Bracket · about")} ${T.remainingRounds(b)} ${tr("γύροι", "rounds remaining")}</div>`;
     return `
-      <div class="stage-area">${banner}</div>
+      <div class="stage-area bracket-stage ${champion !== null && b.rounds.length === 4 ? "bracket-stage--champion-large" : ""}">${banner}</div>
       <div class="bracket ${b.rounds.length === 4 ? "bracket-large" : ""}">${columns}</div>
       ${footerHtml()}`;
   }
@@ -1494,8 +1500,8 @@
           <p>${tr("<strong>Ισοπαλία:</strong> η ομάδα με τη μοναδική πιο κοντινή έγκυρη απάντηση κερδίζει με έναν πόντο. Αν δεν υπάρχει, παίζεται άλλος γύρος αριθμών.",
             "<strong>Tiebreak:</strong> the team with the uniquely closest valid answer wins by one point. If no team wins, play another numbers round.")}</p>
           <h2>${tr("Πλήκτρα", "Keys")}</h2>
-          <p>${tr("<kbd>F</kbd> φωνήεν · <kbd>S</kbd> σύμφωνο · <kbd>0</kbd>–<kbd>4</kbd> μεγάλοι αριθμοί · <kbd>Space</kbd> έναρξη χρόνου · <kbd>Enter</kbd> επόμενο βήμα (εκτός πεδίων κειμένου). Στους ελληνικούς γύρους τα λατινικά γράμματα μετατρέπονται σε ελληνικά.",
-            "<kbd>F</kbd> vowel · <kbd>S</kbd> consonant · <kbd>0</kbd>–<kbd>4</kbd> large numbers · <kbd>Space</kbd> starts timer · <kbd>Enter</kbd> next step (outside text fields). Latin input becomes Greek only in Greek rounds.")}</p>
+          <p>${tr("<kbd>F</kbd> φωνήεν · <kbd>S</kbd> σύμφωνο · <kbd>0</kbd>–<kbd>4</kbd> μεγάλοι αριθμοί · <kbd>Space</kbd> έναρξη χρόνου · <kbd>Enter</kbd> επόμενο βήμα (σε ελεύθερο παιχνίδι επιλέξτε είδος γύρου· εκτός πεδίων κειμένου). Στους ελληνικούς γύρους τα λατινικά γράμματα μετατρέπονται σε ελληνικά.",
+            "<kbd>F</kbd> vowel · <kbd>S</kbd> consonant · <kbd>0</kbd>–<kbd>4</kbd> large numbers · <kbd>Space</kbd> starts timer · <kbd>Enter</kbd> next step (in free play choose the round type; outside text fields). Latin input becomes Greek only in Greek rounds.")}</p>
           <div class="actions"><button class="primary" data-action="close-modal" data-autofocus>${tr("Κλείσιμο", "Close")}</button></div>
         </div>
       </div>`;

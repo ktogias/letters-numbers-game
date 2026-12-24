@@ -37,7 +37,10 @@ In order of preference:
    of houses, play grade blocks from the youngest up, so the operator changes
    the preset once per block.
 2. **Adjacent grades merged into one level** when a grade has a single team:
-   Γ΄+Δ΄ play as "μικροί" with the Δ΄ or Γ΄ preset, Ε΄+Στ΄ as "μεγάλοι".
+   Γ΄+Δ΄ play as "μικροί" with the Γ΄ preset by default. Choose Δ΄ only if the
+   class practice demonstrates it is suitable for the younger team, announce
+   the selected preset before play and use it for all equivalent matches.
+   Ε΄+Στ΄ play as "μεγάλοι" with their shared preset.
 3. **Mixed-grade teams** when the bracket needs more teams, following the UKMT
    Team Maths Challenge rule of a cap on older pupils per team (there: at most
    2 of the older year in a team of 4).
@@ -49,7 +52,8 @@ In order of preference:
 
 ## Consequences
 
-- With four grades the one-hour slot allows about two or three duels per
-  grade; not every volunteer reaches the stage, so the class practice and the
+- With four grades budget about eight or nine short duels in total,
+  allocating fewer to some grades if needed to leave time for opening, awards
+  and buffer; not every volunteer reaches the stage, so the class practice and the
   audience play-along sheets matter more.
 - A head start is visible on the scoreboard, so the audience understands it.

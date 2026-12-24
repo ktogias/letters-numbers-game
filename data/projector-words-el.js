@@ -311,6 +311,7 @@
   if (typeof module === "object" && module.exports) {
     module.exports = list;
   } else {
+    root.LNG = root.LNG || {};
     root.LNG.projectorWordsEl = list;
   }
 })(typeof self !== "undefined" ? self : this);

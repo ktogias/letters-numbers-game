@@ -20,8 +20,7 @@ x-project-knowledge:
 ## Required behaviour
 
 1. Match formats: short (letters, numbers), standard (letters, letters,
-   numbers, the repeating block of the 1976–81 Greek show), final (standard
-   twice), and free play where the presenter picks every round and nobody wins.
+   numbers), final (standard twice), and free play where the presenter picks every round and nobody wins.
 2. A match tied after its regular rounds continues with numbers rounds. The
    uniquely closest valid answer earns one point and wins. Equal distances or
    two invalid or missing answers lead to another round.

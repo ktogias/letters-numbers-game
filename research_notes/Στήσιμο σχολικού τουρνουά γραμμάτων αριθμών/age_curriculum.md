@@ -1,5 +1,7 @@
 # Age-appropriate game parameters for Greek grades Δ΄, Ε΄, Στ΄ (ages about 9–12): curriculum and child-development evidence
 
+> Historical design research (November 2026), not the implemented rule contract. For current defaults, decisions and presenter instructions see [canonical knowledge](../../knowledge/index.md) and [classroom guide](../../docs/classroom.md). Alternatives and estimates below are not mandatory app behavior.
+
 Scope note: These notes cover curriculum expectations, cognitive development, anxiety and fairness. They do not cover TV-format rules or logistics. Where a "Source" is a PDF, I extracted the text locally with `pdftotext` and quote it. Items marked **(own computation)** are my calculations, not published findings. Research date: 26 Nov 2026.
 
 ---
@@ -54,7 +56,7 @@ By Δ΄, Greek pupils have the multiplication table (taught in Γ΄). They work 
   | 2 | 100–499 | 13% | 63% | 99.5% | 100% |
   | 2 | 101–300 | 22% | 72% | ~100% | 100% |
 
-  So with full 100–999 targets, an exact answer usually needs 4–5 operations, i.e. long chains and large intermediate products. Restricting the target to ≤500, or to ≤300 for Δ΄, makes an exact answer in ≤3 steps likely (60–73%). It also makes "close" answers (±5/±10) almost always reachable in ≤3 steps, which suits a partial-credit scoring scheme.
+  So with full 100–999 targets an exact answer is often not reachable within the three-operation simulation bound; whether it is reachable in four or five operations was not measured. Restricting the target to ≤500, or to ≤300 for Δ΄, makes an exact answer in ≤3 steps likely (60–73%). It also makes "close" answers (±5/±10) almost always reachable in ≤3 steps, which suits a partial-credit scoring scheme.
 - **Notation (from the curriculum sequence).** Δ΄ pupils learn order of operations without parentheses, and parentheses only arrive in Ε΄. A rule requiring a single bracketed expression would therefore disadvantage Δ΄ and early Ε΄ pupils. The game should accept **step-by-step chains** written on paper (e.g. "75 − 25 = 50; 50 × 8 = 400; 400 + 7 = 407"). This matches the curriculum's emphasis on mental strategies and sidesteps the parentheses issue.
 - **Operation difficulty.** All products needed (e.g. 75 × 6, 25 × 9, 100 × 7) and divisions by a 1-digit number are within Δ΄ curriculum reach. Exact-division requirements and products of two 2-digit numbers (e.g. 25 × 50) are harder mentally and better suited to Ε΄/Στ΄. Teams have paper, which removes most of the working-memory load of written algorithms.
 - **Diagnostic data.** About 35% of Στ΄ responses on number and operation items were not fully correct in 2022. Even within Ε΄/Στ΄, arithmetic fluency varies widely. The team format plus partial credit cushions this.
@@ -204,7 +206,7 @@ One school year at this age is worth about 0,4–0,56 SD in math and 0,3–0,4 S
 
 ---
 
-## 5. Concrete recommended defaults per grade (inference from the findings above)
+## 5. Alternative research defaults per grade (inference; superseded by adopted 4/4 presets where applicable)
 
 ### Takeaway
 Use Ε΄/Στ΄ defaults of 9 letters (≥3 vowels), 60 s for letters, a 101–500 target with 1–2 large numbers, 60–90 s for numbers, and partial credit within ±10. Use Δ΄ defaults of 8 letters (≥3 vowels), 90 s, a 101–300 target with 1 large number, and partial credit within ±10. Always show the best solution afterwards. All of these are inferences to be validated in a pilot.
@@ -239,7 +241,7 @@ These are the evidence anchors behind the recommendations; details are in sectio
 | Practice round | Yes, unscored | Yes, unscored | Optional |
 
 **Rationale for each setting.**
-- **Targets.** The simulation in section 1 suggests a 101–500 target makes exact answers in ≤3 steps likely (about 61–63%) and ±5 answers almost certain (about 98–99%) with 1–2 large numbers. Full 101–999 targets usually need 4–5 steps (only about 43–48% exact in ≤3 steps). For Δ΄, 101–300 gives about 72–73% exact in ≤3 steps.
+- **Targets.** The simulation in section 1 suggests a 101–500 target makes exact answers in ≤3 steps likely (about 61–63%) and ±5 answers almost certain (about 98–99%) with 1–2 large numbers. Full 101–999 targets were only about 43–48% exact in ≤3 steps; 4–5-operation feasibility was not measured. For Δ΄, 101–300 gives about 72–73% exact in ≤3 steps.
 - **Large numbers.** One large number keeps products in times-table territory (e.g. 25 × 7, 75 × 4). Two large numbers add flexibility (e.g. 100 + 75) with little extra difficulty. Three or four large numbers maximise solvability (Alliot) but require harder mental products and divisions (e.g. 75 × 50 / 25). Keep those for experienced Στ΄ teams.
 - **Partial credit.** Close answers are near-universally reachable, so ±5/±10 credit keeps every team scoring, which matters with parents watching. This follows from the audience and anxiety findings.
 - **Showing the best solution.** This turns each round into a mini-lesson, as ΕΜΕ's self-correction practice does. It also demonstrates order of operations or parentheses to Ε΄/Στ΄, mental-calculation strategies (a curriculum goal from Ε΄), and real Greek words children did not know (vocabulary is the weakest Στ΄ area). Present it as "here is another way", without ranking teams' errors publicly.

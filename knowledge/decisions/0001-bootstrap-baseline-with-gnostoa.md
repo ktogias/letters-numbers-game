@@ -27,8 +27,9 @@ The owner asked to build the game "with the help of gnostoa" and chose full
 adoption including GitHub, with GitHub access configured only for this
 repository (2026-11-26; provider settings in decision 0007). The directory
 started empty, without Git or a remote. The initial local `main` commit
-`7ec963e419ac599ae391e5f18e2534c0c8d49edb` contains the repository seed.
-Prepare the application and knowledge baseline on `bootstrap/baseline`.
+`7ec963e419ac599ae391e5f18e2534c0c8d49edb` is the empty bootstrap root.
+The repository baseline was prepared on `bootstrap/baseline` at
+`cac7f4879874fb3f5e734e8b01fd503776bb3a3b`. Subsequent PR commits revise it.
 
 ## Decision
 
@@ -43,7 +44,7 @@ Prepare the application and knowledge baseline on `bootstrap/baseline`.
 - Validate the staged candidate and retain the Gnostoa `adoption-check`
   bundle and its external commitment. Record the observed toolkit execution
   route and the project suite runtime with that evidence.
-- After the owner authorizes publication, publish only the repository seed
+- After the owner authorizes publication, publish only the empty bootstrap root
   to create `main`, activate its protection, then open a baseline Change
   Request. The owner reviews the exact candidate and integrates it after
   the required candidate checks pass. The provider sequence and current
@@ -52,7 +53,7 @@ Prepare the application and knowledge baseline on `bootstrap/baseline`.
 ## Consequences
 
 - Every later change goes through a short-lived branch and a Change Request.
-- Creating remote `main` from the seed before activation is the single
+- Creating remote `main` from the empty root before activation is the single
   bootstrap exception. Application, knowledge and workflow changes follow
   the protected Change Request.
 - Generated knowledge stays `draft` until the owner verifies it.

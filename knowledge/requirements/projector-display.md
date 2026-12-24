@@ -34,7 +34,8 @@ x-project-knowledge:
    activation without changing the saved deadline; never queue missed cues
    on a suspended audio clock.
 5. Operator controls: F vowel, S consonant, 0–4 large numbers, Space start
-   timer, Enter next step; on-screen tiles and keypads to type answers without
+   timer, Enter score/reveal or advance a fixed-format match (in free play
+   explicitly choose the next round type); on-screen tiles and keypads to type answers without
    a physical keyboard; Greek mode maps Latin keys to Greek, and English
    mode takes Latin letters. Interface labels, help, settings and verdicts
    follow the selected UI language; active letter rounds retain their own

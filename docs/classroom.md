@@ -27,7 +27,8 @@ English | [Ελληνικά](classroom.el.md)
   the timing. Larger tournaments need more time. One standard match per grade
   is a simpler alternative. Assign operator, presenter and judges as needed.
 - If using a relay and a separate house final, record the relay totals on
-  paper before starting the final (the app starts a new match at zero). Add
+  paper before starting the final. Configure both head starts to zero for that
+  separate final; otherwise a new match starts with its configured head starts. Add
   only the final’s regulation scores to the relay totals. If those combined
   scores tie, play a separate numbers tiebreak and award one point for the
   uniquely closest valid answer. Repeat if necessary.

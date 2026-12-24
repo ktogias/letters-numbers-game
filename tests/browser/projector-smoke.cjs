@@ -133,12 +133,12 @@ async function main() {
   await command("Emulation.setDeviceMetricsOverride", { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
   // Inspect the existing audio graph state and scheduled cue count, not sound output.
   await command("Page.addScriptToEvaluateOnNewDocument", { source: `(()=>{
-    const Original=window.AudioContext; window.__audioContexts=[]; window.__cueStarts=0;
+    const Original=window.AudioContext; window.__audioContexts=[]; window.__cueStarts=0; window.__cueFrequencies=[];
     if(!Original)return;
     const originalCreate=Original.prototype.createOscillator;
     Original.prototype.createOscillator=function(...args){
       const o=originalCreate.apply(this,args);const start=o.start;
-      o.start=function(...args){window.__cueStarts++;return start.apply(this,args)};return o;
+      o.start=function(...args){window.__cueStarts++;window.__cueFrequencies.push(this.frequency.value);return start.apply(this,args)};return o;
     };
     window.AudioContext=new Proxy(Original,{construct(Target,args){const a=new Target(...args);window.__audioContexts.push(a);return a}});
   })()` });
@@ -176,6 +176,8 @@ async function main() {
     await click('[data-action="override"][data-team="0"][data-value="accept-once"]');
   await click('[data-action="reveal"]');
   assert.equal((await read()).match.history.length, 1);
+  assert.deepEqual((await read()).round.points,[18,0]);
+  assert.deepEqual((await read()).match.scores,[18,0]);
   console.log("PASS actual offline 45s letters, reload, frozen language and scoring");
   await click('[data-action="next-numbers"]');
   await click('[data-action="large"][data-count="2"]');
@@ -191,6 +193,8 @@ async function main() {
   await click('[data-action="check"]');
   await click('[data-action="reveal"]');
   assert.equal((await read()).round.results[0].value, state.round.target);
+  assert.deepEqual((await read()).round.points,[10,0]);
+  assert.deepEqual((await read()).match.scores,[28,0]);
   assertFit(await geometry(), "numbers reveal");
   console.log("PASS numbers 30s and score");
   const match = T.createMatch(["Team A", "Team B"], "short");
@@ -202,6 +206,13 @@ async function main() {
     assertFit(await geometry(), language + " settings");
     await click('[data-action="close-modal"]');
   }
+  let completed = bracket;
+  while (T.championOf(completed) === null) {
+    const m = T.playableMatches(completed)[0];
+    completed = T.setWinner(completed,m.round,m.match,m.teams[0]);
+  }
+  await seed({view:"bracket",bracket:completed,settings:{language:"en",sound:false}});
+  assertFit(await geometry(),"16-team champion bracket");
   await seed({ view: "match", match, settings: { language: "en", sound: false },
     round: { type: "letters", phase: "answers", settings: { language: "en", letterCount: 9 },
       tiles: [..."ABCDEFIJK"], answers: ["ABCDEFIJK", "KJIFEDCBA"], overrides: [null, null], recorded: false } });
@@ -218,6 +229,7 @@ async function main() {
   await enterAnswer(0, "5*4+1");
   await click('[data-action="reveal"]');
   assert.equal((await read()).round.results[0].value, 21);
+  assert.deepEqual((await read()).round.points,[10,0]);
   console.log("PASS overcomplex paste is localized; corrected calculation scores");
   const corrupt = { view:"match", match:T.recordRound(match,{type:"letters",points:[5,3]}),
     bracket:T.createBracket(["Team A","Team B","Team C","Team D"]), matchRef:{round:0,match:0,teams:[0,1]},
@@ -252,7 +264,7 @@ async function main() {
   assert.equal(await evaluate('document.querySelector("#audio-notice").hidden'), true);
   assert.equal((await read()).round.endsAt, newRound.round.endsAt);
   await until(async()=> (await read()).round.phase==="answers", "expiry with sound enabled", 15000);
-  assert.ok(await evaluate("__cueStarts >= 3"), "existing end cue scheduled only on running context");
+  assert.deepEqual(await evaluate("__cueFrequencies.slice(-3)"), [784,659,523], "expiry cue independently verified; ticks alone cannot pass");
   console.log("PASS restored countdown, explicit audio gesture, no queued stale cues");
   assert.deepEqual(exceptions, []);
   assert.deepEqual(requests.filter((u) => /^https?:/.test(u)), []);

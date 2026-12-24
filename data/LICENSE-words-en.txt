@@ -153,7 +153,8 @@ Affix file Copyright:
 Build Date: Thu Jul 16 09:31:00 UTC 2026
 Wordlist Command: mk-list --accents=strip en_US 60
 
-Game-derived word list: the application expands permissible basic affix forms
+Game-derived word list (Fedora hunspell-en-US-0.20260225-3.fc45; the
+upstream notice above is retained unmodified): the application expands permissible basic affix forms
 from en_US.dic and en_US.aff, filters lowercase ASCII letter forms of two to ten
 characters (excluding flagged NOSUGGEST stems and their expansions), validates
 forms with Hunspell, excludes an explicit reviewed set of abbreviation-only
@@ -161,4 +162,5 @@ forms (ABBREVIATION_ONLY in the generator), deduplicates and uppercases them.
 The abbreviation filter is not exhaustive; ordinary homographs are retained. See tools/build-wordlist-en.py
 for exact input identities and generation. These files are modified by the game
 project and are not an official spelling dictionary. No general content-safety
-guarantee is implied. The application code is separately licensed.
+guarantee is implied. This notice covers the derived word list only. The application code licence
+is pending; see README.md.
