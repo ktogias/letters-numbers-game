@@ -4,7 +4,7 @@
 
 ## Change control
 
-- Class: `mechanical | normal | normative | critical | emergency`
+- Class (choose one: mechanical, normal, normative, critical, emergency):
 - Work Item:
 - Decision:
 - Accountable owner:
@@ -46,6 +46,8 @@
 - [ ] Review conversations are resolved or explicitly tracked.
 
 ## Knowledge impact
+
+- Classification (source, contract, decision, knowledge, derived output; list all applicable):
 
 - [ ] I declared the change class and linked any records required by the effective policy.
 - [ ] I stated expected behavior and recorded proportionate evidence.

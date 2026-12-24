@@ -71,8 +71,8 @@ reverses that round’s recorded changes to remembered approvals as well as
 its points. Older saved rounds without a record of these changes cannot
 undo them. Old saved games without language information are Greek.
 
-Saving settings does not change the language or word rules of a round already
-started. Settings also control the number of tiles, countdowns, target range,
+Saving settings does not change the language or word rules once the first
+letter tile is drawn or numbers are selected. An empty round uses the new settings. Settings also control the number of tiles, countdowns, target range,
 difficulty, scoring and title. Presets cover grades 3, 4, 5–6, final and practice.
 
 Prefer matches between teams of the same grade, using their grade's preset.

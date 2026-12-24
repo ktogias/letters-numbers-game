@@ -7,7 +7,7 @@
 /.knowledge-kit @ktogias
 /.knowledge/ @ktogias
 /knowledge/ @ktogias
-/ci/verify @ktogias
+/ci/ @ktogias
 /.githooks/ @ktogias
 /.github/workflows/ @ktogias
 /.github/pull_request_template.md @ktogias

@@ -182,7 +182,8 @@
    * `accept(word)` filter excludes words from the result.
    */
   function findLongestWords(letters, words, limit, accept, language = "el") {
-    const max = typeof limit === "number" ? limit : 10;
+    const max = typeof limit === "number" ? Math.max(0, Math.floor(limit)) : 10;
+    if (!max) return [];
     const available = letterCounts(letters);
     const found = [];
     const counts = new Map();

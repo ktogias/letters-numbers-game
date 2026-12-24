@@ -131,7 +131,7 @@ The canonical pool is 24 tiles: two each of 1–10 plus one each of 25/50/75/100
 | ERT Greece | groups: 1–4; 5–9; 15,25…95; 10,20…100 | 6 numbers from 4 groups (how chosen not stated) | random 3-digit | 35 s | 6 exact; 4 closer (or equal) |
 
 ### Inferences
-- The integer-only rule (no fractions or negatives), the "each tile once" rule, and "not all tiles required" are common to every version found.
+- The integer-only rule (no fractions or negatives), the "each tile once" rule, and "not all tiles required" are documented for the versions with source-supported arithmetic rules; the available Greek evidence does not establish them.
 - Countdown's "7 for within 5, 5 for within 10" bands give partial credit even when nobody is exact. The France/Jumbo rule ("7 for the closest regardless of distance") always awards someone. Both are documented official precedents for rewarding approximate answers.
 - Since about 0.9% of Countdown games allow no points and almost all of those use six small numbers, a pool with large tiles keeps the round almost always solvable. The Greek pool (many multiples of 5 and 10 up to 100) is a documented alternative to 25/50/75/100.
 - The Greek 6/4 numbers scoring was scaled against 8-letter words (maximum 8 per letters round). Countdown pairs 10 for numbers with a maximum of 18 per letters round. Each show balanced the two rounds on its own scale.
@@ -277,7 +277,7 @@ No federation called "FFCCL" or "FFSCL" with youth or school categories could be
 - A board-game edition of the same title was sold at the time — [RM1](http://web.archive.org/web/20241109080256/https://retromaniax.gr/threads/%CE%93%CF%81%CE%AC%CE%BC%CE%BC%CE%B1%CF%84%CE%B1-%CE%BA%CE%B1%CE%B9-%CE%91%CF%81%CE%B9%CE%B8%CE%BC%CE%BF%CE%AF-1976-%CE%95%CE%A1%CE%A4-1989-mega.4391/); [RM2](http://web.archive.org/web/20250618114748/https://retromaniax.gr/threads/%CE%93%CF%81%CE%AC%CE%BC%CE%BC%CE%B1%CF%84%CE%B1-%CE%BA%CE%B1%CE%B9-%CE%91%CF%81%CE%B9%CE%B8%CE%BC%CE%BF%CE%AF-1976-%CE%95%CE%A1%CE%A4-1989-mega.4391/page-2)
 
 ### Inferences
-- The only official children's TV edition with documented structure (France 3, 2018) targeted exactly ages 10–12. It used two-child teams with a numbers/letters role split and a round-robin. Five teams playing 4 matches each gives C(5,2) = 10 matches, which fits 10 weekday broadcasts over two weeks. The round-robin is my inference, not stated in the release.
+- The only official children's TV edition found with documented team/role structure (France 3, 2018) targeted exactly ages 10–12. It used two-child teams with a numbers/letters role split and a round-robin. Five teams playing 4 matches each gives C(5,2) = 10 matches, which fits 10 weekday broadcasts over two weeks. The round-robin is my inference, not stated in the release.
 - When a TV show ran a junior event, it shortened the match (UK 2002 reverted to the 9-round format) rather than publishing new rules.
 - Child adaptations documented in classroom and online sources all point the same way: fewer letters (7 or "shorter selection"), fewer numbers (2–5), smaller targets (11–100, or 2–3-digit targets from 4 numbers), restricted operations (+ − ×), guaranteed solvability, pencil-and-paper pairs, and partial credit for the nearest result.
 

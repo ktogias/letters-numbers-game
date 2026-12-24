@@ -103,7 +103,7 @@ By Δ΄–Στ΄ the Greek curriculum treats inflectional and lexical spelling a
 ### Inferences
 - **Accents.** If letters are shown as capitals (the usual convention in Greek word games), τονισμός does not affect validity. Accent rules taught in Δ΄ (accent shift, enclitics) are therefore irrelevant to the letters round. **Orthography** (η/ι/υ/ει/οι, ο/ω, double consonants, -ια/-εια) remains fully relevant, because the letters must be the right ones. Children's typical misspellings will produce invalid words; e.g. a team "finds" ΠΟΛΙΤΙΣ for ΠΟΛΙΤΗΣ when the tiles contain ι but not η.
 - **Valid word forms.** Inflection is central to the curriculum (κλιτική μορφολογία, which Δ΄–Στ΄ pupils practise actively). Accepting **all inflected forms** of dictionary words (plurals, cases, verb persons and tenses) aligns with what children know and makes longer words reachable. The adjudication dictionary should be stated in advance (e.g. ΛΚΝ/Τριανταφυλλίδη or the Hunspell el_GR word list). Proper nouns and abbreviations should be excluded.
-- **Vowel mix (own computation).** Vowels make up about 52% of Greek letters, partly because vowel digraphs (ει, οι, ου, αι) count two letters. For draws proportional to that frequency, the expected vowels are 4,2 of 8, 4,7 of 9 and 5,2 of 10. The probability of ≤2 vowels is 11,6% for 8 letters, 6,9% for 9 and 4,0% for 10. The probability of ≥7 vowels from 9 is 11,5%. A **minimum of 3 vowels** (and a cap of about 5–6 vowels for 9 letters) removes the unplayable tails without making draws artificial. For children, 4 vowels of 9 may be friendlier. This is unverified; pilot it.
+- **Vowel mix (historical illustrative independent-draw model, not the app’s requested-tile bag policy).** Vowels make up about 52% of Greek letters, partly because vowel digraphs (ει, οι, ου, αι) count two letters. For draws proportional to that frequency, the expected vowels are 4,2 of 8, 4,7 of 9 and 5,2 of 10. The probability of ≤2 vowels is 11,6% for 8 letters, 6,9% for 9 and 4,0% for 10. The probability of ≥7 vowels from 9 is 11,5%. A **minimum of 3 vowels** (and a cap of about 5–6 vowels for 9 letters) removes the unplayable tails without making draws artificial. For children, 4 vowels of 9 may be friendlier. This is unverified; pilot it.
 - **Word-length expectations (uncalibrated; based on curriculum level, the English benchmark and general reading development).** These are guesses to be checked in a school pilot, not evidence.
   - Ε΄/Στ΄ team, 9 letters, 60 s: typical best 5–6 letters, strong teams 7, 8–9 rare.
   - Δ΄ team, 8 letters, 60–90 s: typical best 4–5 letters.
@@ -222,7 +222,7 @@ These are the evidence anchors behind the recommendations; details are in sectio
 - A 9-letter word is rarely available (about 7,7% in English Countdown) — [Scroggs](https://www.mscroggs.co.uk/blog/8)
 
 ### Inferences
-**Recommended defaults** (all inference; "Ε΄/Στ΄ hard" is for finals or experienced Στ΄ teams):
+**Historical proposed defaults, not shipped rules** (all inference; "Ε΄/Στ΄ hard" is for finals or experienced Στ΄ teams):
 
 | Parameter | Δ΄ (if it joins) | Ε΄/Στ΄ default | Ε΄/Στ΄ hard (finals) |
 |---|---|---|---|

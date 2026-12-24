@@ -23,13 +23,15 @@ English | [Ελληνικά](classroom.el.md)
   recorded approval changes from the last round. Spaces and ASCII hyphens
   do not consume tiles; other punctuation is invalid. Agree the scoring mode
   and what to do if a round is interrupted before play.
-- A one-hour event can include six short relay rounds and a final, but rehearse
+- A one-hour event can include six one-round relay duels in free play and a standard house final, but rehearse
   the timing. Larger tournaments need more time. One standard match per grade
   is a simpler alternative. Assign operator, presenter and judges as needed.
 - If using a relay and a separate house final, record the relay totals on
   paper before starting the final. Configure both head starts to zero for that
   separate final; otherwise a new match starts with its configured head starts. Add
-  only the final’s regulation scores to the relay totals. If those combined
+  only the final’s regulation scores to the relay totals. If the final itself
+  ties, record its regulation scores and return to Home without starting the
+  app’s automatic tiebreak. If those combined
   scores tie, play a separate numbers tiebreak and award one point for the
   uniquely closest valid answer. Repeat if necessary.
 - Keep a paper score sheet as backup. A storage warning means recent changes

@@ -157,7 +157,10 @@ if [ -n "${GNOSTOA_ADOPTION_OBSERVATION_PATH:-}" ] && [ -n "${GNOSTOA_ADOPTION_I
   started_at=$(docker container inspect --format '{{.State.StartedAt}}' "${container}") || started_at=
   case "${started_at}" in
     ""|0001-*) ;;  # Docker did not start the suite container.
-    *) write_observation || echo "ERROR: project runtime observation could not be written" >&2 ;;
+    *) if ! write_observation; then
+         echo "ERROR: project runtime observation could not be written" >&2
+         if [ "${status}" -eq 0 ]; then status=1; fi
+       fi ;;
   esac
 fi
 

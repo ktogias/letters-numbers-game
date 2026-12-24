@@ -21,7 +21,7 @@ x-project-knowledge:
 
 The owner selected a public GitHub repository under the personal account
 `ktogias` and is its accountable maintainer. The inherited policies are
-mapped through the [kit checklist](../../.knowledge-kit/templates/repository-settings-checklist.md).
+mapped through the [kit checklist](https://github.com/ktogias/gnostoa/blob/39aa4f25bdf46811600d4a0f6f9c0da52b73c542/templates/repository-settings-checklist.md).
 
 ## Observed state on 2026-12-01
 
@@ -84,6 +84,6 @@ Activate these settings during publication.
 
 ## Consequences
 
-- Every change, including agent work, reaches `main` through a passing Change
-  Request after the seed exception in [decision 0001](0001-bootstrap-baseline-with-gnostoa.md).
+- On the normal path, every change, including agent work, reaches `main` through a passing Change
+  Request after the seed exception in [decision 0001](0001-bootstrap-baseline-with-gnostoa.md). Emergency bypasses require the documented follow-up Change Request.
 - Recheck these settings after a change of plan, ownership or provider.

@@ -6,5 +6,5 @@ else echo "ERROR: GNU timeout (or gtimeout) is required for bounded local verifi
 fi
 status=0
 "$limiter" --kill-after=2s 28s bash .githooks/verify-snapshot commit || status=$?
-case "$status" in 124|137) echo "ERROR: local verification exceeded its 30-second budget" >&2 ;; esac
+case "$status" in 124|137) echo "ERROR: local verification stopped with exit $status (30-second maximum budget)" >&2 ;; esac
 exit "$status"

@@ -228,3 +228,11 @@ test("dictionary seed approvals do not duplicate listed forms", () => {
   assert.equal(d.size,3);
   assert.equal(d.hasListed("ΑΒ"),true);
 });
+
+test("findLongestWords honours nonpositive and fractional limits", () => {
+  const tiles = [..."ΑΡΤΟΠΟΙΕΣ"];
+  const words = ["ΑΡΤΟΣ", "ΠΟΡΤΑ", "ΤΟ"];
+  assert.deepEqual(letters.findLongestWords(tiles, words, -1), []);
+  assert.deepEqual(letters.findLongestWords(tiles, words, 0), []);
+  assert.equal(letters.findLongestWords(tiles, words, 1.8).length, 1);
+});

@@ -53,7 +53,7 @@ test("proper-name examples are separate normalized lists covering each requested
 
 test("known abbreviation-only forms are excluded without removing ordinary homographs", () => {
   const dictionary = new Set(words);
-  for (const word of ["ABBR", "ABBREV", "ABBREVS", "ADJ", "ADV", "ASAP", "AKA", "APPROX", "ETC", "DEPT", "GOVT", "MISC", "RPM", "TSP", "VS"]) {
+  for (const word of "ABBR ABBREV ABBREVS ADJ ADV ASAP AKA APPROX ASSN ASSOC AVG BLDG BLVD CF DEPT ETC EXCL GOVT INCL INTL KPH LTD MISC MPH MTN NATL OZ PG PP QTY RESP RPM TSP TBSP UNIV VS WK YR YRS".split(" ")) {
     assert.ok(!dictionary.has(word), word);
   }
   for (const word of ["ID", "AD", "CORPS", "FIG", "MIN", "REF", "TEMP", "AM", "US"]) {

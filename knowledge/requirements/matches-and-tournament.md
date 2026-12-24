@@ -44,4 +44,6 @@ x-project-knowledge:
 
 ## Evidence
 
-[tests/unit/tournament.test.js](../../tests/unit/tournament.test.js).
+[Tournament unit tests](../../tests/unit/tournament.test.js),
+[projector regression tests](../../tests/regression/projector-reveal.test.js) (restore, saved deadlines, recovery and learning undo),
+and [browser smoke](../../tests/browser/projector-smoke.cjs) (reload and countdown in real Chrome).

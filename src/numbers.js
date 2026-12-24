@@ -371,16 +371,14 @@
           if (sides.length !== 2 || !sides[0].trim()) {
             throw new CalcError("syntax", `Το βήμα «${part}» δεν είναι σωστά γραμμένο.`, `Step “${part}” is not written correctly.`);
           }
+          const claimedTokens = tokenize(sides[1]);
+          if (claimedTokens.length !== 1 || claimedTokens[0].type !== "num") {
+            throw new CalcError("syntax", `Το βήμα «${part}» δεν είναι σωστά γραμμένο.`, `Step “${part}” is not written correctly.`);
+          }
           const tree = parse(tokenize(sides[0]));
           const result = evaluateTree(tree, pool, steps);
-          const claimedTokens = tokenize(sides[1]);
-          if (claimedTokens.length > 0) {
-            const claimed = claimedTokens.length === 1 && claimedTokens[0].type === "num"
-              ? claimedTokens[0].value
-              : NaN;
-            if (claimed !== result) {
-              throw new CalcError("arithmetic", `Στο βήμα «${part}» το σωστό αποτέλεσμα είναι ${result}.`, `In step “${part}”, the correct result is ${result}.`);
-            }
+          if (claimedTokens[0].value !== result) {
+            throw new CalcError("arithmetic", `Στο βήμα «${part}» το σωστό αποτέλεσμα είναι ${result}.`, `In step “${part}”, the correct result is ${result}.`);
           }
           pool.push(result);
           value = result;

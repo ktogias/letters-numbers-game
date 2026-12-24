@@ -20,7 +20,8 @@ function assertLegalSteps(drawn, steps, value) {
     if (s.op === "+") r = s.a + s.b;
     else if (s.op === "-") r = s.a - s.b;
     else if (s.op === "*") r = s.a * s.b;
-    else r = s.a / s.b;
+    else if (s.op === "/") r = s.a / s.b;
+    else assert.fail(`unexpected solver operator ${s.op}`);
     assert.equal(r, s.result);
     assert.ok(Number.isInteger(r) && r > 0, `illegal intermediate ${r}`);
     pool.push(r);
@@ -62,6 +63,7 @@ test("among equally short solutions, solve prefers smaller intermediate results"
   // 117 = 100 + 9 + 8 (peak 117) is better for children than 1000 ÷ 8 − 8.
   const best = numbers.solve([100, 10, 9, 8, 8, 1], 117);
   assert.equal(best.distance, 0);
+  assert.equal(best.operations, 2);
   assert.ok(Math.max(...best.steps.map((s) => s.result)) <= 117, JSON.stringify(best.steps));
 });
 
@@ -115,6 +117,9 @@ test("checkCalculation rejects illegal calculations with a reason", () => {
     ["3 - 7", "non-positive"],
     ["7 - 7", "unavailable"],
     ["75 + 25 = 99", "arithmetic"],
+    ["75 + 25 =", "syntax"],
+    ["75 + 25 = 50 + 50", "syntax"],
+    ["75 + 25 = 100, 100 × 3 =", "syntax"],
     ["75 +", "syntax"],
     ["(75 + 25", "syntax"],
     ["[75 + 25)", "syntax"],

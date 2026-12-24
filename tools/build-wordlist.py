@@ -3,9 +3,10 @@
 
 The el_GR 0.9 dictionary (elspell) ships fully inflected forms without affix
 flags. This script keeps common (lower-case) words, drops proper nouns,
-acronyms and vowel-less abbreviations (κλπ, πχ), normalises each word the
-same way the game does (no accents or diaeresis, final sigma as sigma, upper
-case), keeps words of 2..MAX_LENGTH letters, and writes them as one
+acronyms and vowel-less abbreviations (κλπ, πχ), normalises accents, diaeresis
+and sigma, and uppercases single-token entries. Unlike answer input, this
+source filter excludes compounds with whitespace or hyphens. It keeps
+words of 2..MAX_LENGTH letters and writes them as one
 newline-separated string.
 
 Usage:
@@ -23,6 +24,7 @@ import unicodedata
 from pathlib import Path
 
 MAX_LENGTH = 10
+INPUT_SHA = "e5b9b9c2cf05bbc59e03fe302b462dae85968f822f4fc219a8ed2879d6943720"
 GREEK = set("ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ")
 VOWELS = set("ΑΕΗΙΟΥΩ")
 DEFAULT_INPUT = Path("/usr/share/hunspell/el_GR.dic")
@@ -61,6 +63,8 @@ def normalize(word: str) -> str:
 
 def build(source: Path) -> list[str]:
     raw = source.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != INPUT_SHA:
+        raise ValueError("Unexpected el_GR source; review dictionary format and update the pin")
     lines = raw.decode("iso-8859-7").splitlines()
     words: set[str] = set()
     for line in lines[1:]:  # first line is the entry count
@@ -80,7 +84,7 @@ def main(argv: list[str]) -> int:
     source = Path(argv[1]) if len(argv) > 1 else DEFAULT_INPUT
     output = Path(argv[2]) if len(argv) > 2 else DEFAULT_OUTPUT
     words = build(source)
-    input_sha = hashlib.sha256(source.read_bytes()).hexdigest()
+    input_sha = INPUT_SHA
     payload = json.dumps("\n".join(words), ensure_ascii=False)
     text = HEADER.format(
         input_name=source.name,

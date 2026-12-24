@@ -43,7 +43,10 @@ In order of preference:
    Ε΄+Στ΄ play as "μεγάλοι" with their shared preset.
 3. **Mixed-grade teams** when the bracket needs more teams, following the UKMT
    Team Maths Challenge rule of a cap on older pupils per team (there: at most
-   2 of the older year in a team of 4).
+   2 of the older year in a team of 4). This is an example, not a prescribed
+   cap for every possible roster. For other team sizes or more than two grades,
+   agree and announce a symmetric grade distribution and team-size rule before
+   forming teams; if that cannot be achieved, prefer the other documented options.
 4. **Head start** ("αβάντζ") only when a younger team must play an older one.
    The app supports starting points per team. Suggested starting value: about
    2 points per round per grade of difference (for example 6 points for Δ΄

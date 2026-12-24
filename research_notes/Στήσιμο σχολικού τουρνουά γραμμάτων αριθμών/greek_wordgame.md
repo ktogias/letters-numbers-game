@@ -178,11 +178,11 @@ Greek Scrabble has 104 tiles: 51 vowels, 51 consonants and 2 blanks. In both the
 ## 3. The Greek TV version "Γράμματα και Αριθμοί" (ERT) and its letter handling
 
 ### Takeaway
-The Greek version of "Des chiffres et des lettres" ran on ERT1 from 1976 to 1981, and Mega revived it in 1989–90. A former ERT contestant recalled alternating vowel/consonant choices and the use of the Dimitrakos dictionary; see the [companion format notes](format_rules.md#greece--γράμματα-και-αριθμοί-ert-19761981). Accent handling is not established.
+The Greek version of "Des chiffres et des lettres" ran on ERT1 from 1976 to 1981, and Mega revived it in 1989–90. A former ERT contestant recalled alternating vowel/consonant choices and the use of the Dimitrakos dictionary; see the [companion format notes](format_rules.md). Accent handling is not established.
 
 ### Cited Findings
 - "Γράμματα και Αριθμοί" ran on ERT1 from 13 February 1976 to 28 December 1981, hosted by Christos Oikonomou. The Mega Channel version ran from 20 November 1989 to 19 February 1990, hosted by Kostas Papadonopoulos (spelled "Papandonopoulos" elsewhere in the same article) — [en.wikipedia Des chiffres et des lettres](https://en.wikipedia.org/wiki/Des_chiffres_et_des_lettres)
-- The [Greek-show testimony and corroborating accounts](format_rules.md#greece--γράμματα-και-αριθμοί-ert-19761981) are retrospective, not an official rulebook. They cover vowel/consonant choice and the dictionary, but not accents.
+- The [Greek-show testimony and corroborating accounts](format_rules.md) are retrospective, not an official rulebook. They cover vowel/consonant choice and the dictionary, but not accents.
 - In the French original (current format):
   - the contestant chooses how many vowels go into a 10-letter selection;
   - letters are drawn unseen from all vowels or all consonants, and repeats are possible;
