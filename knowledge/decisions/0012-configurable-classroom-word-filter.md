@@ -38,12 +38,20 @@ judgement of ambiguous forms and then for configurability on 2026-12-24.
   the flag; freeze the chosen value at the first tile draw. Off restores
   the ordinary dictionary and names policy.
 - Maintain small, reviewable exact normalized blocked and ambiguous lists
-  in `src/letters.js`, not broad substrings or indiscriminate identity terms.
+  in [src/classroom.js](../../src/classroom.js), not broad substrings or indiscriminate identity terms.
   Known unsuitable forms are rejected without override; ambiguous forms
   require a teacher to confirm an appropriate meaning valid under the
   round's names rule, or reject, before recording a score. A suitability
   ruling never learns the form, and prior learned or proper-name membership
   cannot bypass it. Edits invalidate the affected ruling.
+- Greek is compared without accents. A blocked spelling that is also an
+  ordinary school word (the plural of "mollusc", for example) belongs in the
+  teacher-ruling list, because blocked forms have no appeal.
+- For the stems reviewed in the
+  [regression test](../../tests/regression/classroom-words.test.js), every
+  bundled inflection is classified or explicitly recorded as innocent. Adult,
+  medical and ethnic terms with a legitimate meaning need a ruling; slurs
+  without one are blocked. This is an editorial choice for the owner to verify.
 - Keep projector suggestions curated in both modes and exclude flagged
   forms even if accidentally added to a suggestion list.
 - Suppress recognized flagged forms on verdict/reveal and mask exact flagged

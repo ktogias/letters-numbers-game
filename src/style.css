@@ -701,10 +701,12 @@ textarea {
   content: "✓";
 }
 
-.bracket-team.loser {
+.bracket-team.loser .bracket-name {
   opacity: 0.45;
   text-decoration: line-through;
 }
+
+.bracket-name { min-width: 0; }
 
 .bracket-team.pending {
   color: var(--muted);
@@ -714,6 +716,16 @@ textarea {
 .bracket-match button {
   width: 100%;
   margin-top: 0.4rem;
+}
+
+/* Sits in the losing team's row, so a decided match keeps its height. */
+.bracket-match .correct-winner,
+.bracket-large .bracket-match .correct-winner {
+  width: auto;
+  margin: 0;
+  padding: 0 0.45em;
+  font-size: 0.8em;
+  line-height: 1.2;
 }
 
 .bracket-large {

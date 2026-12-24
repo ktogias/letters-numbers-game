@@ -27,13 +27,17 @@ x-project-knowledge:
 3. The presenter can undo the last round and correct a score by ±1. Undo
    reverses that round’s recorded learned-word additions or removals, if
    available; it does not guess about older rounds without that metadata.
+   A score never drops below zero through correction or undo.
 4. Each team may get a head start ("αβάντζ", starting points) for a match or
    for all its bracket matches; it is shown next to the team name and is not
    removed by undo.
 5. Knockout bracket for 2–16 teams. Byes go to the first teams and are spread
    so that a team with a bye meets a first-round winner when possible.
-   Remaining teams are paired in entry order. The last round uses the selected
-   final format.
+   Remaining teams are paired in entry order, so organisers who want a draw
+   enter the teams in the drawn order. The last round uses the selected
+   final format. The operator can give an already played match to its other
+   team. After a confirmation that names both teams, the app clears every later
+   result that depended on the old winner, including a dependent active match.
 6. With browser storage available, settings, bracket, current match and round,
    active countdown deadline and judge-accepted words survive a reload. Validate
    bracket topology, winner fields and active match references before restoring.

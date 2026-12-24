@@ -31,6 +31,8 @@ x-project-knowledge:
       target: /decisions/0009-bilingual-primary-school-game.md
     - kind: governed-by
       target: /decisions/0010-optional-proper-names.md
+    - kind: governed-by
+      target: /decisions/0012-configurable-classroom-word-filter.md
 ---
 
 # Presenter game application
@@ -46,7 +48,8 @@ and under Node.js tests; the user interface is one module.
 | [src/random.js](../../src/random.js) | Random draws and seeded random source for deterministic tests |
 | [src/greek.js](../../src/greek.js) | Normalisation (no accents, final sigma), vowels and consonants |
 | [src/letters.js](../../src/letters.js) | Letter bags, minimum vowels/consonants, word check, scoring, projector suggestions |
-| [src/numbers.js](../../src/numbers.js) | Number draw, exhaustive solver, exactly reachable targets, calculation checker, scoring |
+| [src/classroom.js](../../src/classroom.js) | Exact blocked and teacher-ruling word forms for the classroom filter |
+| [src/numbers.js](../../src/numbers.js) | Number draw, operation-bounded solver, exactly reachable targets, calculation checker, scoring |
 | [src/tournament.js](../../src/tournament.js) | Match formats, rounds, tiebreak, knockout bracket with byes |
 | [src/dictionary.js](../../src/dictionary.js) | Word sets and judge-accepted words, isolated by language and name mode |
 | [src/app.js](../../src/app.js) | Presenter/projector UI, timer, sounds, keyboard shortcuts, localStorage persistence |
@@ -64,6 +67,8 @@ and under Node.js tests; the user interface is one module.
 - Regression tests: [word list](../../tests/regression/wordlist.test.js)
   integrity and [numbers properties](../../tests/regression/numbers-properties.test.js)
   (seeded solver/checker agreement and target constraints).
+- [Classroom words](../../tests/regression/classroom-words.test.js): list
+  hygiene and classification of every bundled inflection of reviewed stems.
 - Run through [ci/verify](../../ci/verify).
 
 - Real browser checks: [projector smoke](../../tests/browser/projector-smoke.cjs)

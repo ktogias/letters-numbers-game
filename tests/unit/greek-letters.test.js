@@ -289,3 +289,17 @@ test("marked forms cannot bypass classroom policy via common, learned or name-on
     }
   }
 });
+
+test("homographs of school words need a teacher ruling instead of an unappealable block", () => {
+  const dictionary = { has: () => true };
+  for (const word of ["ΜΑΛΑΚΙΑ", "ΜΑΛΑΚΙΩΝ", "ΚΑΡΙΟΛΑ", "ΚΑΥΛΟΣ"]) {
+    assert.equal(letters.checkWord(word, [...word], dictionary).status, "classroom-review", word);
+  }
+});
+
+test("a round never exhausts either bag, so tiles are drawn without replacement", () => {
+  for (const tiles of [letters.DEFAULT_VOWEL_TILES, letters.DEFAULT_CONSONANT_TILES,
+    letters.EN_VOWEL_TILES, letters.EN_CONSONANT_TILES]) {
+    assert.ok(Object.values(tiles).reduce((a, b) => a + b, 0) >= 10);
+  }
+});

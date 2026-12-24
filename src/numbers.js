@@ -163,14 +163,15 @@
 
   /**
    * Choose a target in [targetMin, targetMax] that can be reached exactly
-   * with at most maxOperations operations. Returns null if none exists.
+   * with 1..maxOperations operations (a drawn number itself is never the
+   * target). Returns null if none exists.
    */
   function chooseTarget(numbers, rules, rng, analysis) {
     const r = Object.assign({}, DEFAULT_RULES, rules);
     const table = analysis || analyze(numbers, Math.max(2000, r.targetMax * 2), r.maxOperations);
     const options = [];
     for (const [v, info] of table) {
-      if (v >= r.targetMin && v <= r.targetMax && info.operations <= r.maxOperations) {
+      if (v >= r.targetMin && v <= r.targetMax && info.operations >= 1 && info.operations <= r.maxOperations) {
         options.push(v);
       }
     }

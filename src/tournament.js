@@ -101,15 +101,15 @@
     if (match.history.length === 0) return match;
     const last = match.history[match.history.length - 1];
     return Object.assign({}, match, {
-      scores: [match.scores[0] - last.points[0], match.scores[1] - last.points[1]],
+      scores: match.scores.map((score, i) => Math.max(0, score - last.points[i])),
       history: match.history.slice(0, -1),
     });
   }
 
-  /** Manual score correction for one team. */
+  /** Manual score correction for one team; a score never drops below zero. */
   function adjustScore(match, team, delta) {
     const scores = match.scores.slice();
-    scores[team] += delta;
+    scores[team] = Math.max(0, scores[team] + delta);
     return Object.assign({}, match, { scores });
   }
 
@@ -193,6 +193,35 @@
     return Object.assign({}, bracket, { rounds });
   }
 
+  /** Decided later matches whose teams depend on the winner of match m in round r. */
+  function dependentResults(bracket, r, m) {
+    const list = [];
+    for (let round = r + 1, match = m >> 1; round < bracket.rounds.length; round += 1, match >>= 1) {
+      if (bracket.rounds[round][match].winner === null) break;
+      list.push({ round, match });
+    }
+    return list;
+  }
+
+  /**
+   * Give a played match to its other team (operator correction). Every later
+   * result that depended on the old winner is cleared and must be replayed.
+   */
+  function correctWinner(bracket, r, m) {
+    const { slots, winner } = bracket.rounds[r][m];
+    if (winner === null || !slots.every((slot) => typeof slot === "number")) {
+      throw new Error("Μόνο ένα ματς που έχει παιχτεί μπορεί να διορθωθεί.");
+    }
+    const dependent = dependentResults(bracket, r, m);
+    const corrected = setWinner(bracket, r, m, slots[0] === winner ? slots[1] : slots[0]);
+    const rounds = cloneRounds(corrected.rounds);
+    for (const later of dependent) {
+      rounds[later.round][later.match].winner = null;
+      if (later.round + 1 < rounds.length) rounds[later.round + 1][later.match >> 1].slots[later.match % 2] = null;
+    }
+    return Object.assign({}, corrected, { rounds });
+  }
+
   /** Matches that have two teams and no winner yet, in playing order. */
   function playableMatches(bracket) {
     const list = [];
@@ -261,6 +290,8 @@
     winnerOf,
     createBracket,
     setWinner,
+    dependentResults,
+    correctWinner,
     playableMatches,
     championOf,
     roundName,

@@ -70,5 +70,3 @@ third-party materials retain their own terms.
 ## Open questions
 
 - Who besides the owner will maintain the repository after the event?
-- GitHub branch protection and the published candidate run are pending. See
-  [decision 0007](decisions/0007-github-repository-settings.md).

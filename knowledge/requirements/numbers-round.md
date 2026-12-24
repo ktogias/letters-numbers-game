@@ -24,10 +24,13 @@ x-project-knowledge:
    by default, with 4–6 configurable.
 2. The target lies in the configured range (default 101–500) and can always be
    reached **exactly** with at most the configured number of operations
-   (default 3). If the retry limit is reached, the presenter sees an error and
+   (default 3) and at least one: a drawn number is never itself the target.
+   If the retry limit is reached, the presenter sees an error and
    can draw again or change settings.
 3. A team's answer may be one expression with parentheses or a list of steps
    (`75 + 25 = 100`, one per line); later steps may reuse earlier results.
+   A lone drawn number (`25`, or restated as `25 = 25`) is also a legal answer
+   and scores by its distance from the target.
 4. Every intermediate result must be a positive whole number; each drawn
    number and each step result is used at most once; a wrong stated result is
    reported with the correct value. Reject overlong or overcomplex input with a

@@ -198,3 +198,17 @@ test("overlong, over-nested and over-tokenized calculations return localized err
     assert.equal(numbers.checkCalculation("(1+2)*3", tiles, language).value, 9);
   }
 });
+
+test("a drawn number is never the target, so every target needs a calculation", () => {
+  const rules = { targetMin: 11, targetMax: 100, maxOperations: 2 };
+  for (let seed = 0; seed < 40; seed += 1) {
+    const round = numbers.createRound(4, { ...rules, count: 5 }, random.seeded(seed));
+    assert.ok(!round.numbers.includes(round.target));
+    assert.ok(round.solution.operations >= 1);
+  }
+  assert.equal(numbers.chooseTarget([25, 50], { targetMin: 50, targetMax: 50, maxOperations: 1 }), null);
+});
+
+test("a lone drawn number is a legal answer, with or without a restated result", () => {
+  for (const text of ["25", "25 = 25"]) assert.equal(numbers.checkCalculation(text, [25, 3]).value, 25);
+});

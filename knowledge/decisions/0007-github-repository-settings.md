@@ -37,6 +37,14 @@ mapped through the [kit checklist](https://github.com/ktogias/gnostoa/blob/39aa4
   configuration in [AGENTS.md](../../AGENTS.md). Queries covered the repository,
   rulesets, Actions permissions, variables, pull requests and runs.
 
+## Observed state on 2026-12-24
+
+- The `main` ruleset is active: no deletion or force push, pull request with
+  resolved conversations and zero required approvals, and strict `policy`,
+  `fast` and `regression` checks from the GitHub Actions app.
+- The first [pull request](https://github.com/ktogias/letters-numbers-game/pull/1)
+  is open and awaits the owner's disposition.
+
 ## Decision
 
 Activate these settings during publication.

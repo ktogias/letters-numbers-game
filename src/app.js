@@ -889,6 +889,31 @@
     });
   }
 
+  function correctWinner(r, m) {
+    const b = state.bracket;
+    const match = b?.rounds[r]?.[m];
+    if (!match || match.winner === null || !match.slots.every(Number.isInteger)) return;
+    const next = match.slots[0] === match.winner ? match.slots[1] : match.slots[0];
+    const cleared = T.dependentResults(b, r, m).length;
+    const ref = state.matchRef;
+    const dropsMatch = Boolean(state.match && ref && ref.round > r && ref.match === m >> (ref.round - r));
+    const question = tr(`Να οριστεί νικητής η ομάδα «${b.teams[next]}» αντί για την ομάδα «${b.teams[match.winner]}»;`,
+      `Set “${b.teams[next]}” as the winner instead of “${b.teams[match.winner]}”?`) +
+      (cleared ? tr(` Θα διαγραφούν και ${cleared} επόμενα αποτελέσματα που εξαρτώνται από αυτό.`,
+        ` This also clears ${cleared} later result(s) that depend on it.`) : "") +
+      (dropsMatch ? tr(" Ο ενεργός αγώνας εξαρτάται από αυτό και θα χαθεί μαζί με το σκορ του.",
+        " The active match depends on it and will be lost with its score.") : "");
+    if (!window.confirm(question)) return;
+    update((s) => {
+      s.bracket = T.correctWinner(b, r, m);
+      if (dropsMatch) {
+        s.match = null;
+        s.matchRef = null;
+        s.round = null;
+      }
+    });
+  }
+
   function undoLastRound() {
     if (!state.match || state.match.history.length === 0) return;
     const entry = state.match.history.at(-1);
@@ -1030,7 +1055,7 @@
     const described = state.setupError ? ' aria-describedby="setup-error"' : "";
     const rows = [];
     for (let i = 0; i < T.MAX_TEAMS; i += 1) {
-      rows.push(`<div class="team-row"><input name="team"${described} value="${esc(saved[i] || "")}" placeholder="${tr("Ομάδα", "Team")} ${i + 1}" aria-label="${tr("Ομάδα", "Team")} ${i + 1}">
+      rows.push(`<div class="team-row"><input name="team"${described} maxlength="40" value="${esc(saved[i] || "")}" placeholder="${tr("Ομάδα", "Team")} ${i + 1}" aria-label="${tr("Ομάδα", "Team")} ${i + 1}">
         <input name="headStart"${described} type="number" min="0" max="50" value="${Number(savedHs[i]) || 0}" aria-label="${tr("Αβάντζ ομάδας", "Team head start")} ${i + 1}" title="${tr("Αβάντζ (πόντοι εκκίνησης)", "Head start (starting points)")}"></div>`);
     }
     return `
@@ -1064,9 +1089,9 @@
         <h2>${tr("Ένα ματς", "Single match")}</h2>
         <form id="match-form">
           <div class="team-list">
-            <div class="team-row"><input name="team" value="${tr("Ομάδα Α", "Team A")}" aria-label="${tr("Πρώτη ομάδα", "First team")}">
+            <div class="team-row"><input name="team" maxlength="40" value="${tr("Ομάδα Α", "Team A")}" aria-label="${tr("Πρώτη ομάδα", "First team")}">
               <input name="headStart" type="number" min="0" max="50" value="0" aria-label="${tr("Αβάντζ πρώτης ομάδας", "First team head start")}" title="${tr("Αβάντζ (πόντοι εκκίνησης)", "Head start (starting points)")}"></div>
-            <div class="team-row"><input name="team" value="${tr("Ομάδα Β", "Team B")}" aria-label="${tr("Δεύτερη ομάδα", "Second team")}">
+            <div class="team-row"><input name="team" maxlength="40" value="${tr("Ομάδα Β", "Team B")}" aria-label="${tr("Δεύτερη ομάδα", "Second team")}">
               <input name="headStart" type="number" min="0" max="50" value="0" aria-label="${tr("Αβάντζ δεύτερης ομάδας", "Second team head start")}" title="${tr("Αβάντζ (πόντοι εκκίνησης)", "Head start (starting points)")}"></div>
           </div>
           <p class="hint">${tr("Αβάντζ: πόντοι εκκίνησης για μικρότερη τάξη που παίζει με μεγαλύτερη· 0 για ίδιες τάξεις.", "Head start: starting points for a younger grade playing an older grade; 0 for equal grades.")}</p>
@@ -1097,7 +1122,10 @@
               .map((slot) => {
                 if (typeof slot !== "number") return `<div class="bracket-team pending" aria-label="${tr("Εκκρεμεί ομάδα", "Team pending")}">—</div>`;
                 const cls = match.winner === null ? "" : match.winner === slot ? "winner" : "loser";
-                return `<div class="bracket-team ${cls}">${esc(b.teams[slot])}</div>`;
+                const correct = cls === "loser"
+                  ? `<button class="correct-winner" data-action="correct-winner" data-round="${r}" data-match="${m}" title="${tr("Διόρθωση νικητή", "Correct winner")}" aria-label="${tr("Διόρθωση: νικητής είναι", "Correct: the winner is")} ${esc(b.teams[slot])}">⇄</button>`
+                  : "";
+                return `<div class="bracket-team ${cls}"><span class="bracket-name">${esc(b.teams[slot])}</span>${correct}</div>`;
               })
               .join("");
             const active = state.match && state.matchRef?.round === r && state.matchRef.match === m;
@@ -1623,6 +1651,7 @@
       const slots = candidate.slots;
       startMatch([b.teams[slots[0]], b.teams[slots[1]]], T.formatForRound(b, r), { round: r, match: m, teams: slots.slice() }, T.headStartFor(b, slots));
     },
+    "correct-winner": (el) => correctWinner(Number(el.dataset.round), Number(el.dataset.match)),
     vowel: () => pickLetter("vowel"),
     consonant: () => pickLetter("consonant"),
     large: (el) => chooseLarge(Number(el.dataset.count)),

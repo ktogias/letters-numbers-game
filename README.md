@@ -36,12 +36,15 @@ save is not overwritten.
 - **Numbers:** choose 0–4 large numbers (25, 50, 75, 100); the rest are small
   (1–10). In 90 seconds, reach the target using + − × ÷. Use each drawn
   number at most once and keep intermediate results positive integers.
-  Exact answer: 10 points; within five: 7; within ten: 5. Displayed targets
+  The target is never one of the drawn numbers. Exact answer: 10 points; within five: 7; within ten: 5. Displayed targets
   have at least one exact solution.
 - **Tiebreak:** play another numbers round; the team with the uniquely closest
   valid answer wins one point. If there is no such answer, repeat the round.
 - Match formats: short (L–N), standard (L–L–N), final (L–L–N–L–L–N), and
-  free play. Knockout tournaments support 2–16 teams.
+  free play. Knockout tournaments support 2–16 teams. If a wrong result
+  reached the bracket, press **⇄** beside the losing team to make it the
+  winner; later results that depended on the match are cleared after
+  confirmation.
 
 ### Language and names
 

@@ -236,6 +236,17 @@ async function main() {
   }
   await seed({view:"bracket",bracket:completed,settings:{language:"en",sound:false}});
   assertFit(await geometry(),"16-team champion bracket");
+  assert.equal(await evaluate('document.querySelectorAll("[data-action=correct-winner]").length'), 15);
+  expectedDialog = true;
+  await click('[data-action="correct-winner"][data-round="0"][data-match="0"]', true);
+  await until(async () => (await read()).bracket.rounds[0][0].winner === 1, "corrected bracket winner");
+  const corrected = (await read()).bracket;
+  assert.deepEqual(corrected.rounds.map((round) => round[0].winner), [1, null, null, null]);
+  await reload();
+  assert.deepEqual((await read()).bracket, corrected);
+  assert.equal(await evaluate('document.querySelector("#save-notice").hidden'), true);
+  assertFit(await geometry(), "16-team corrected bracket");
+  console.log("PASS bracket winner correction, dependent results cleared, reload");
   await seed({ view: "match", match, settings: { language: "en", sound: false },
     round: { type: "letters", phase: "answers", settings: { language: "en", letterCount: 9 },
       tiles: [..."ABCDEFIJK"], answers: ["ABCDEFIJK", "KJIFEDCBA"], overrides: [null, null], recorded: false } });

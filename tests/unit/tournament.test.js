@@ -109,3 +109,37 @@ test("free play has no fixed rounds and never declares a winner", () => {
   assert.equal(T.isTiebreak(match), false);
   assert.equal(T.nextRoundType(match), null);
 });
+
+test("scores never drop below zero through correction or undo", () => {
+  let match = T.createMatch(["Α", "Β"], "standard");
+  assert.deepEqual(T.adjustScore(match, 0, -1).scores, [0, 0]);
+  match = T.recordRound(match, { type: "letters", points: [5, 2] });
+  match = T.adjustScore(match, 0, -1);
+  assert.deepEqual(match.scores, [4, 2]);
+  assert.deepEqual(T.undoRound(match).scores, [0, 0]);
+});
+
+test("correcting a winner replaces the team and clears every dependent result", () => {
+  let b = T.createBracket(["1", "2", "3", "4", "5", "6", "7", "8"]);
+  for (const m of [0, 1, 2, 3]) b = T.setWinner(b, 0, m, m * 2);
+  b = T.setWinner(b, 1, 0, 0);
+  b = T.setWinner(b, 1, 1, 4);
+  b = T.setWinner(b, 2, 0, 0);
+  const before = structuredClone(b);
+  assert.deepEqual(T.dependentResults(b, 0, 0), [{ round: 1, match: 0 }, { round: 2, match: 0 }]);
+  const fixed = T.correctWinner(b, 0, 0);
+  assert.deepEqual(b, before);
+  assert.equal(fixed.rounds[0][0].winner, 1);
+  assert.deepEqual(fixed.rounds[1][0], { slots: [1, 2], winner: null });
+  assert.deepEqual(fixed.rounds[1][1], { slots: [4, 6], winner: 4 });
+  assert.deepEqual(fixed.rounds[2][0], { slots: [null, 4], winner: null });
+  assert.equal(T.championOf(fixed), null);
+  assert.deepEqual(T.dependentResults(b, 2, 0), []);
+  assert.equal(T.championOf(T.correctWinner(b, 2, 0)), 4);
+});
+
+test("only a played match can be corrected", () => {
+  const b = T.createBracket(["1", "2", "3"]);
+  assert.throws(() => T.correctWinner(b, 0, 0)); // bye
+  assert.throws(() => T.correctWinner(b, 0, 1)); // not played
+});

@@ -915,3 +915,58 @@ test("Greek classroom moderation masks recognized words and preserves older reco
   assert.deepEqual(old.state().match.scores,[7,6]);
   assert.doesNotMatch(old.app.innerHTML,/class="answer-text">ΜΑΛΑΚΑΣ/);
 });
+
+test("a wrong bracket winner can be corrected after confirmation and survives reload", () => {
+  let bracket = tournament.createBracket(["Α", "Β", "Γ", "Δ"]);
+  bracket = tournament.setWinner(bracket, 0, 0, 0);
+  bracket = tournament.setWinner(bracket, 0, 1, 2);
+  bracket = tournament.setWinner(bracket, 1, 0, 0);
+  const storage = { value: JSON.stringify({ view: "bracket", bracket }) };
+  const questions = [];
+  let answer = false;
+  const options = { storage, confirm: (text) => { questions.push(text); return answer; } };
+  const game = setupBrowser(null, options);
+  assert.equal((game.app.innerHTML.match(/data-action="correct-winner"/g) || []).length, 3);
+  game.click("correct-winner", { round: "0", match: "0" });
+  assert.match(questions[0], /«Β».*«Α»/);
+  assert.match(questions[0], /1 /);
+  assert.deepEqual(game.state().bracket ?? bracket, bracket);
+  answer = true;
+  game.click("correct-winner", { round: "0", match: "0" });
+  const reopened = setupBrowser(null, options);
+  const saved = reopened.state().bracket;
+  assert.equal(saved.rounds[0][0].winner, 1);
+  assert.deepEqual(saved.rounds[1][0], { slots: [1, 2], winner: null });
+  assert.equal(reopened.notice.hidden, true);
+  assert.match(reopened.app.innerHTML, /Έναρξη ματς/);
+});
+
+test("correcting a winner discards only an active match that depends on it", () => {
+  let bracket = tournament.createBracket(["Α", "Β", "Γ", "Δ"]);
+  bracket = tournament.setWinner(bracket, 0, 0, 0);
+  const semi = { view: "bracket", bracket, match: tournament.createMatch(["Γ", "Δ"], "short"),
+    matchRef: { round: 0, match: 1, teams: [2, 3] }, round: null };
+  const kept = setupBrowser(semi, { confirm: () => true });
+  kept.click("correct-winner", { round: "0", match: "0" });
+  assert.deepEqual(kept.state().match.teams, ["Γ", "Δ"]);
+  const full = tournament.setWinner(bracket, 0, 1, 2);
+  const questions = [];
+  const lost = setupBrowser({ ...semi, bracket: full, match: tournament.createMatch(["Α", "Γ"], "short"),
+    matchRef: { round: 1, match: 0, teams: [0, 2] } }, { confirm: (q) => { questions.push(q); return true; } });
+  lost.click("correct-winner", { round: "0", match: "0" });
+  assert.match(questions[0], /ενεργός αγώνας/);
+  assert.equal(lost.state().match, null);
+  assert.equal(lost.state().matchRef, null);
+  assert.equal(lost.state().bracket.rounds[1][0].slots[0], 1);
+});
+
+test("a teacher can accept the school word spelled like a flagged form", () => {
+  const settings = { language: "el", letterCount: 9, classroomFilter: true };
+  const game = setupBrowser({ view: "match", settings, match: tournament.createMatch(["Α", "Β"], "short"),
+    round: { type: "letters", phase: "answers", settings, tiles: [..."ΜΑΛΑΚΙΑΟΣ"], answers: ["ΜΑΛΑΚΙΑ", ""],
+      results: null, overrides: [null, null], recorded: false } });
+  game.click("check");
+  game.click("override", { team: "0", value: "accept-classroom" });
+  game.click("reveal");
+  assert.deepEqual(game.state().match.scores, [7, 0]);
+});
