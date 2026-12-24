@@ -1120,6 +1120,11 @@
       </main>`;
   }
 
+  /** Long names use smaller type, so that two lines fit the height of one. */
+  function bracketName(name) {
+    return `<span class="bracket-name${name.length > 18 ? " long" : ""}">${esc(name)}</span>`;
+  }
+
   function renderBracket() {
     const b = state.bracket;
     if (!b) return renderHome();
@@ -1129,7 +1134,7 @@
         const matches = round
           .map((match, m) => {
             if (match.slots[1] === T.BYE) {
-              return `<div class="bracket-match"><div class="bracket-team winner">${esc(b.teams[match.slots[0]])}</div>
+              return `<div class="bracket-match"><div class="bracket-team winner">${bracketName(b.teams[match.slots[0]])}</div>
                 <div class="bracket-team pending">${tr("απευθείας πρόκριση", "bye")}</div></div>`;
             }
             const teamsHtml = match.slots
@@ -1139,13 +1144,14 @@
                 const correct = cls === "loser"
                   ? `<button class="correct-winner" data-action="correct-winner" data-round="${r}" data-match="${m}" title="${tr("Διόρθωση νικητή", "Correct winner")}" aria-label="${tr("Διόρθωση: νικητής είναι", "Correct: the winner is")} ${esc(b.teams[slot])}">⇄</button>`
                   : "";
-                return `<div class="bracket-team ${cls}"><span class="bracket-name">${esc(b.teams[slot])}${cls === "winner" ? ` <span class="screen-reader-only">(${tr("νικητής", "winner")})</span>` : ""}</span>${correct}</div>`;
+                return `<div class="bracket-team ${cls}">${bracketName(b.teams[slot])}${cls === "winner" ? `<span class="screen-reader-only">(${tr("νικητής", "winner")})</span>` : ""}${correct}</div>`;
               })
               .join("");
             const active = state.match && state.matchRef?.round === r && state.matchRef.match === m;
+            const playLabel = active ? tr("Συνέχεια ματς", "Resume match") : tr("Έναρξη ματς", "Start match");
             const playable = match.winner === null && match.slots.every((x) => typeof x === "number");
             return `<div class="bracket-match ${playable ? "playable" : ""}">${teamsHtml}
-              ${playable ? `<button class="primary" data-action="play-match" data-round="${r}" data-match="${m}">${active ? tr("Συνέχεια ματς", "Resume match") : tr("Έναρξη ματς", "Start match")}</button>` : ""}
+              ${playable ? `<button class="primary" data-action="play-match" data-round="${r}" data-match="${m}" aria-label="${playLabel}: ${match.slots.map((slot) => esc(b.teams[slot])).join(" – ")}, ${localRoundName(b, r)}">${playLabel}</button>` : ""}
             </div>`;
           })
           .join("");

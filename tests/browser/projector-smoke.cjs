@@ -254,8 +254,8 @@ async function main() {
   assert.equal(await evaluate('getComputedStyle(document.querySelector(".bracket-team.loser .bracket-name")).opacity'), "1");
   assert.equal(await evaluate('document.querySelector("main.bracket h2").textContent'), "Bracket");
   console.log("PASS bracket winner correction, dependent results cleared, reload");
-  const longBracket = (steps) => {
-    let b = T.createBracket(Array.from({ length: 16 }, (_, i) => `${i + 1} `.padEnd(40, "Ω")));
+  const longBracket = (steps, count = 16, name = (i) => `${i + 1} `.padEnd(40, "Ω")) => {
+    let b = T.createBracket(Array.from({ length: count }, (_, i) => name(i)));
     for (let i = 0; i < steps; i += 1) {
       const m = T.playableMatches(b)[0];
       b = T.setWinner(b, m.round, m.match, m.teams[i % 2]);
@@ -266,6 +266,19 @@ async function main() {
     await seed({ view: "bracket", bracket: longBracket(steps), settings: { language: "el", sound: false } });
     assertFit(await geometry(), `16 longest team names after ${steps} matches`);
   }
+  await seed({ view: "bracket", bracket: longBracket(0, 9), settings: { language: "el", sound: false } });
+  assertFit(await geometry(), "9 longest team names with byes");
+  // Names that differ only at the end must stay distinguishable.
+  await seed({ view: "bracket", bracket: longBracket(9, 16, (i) => "Northside Elementary School Class " + (i + 1)),
+    settings: { language: "el", sound: false } });
+  assertFit(await geometry(), "long similar team names");
+  assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll(".bracket-name"))
+    .filter((el) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent)`), []);
+  // A visible storage warning must not push the controls off the screen.
+  await seed({ view: "match", match: T.createMatch(["Α", "Β"], "short"), round: { type: "numbers", phase: "choose",
+    numbers: [], target: null, answers: ["", ""] }, settings: { language: "el", sound: false } });
+  await evaluate(`{ const n = document.querySelector("#save-notice"); n.textContent = "x"; n.hidden = false; }`);
+  assertFit(await geometry(), "match with a storage warning");
   // Phones and small windows may scroll, but the page itself must not overflow sideways.
   await command("Emulation.setDeviceMetricsOverride", { width: 390, height: 800, deviceScaleFactor: 1, mobile: false });
   for (const [label, snapshot] of [

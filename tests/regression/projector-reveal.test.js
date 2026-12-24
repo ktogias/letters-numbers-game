@@ -666,7 +666,7 @@ test("pending numbers results are revalidated on reload and errors follow curren
   assert.equal(game.state().round.settings.scoring,"own");
   game.click("reveal");
   assert.equal(game.state().match.scores[0],0);
-  assert.ok(game.state().match.scores[1]>0);
+  assert.equal(game.state().match.scores[1],10);
 });
 
 test("settings validation has a persistent accessible live region and clears on close or save", () => {
@@ -934,7 +934,7 @@ test("a wrong bracket winner can be corrected after confirmation and survives re
   game.click("correct-winner", { round: "0", match: "0" });
   assert.match(questions[0], /«Β».*«Α»/);
   assert.match(questions[0], /1 /);
-  assert.deepEqual(game.state().bracket ?? bracket, bracket);
+  assert.deepEqual(JSON.parse(storage.value).bracket, bracket);
   answer = true;
   game.click("correct-winner", { round: "0", match: "0" });
   const reopened = setupBrowser(null, options);
@@ -1015,4 +1015,9 @@ test("an open dialog blocks actions behind it but not its own", () => {
   assert.doesNotMatch(game.app.innerHTML, /role="dialog"/);
   game.click("setup-match", {}, { insideModal: false });
   assert.equal(game.state().view, "setup-match");
+});
+
+test("each start button names its round and both teams after the visible label", () => {
+  const game = setupBrowser({ view: "bracket", bracket: tournament.createBracket(["Α", "Β", "Γ", "Δ"]) });
+  assert.match(game.app.innerHTML, /data-action="play-match"[^>]*aria-label="Έναρξη ματς: Α – Β, Ημιτελικοί"/);
 });

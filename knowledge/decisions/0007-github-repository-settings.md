@@ -41,7 +41,12 @@ mapped through the [kit checklist](https://github.com/ktogias/gnostoa/blob/39aa4
 
 - The `main` ruleset is active: no deletion or force push, pull request with
   resolved conversations and zero required approvals, and strict `policy`,
-  `fast` and `regression` checks from the GitHub Actions app.
+  `fast` and `regression` checks from the GitHub Actions app. It has no
+  bypass actors.
+- Observed read-only through the repository-scoped GitHub CLI by the agent;
+  the owner has not yet verified it. The
+  [live ruleset](https://github.com/ktogias/letters-numbers-game/rulesets/30006522)
+  and its history on GitHub are authoritative.
 - The first [pull request](https://github.com/ktogias/letters-numbers-game/pull/1)
   is open and awaits the owner's disposition.
 
@@ -88,8 +93,9 @@ This was the activation plan; the ruleset above now applies it.
   commit ID, so retain the tested candidate ID and its integrated revision
   separately. The workflow keeps the `merge_group` trigger for an organisation
   migration. [GitHub merge queue documentation](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/managing-a-merge-queue).
-- **Emergency bypass.** The ruleset will have no bypass actors. An emergency
-  change requires the accountable human to document the bypass and scope.
+- **Emergency bypass.** The ruleset has no bypass actors. In an emergency only
+  the accountable human, as repository administrator, may disable the ruleset
+  in the repository settings, after documenting the reason and scope.
   Use the [emergency record](../../.github/emergency-change-record.md), restore
   the ruleset as soon as the incident allows, and complete the follow-up Work
   Item and Change Request. GitHub keeps the ruleset history.

@@ -92,7 +92,7 @@ Two desks allow only one match at a time. Once opening (about 5 min), awards (ab
 
 **3.1 Unit time budget (my estimates for children aged 9–12 in a noisy hall)**
 
-The schedules in this section assume a 60 s numbers clock. The app presets use 90 s: set 60 s explicitly, or add 30 s for each numbers game. The Γ΄ and Δ΄ presets also use a 90 s letters clock: add 30–45 s for each letters game.
+The schedules in this section assume a 60 s numbers clock. The app's grade and final presets use 90 s (the practice preset uses 60 s): set 60 s explicitly, or add 30 s for each numbers game. The Γ΄ and Δ΄ presets also use a 90 s letters clock: add 30–45 s for each letters game.
 
 | Unit | Estimate | Breakdown |
 |---|---|---|

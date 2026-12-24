@@ -45,7 +45,7 @@ By Δ΄, Greek pupils have the multiplication table (taught in Γ΄). They work 
 - Across all 13.243 six-number sets and targets 101–999, 91,2% of games are exactly solvable and a further 6,25% are solvable to within 1. Only 9,2% of number sets solve every target in 101–999. Three large numbers give the highest success rates (92–96%) — [Alliot, "The (Final) Countdown", arXiv 1502.05450](https://arxiv.org/abs/1502.05450)
 
 ### Inferences
-- **(own computation) Reachability with few operations.** Python simulation, 400 random games per configuration, 1–10 ×2 small and 25/50/75/100 large. Only positive integer intermediate results and exact division were allowed. "Ops" counts binary operations, so 3 ops combine 4 numbers. Sampling error is roughly ±5 percentage points. The script and seed were not kept, so treat the table as indicative. The app does not depend on it: it computes a reachable target for every draw.
+- **(own computation) Reachability with few operations.** Python simulation, 400 random games per configuration, 1–10 ×2 small and 25/50/75/100 large. Only positive integer intermediate results and exact division were allowed. "Ops" counts binary operations, so 3 ops combine 4 numbers. Sampling error is roughly ±5 percentage points. The script and seed were not kept, so treat the table as indicative. The app does not depend on it: it offers only targets it has computed to be reachable, redraws when none exists, and reports an error if its attempts run out.
 
   | Large numbers | Target range | Exact in ≤2 ops | Exact in ≤3 ops | Within ±5 in ≤3 ops | Within ±10 in ≤3 ops |
   |---|---|---|---|---|---|
@@ -156,7 +156,7 @@ Working memory and processing speed are still growing steadily through ages 9–
   - keep teams' paper private until reveal, without live display of attempts;
   - frame results positively (e.g. every valid word or close answer scores);
   - avoid individual call-outs of wrong answers.
-- **Anxiety.** Removing time pressure helps anxious children (Plass & Hill). A visible countdown clock should be optional. A soft end signal (e.g. "10 seconds left") may be gentler than a ticking sound. This is design judgement, not tested.
+- **Anxiety.** In Plass & Hill, removing time pressure helped anxious boys but not anxious girls. A visible countdown clock should be optional. A soft end signal (e.g. "10 seconds left") may be gentler than a ticking sound. This is design judgement, not tested.
 - Luwel & Verschaffel suggest 11–12-year-olds adapt strategies sensibly under time limits. Moderate time pressure is acceptable for Στ΄, so a well-chosen limit need not be avoided entirely.
 
 ### Gaps
