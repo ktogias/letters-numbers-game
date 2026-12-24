@@ -66,8 +66,18 @@ ordinary-sense approvals are never added to it. Remembered approvals are
 separate by language and name mode: neither mode inherits the other's
 approvals. **Reject** affects only the current answer. For an entry
 remembered in the current language and name mode, **Reject and forget**
-also removes that approval when the round is scored. Undoing the last round
-reverses that round’s recorded changes to remembered approvals as well as
+also removes that approval when the round is scored.
+
+The **Classroom word filter** is enabled by default in Settings. Known unsuitable
+forms cannot score while enabled; an ambiguous flagged spelling needs the
+teacher to explicitly accept a valid, classroom-appropriate meaning or reject
+it before scoring. A contextual acceptance is never remembered. Disable the
+filter to use ordinary dictionary adjudication; changing it affects only
+rounds not yet drawn. Automatic suggestions remain curated in either mode.
+This is a non-exhaustive exact-form filter, not a guarantee of safe language.
+Screen paper answers before typing into the shared projected editor.
+
+Undoing the last round reverses that round’s recorded changes to remembered approvals as well as
 its points. Older saved rounds without a record of these changes cannot
 undo them. Old saved games without language information are Greek.
 

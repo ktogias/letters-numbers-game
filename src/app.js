@@ -17,6 +17,7 @@
     title: document.title,
     language: "el",
     allowProperNames: false,
+    classroomFilter: true,
     letterCount: 9,
     minVowels: 4,
     minConsonants: 4,
@@ -214,7 +215,7 @@
     if (round.type === T.LETTERS) return ["pick", "ready", "running", "answers", "reveal"].includes(round.phase) &&
       Array.isArray(round.tiles) && round.tiles.length <= 10 && round.tiles.every((tile) =>
       string(tile) && (round.settings?.language === "en" ? /^[A-Z]$/ : /^[Α-Ω]$/).test(tile)) && (round.overrides == null || pair(round.overrides, (v) =>
-        v === null || ["accept", "accept-once", "accept-ordinary", "reject", "reject-forget"].includes(v)));
+        v === null || ["accept", "accept-once", "accept-ordinary", "accept-classroom", "reject", "reject-forget"].includes(v)));
     const positive = (v) => Number.isSafeInteger(v) && v > 0;
     return round.type === T.NUMBERS && ["choose", "working", "ready", "running", "answers", "reveal"].includes(round.phase) &&
       Array.isArray(round.numbers) && round.numbers.length <= 6 && round.numbers.every(positive) &&
@@ -263,7 +264,7 @@
       }
       s.modal = null;
       const round = s.round;
-      if (round?.settings != null) round.settings = normaliseSettings(round.settings, { ...s.settings, language: "el", allowProperNames: false });
+      if (round?.settings != null) round.settings = normaliseSettings(round.settings, { ...s.settings, language: "el", allowProperNames: false, classroomFilter: true });
       if (round?.type === T.LETTERS) round.overrides ||= [null, null];
       if (round?.phase === "running" && !Number.isFinite(round.endsAt)) round.phase = "ready";
       if (round?.phase === "working") {
@@ -271,7 +272,7 @@
         delete round.settings;
       }
       if (round && !round.settings && (round.tiles?.length || round.numbers?.length)) {
-        round.settings = { ...s.settings, language: "el", allowProperNames: false };
+        round.settings = { ...s.settings, language: "el", allowProperNames: false, classroomFilter: true };
         if (round.tiles?.length && round.phase !== "pick") round.settings.letterCount = round.tiles.length;
       }
       return s;
@@ -716,21 +717,25 @@
     if (override === "accept-ordinary" && result.status === "proper-name") {
       return Object.assign({}, result, { status: "valid", accepted: true, ordinarySense: true });
     }
+    if (override === "accept-classroom" && result.status === "classroom-review") {
+      return Object.assign({}, result, { status: "valid", accepted: true, roundOnly: true, classroomApproved: true });
+    }
     return result;
   }
 
   function canOverride(result, value, allowProperNames) {
     const status = result?.status;
     return ["accept", "accept-once"].includes(value) ? status === "dictionary"
-      : value === "accept-ordinary" ? status === "proper-name" && !allowProperNames
-        : value === "reject-forget" ? status === "valid" && result.accepted === true
-          : value === "reject" && ["valid", "dictionary", "proper-name"].includes(status);
+      : value === "accept-classroom" ? status === "classroom-review"
+        : value === "accept-ordinary" ? status === "proper-name" && !allowProperNames
+          : value === "reject-forget" ? status === "valid" && result.accepted === true
+            : value === "reject" && ["valid", "dictionary", "proper-name", "classroom-review"].includes(status);
   }
 
   function checkLetterAnswers(round) {
-    const { language, allowProperNames } = roundSettings();
+    const { language, allowProperNames, classroomFilter } = roundSettings();
     round.results = round.answers.map((a) => letters.checkWord(a, round.tiles, dictionaries[language], {
-      language, properNames: names[language], allowProperNames,
+      language, properNames: names[language], allowProperNames, classroomFilter,
     }));
     round.overrides = round.results.map((result, i) => {
       const override = round.overrides?.[i];
@@ -825,6 +830,10 @@
     const round = state.round;
     if (!round || round.recorded) return;
     if (!round.results) checkAnswers();
+    // A contextual school ruling must be deliberate. Enter and direct reveal
+    // requests follow the same guard, including restored pending rounds.
+    if (round.type === T.LETTERS && round.results.some((res, i) =>
+      res?.status === "classroom-review" && !["accept-classroom", "reject"].includes(round.overrides[i]))) return;
     update((s) => {
       const r = s.round;
       let points;
@@ -1173,13 +1182,16 @@
     if (!result || result.status === "empty") return `<div class="verdict">${tr("Χωρίς απάντηση", "No answer")}</div>`;
     const eff = effectiveLetterResult(result, override);
     const n = result.length;
+    const word = hideClassroomAnswer(result.word, override) ? tr("Κρυφή λέξη", "Hidden word") : result.word;
     const messages = {
-      valid: [`✓ ${tr("ΕΓΚΥΡΗ", "VALID")} · ${result.word} · ${n} ${tr("γράμματα", "letters")}`, eff.ordinarySense ? tr("Κοινή σημασία δεκτή από τον κριτή", "Ordinary sense accepted by the judge") : eff.roundOnly ? tr("Δεκτή μόνο για τον γύρο", "Accepted this round only") : eff.accepted ? tr("Δεκτή από τον κριτή", "Accepted by the judge") : result.properName ? tr("Κύριο όνομα", "Proper name") : tr("Υπάρχει στο λεξικό", "Found in the dictionary")],
-      letters: [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${result.word}`, tr("Χρησιμοποιεί γράμματα που δεν υπάρχουν στα πλακίδια", "Uses letters not available on the tiles")],
-      dictionary: [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${result.word}`, tr("Δεν βρέθηκε στο λεξικό · ο κριτής μπορεί να τη δεχτεί", "Not found in the dictionary; the judge may accept it")],
-      "proper-name": [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${result.word}`, tr("Τα κύρια ονόματα δεν επιτρέπονται. Ο κριτής μπορεί να δεχτεί μόνο κοινή σημασία.", "Proper names are not allowed. The judge may accept an ordinary meaning only.")],
-      "not-greek": [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${result.word}`, roundSettings().language === "el" ? tr("Μόνο ελληνικά γράμματα", "Greek letters only") : tr("Μόνο αγγλικά γράμματα", "English letters only")],
-      rejected: [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${result.word}`, override === "reject-forget"
+      valid: [`✓ ${tr("ΕΓΚΥΡΗ", "VALID")} · ${word} · ${n} ${tr("γράμματα", "letters")}`, eff.classroomApproved ? tr("Κατάλληλη σημασία δεκτή από τον κριτή μόνο για τον γύρο", "Classroom-appropriate meaning accepted for this round only") : eff.ordinarySense ? tr("Κοινή σημασία δεκτή από τον κριτή", "Ordinary sense accepted by the judge") : eff.roundOnly ? tr("Δεκτή μόνο για τον γύρο", "Accepted this round only") : eff.accepted ? tr("Δεκτή από τον κριτή", "Accepted by the judge") : result.properName ? tr("Κύριο όνομα", "Proper name") : tr("Υπάρχει στο λεξικό", "Found in the dictionary")],
+      letters: [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${word}`, tr("Χρησιμοποιεί γράμματα που δεν υπάρχουν στα πλακίδια", "Uses letters not available on the tiles")],
+      dictionary: [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${word}`, tr("Δεν βρέθηκε στο λεξικό · ο κριτής μπορεί να τη δεχτεί", "Not found in the dictionary; the judge may accept it")],
+      "proper-name": [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${word}`, tr("Τα κύρια ονόματα δεν επιτρέπονται. Ο κριτής μπορεί να δεχτεί μόνο κοινή σημασία.", "Proper names are not allowed. The judge may accept an ordinary meaning only.")],
+      "not-greek": [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${word}`, roundSettings().language === "el" ? tr("Μόνο ελληνικά γράμματα", "Greek letters only") : tr("Μόνο αγγλικά γράμματα", "English letters only")],
+      inappropriate: [tr("✗ ΑΚΑΤΑΛΛΗΛΗ ΛΕΞΗ", "✗ INAPPROPRIATE WORD"), tr("Δεν βαθμολογείται με ενεργό το σχολικό φίλτρο.", "Not scored with the classroom filter enabled.")],
+      "classroom-review": [tr("Χρειάζεται κρίση εκπαιδευτικού", "Teacher ruling required"), tr("Δεχτείτε μόνο κατάλληλη σημασία, έγκυρη και σύμφωνα με τον κανόνα ονομάτων του γύρου.", "Accept only a classroom-appropriate meaning that is valid under this round’s names rule.")],
+      rejected: [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${word}`, override === "reject-forget"
         ? state.round?.recorded
           ? tr("Απορρίφθηκε και διαγράφηκε από τις αποθηκευμένες λέξεις", "Rejected and forgotten")
           : tr("Απορρίφθηκε· διαγραφή από τις αποθηκευμένες λέξεις κατά τη βαθμολόγηση", "Rejected; forget learned word when scored")
@@ -1197,6 +1209,12 @@
     return `<div class="verdict ${distance === 0 ? "ok" : ""}">✓ ${tr("ΕΓΚΥΡΗ", "VALID")} · = ${result.value}<span class="detail">${esc(detail)}</span></div>`;
   }
 
+  function hideClassroomAnswer(answer, override) {
+    if (!roundSettings().classroomFilter) return false;
+    const content = letters.classroomContent(answer, roundSettings().language);
+    return content === "inappropriate" || (content === "classroom-review" && override !== "accept-classroom");
+  }
+
   function answerPanelsHtml(round) {
     const names = teamNames();
     return `<div class="answers">${[0, 1]
@@ -1206,22 +1224,24 @@
         let input;
         let keypad;
         let verdict = "";
+        const masked = round.type === T.LETTERS && hideClassroomAnswer(round.answers[i], round.overrides?.[i]);
         if (revealed) {
-          input = `<div class="answer-text">${esc(round.answers[i]) || "—"}</div>`;
+          input = `<div class="answer-text">${masked ? tr("Κρυφή λέξη", "Hidden word") : esc(round.answers[i]) || "—"}</div>`;
         }
         if (round.type === T.LETTERS) {
-          input = input || `<input data-answer="${i}" value="${esc(round.answers[i])}" placeholder="${tr("Λέξη της ομάδας", "Team word")}" aria-label="${tr("Λέξη:", "Word:")} ${esc(names[i])}"
+          input = input || `<input type="${masked ? "password" : "text"}" data-answer="${i}" value="${esc(round.answers[i])}" placeholder="${tr("Λέξη της ομάδας", "Team word")}" aria-label="${tr("Λέξη:", "Word:")} ${esc(names[i])}"
             autocomplete="off" spellcheck="false" ${revealed ? "disabled" : ""} ${i === 0 && !round.results ? "data-autofocus" : ""}>`;
           keypad = revealed ? "" : `<div class="mini-tiles">${round.tiles
             .map((t) => `<button data-action="type" data-team="${i}" data-text="${t}">${t}</button>`)
             .join("")}<button class="op" data-action="backspace" data-team="${i}" aria-label="${tr("Σβήσιμο", "Delete")}">⌫</button></div>`;
           if (result !== undefined) {
             verdict = letterVerdictHtml(result, round.overrides[i]);
-            if (!revealed && result && result.status !== "empty" && result.status !== "letters" && result.status !== "not-greek") {
+            if (!revealed && result && result.status !== "empty" && result.status !== "letters" && result.status !== "not-greek" && result.status !== "inappropriate") {
               verdict += `<div class="controls">
                 ${result.status === "dictionary" ? `<button data-action="override" data-team="${i}" data-value="accept">${round.overrides[i] === "accept" ? "✓ " : ""}${tr("Δεκτή και αποθήκευση", "Accept and remember")}</button>` : ""}
                 ${result.status === "dictionary" ? `<button data-action="override" data-team="${i}" data-value="accept-once">${round.overrides[i] === "accept-once" ? "✓ " : ""}${tr("Δεκτή μόνο για τον γύρο", "Accept this round only")}</button>` : ""}
                 ${result.status === "valid" && result.accepted ? `<button data-action="override" data-team="${i}" data-value="reject-forget">${round.overrides[i] === "reject-forget" ? "✓ " : ""}${tr("Απόρριψη και διαγραφή από τις αποθηκευμένες λέξεις", "Reject and forget")}</button>` : ""}
+                ${result.status === "classroom-review" ? `<button data-action="override" data-team="${i}" data-value="accept-classroom">${round.overrides[i] === "accept-classroom" ? "✓ " : ""}${tr("Κατάλληλη σημασία σύμφωνα με τους κανόνες", "Classroom-appropriate meaning allowed by rules")}</button>` : ""}
                 ${result.status === "proper-name" ? `<button data-action="override" data-team="${i}" data-value="accept-ordinary">${round.overrides[i] === "accept-ordinary" ? "✓ " : ""}${tr("Δεκτή ως κοινή λέξη", "Accept as ordinary word")}</button>` : ""}
                 <button data-action="override" data-team="${i}" data-value="reject">${round.overrides[i] === "reject" ? "✓ " : ""}${tr("Απορρίπτεται", "Reject")}</button>
               </div>`;
@@ -1248,7 +1268,7 @@
   function renderLettersStage(round) {
     const match = state.match;
     const names = teamNames();
-    const parts = [`<p class="hint">${roundSettings().language === "el" ? tr("Ελληνικά", "Greek") : tr("Αγγλικά", "English")} · ${roundSettings().allowProperNames ? tr("Κύρια ονόματα δεκτά", "Proper names allowed") : tr("Χωρίς κύρια ονόματα", "No proper names")}</p>`, lettersTilesHtml(round)];
+    const parts = [`<p class="hint">${roundSettings().language === "el" ? tr("Ελληνικά", "Greek") : tr("Αγγλικά", "English")} · ${roundSettings().allowProperNames ? tr("Κύρια ονόματα δεκτά", "Proper names allowed") : tr("Χωρίς κύρια ονόματα", "No proper names")} · ${roundSettings().classroomFilter ? tr("Σχολικό φίλτρο ενεργό", "Classroom filter on") : tr("Σχολικό φίλτρο ανενεργό", "Classroom filter off")}</p>`, lettersTilesHtml(round)];
     if (round.phase === "pick") {
       const rules = lettersRules();
       const allowed = letters.allowedKinds(round.tiles, rules);
@@ -1267,9 +1287,12 @@
     } else if (round.phase === "answers") {
       parts.push(`<div class="message">${tr("Γράψτε τη λέξη κάθε ομάδας", "Enter each team's word")}</div>`);
       parts.push(answerPanelsHtml(round));
+      const needsRuling = round.results?.some((res, i) => res?.status === "classroom-review" &&
+        !["accept-classroom", "reject"].includes(round.overrides[i]));
+      if (needsRuling) parts.push(`<p class="message" role="status">${tr("Απαιτείται κρίση εκπαιδευτικού πριν από τη βαθμολογία.", "A teacher ruling is required before scoring.")}</p>`);
       parts.push(`<div class="controls">
         <button class="big" data-action="check">${tr("Έλεγχος", "Check")}</button>
-        <button class="big primary" data-action="reveal">${tr("Βαθμολογία και λύση", "Score and solution")}<kbd>Enter</kbd></button></div>`);
+        <button class="big primary" data-action="reveal" ${needsRuling ? "disabled" : ""}>${tr("Βαθμολογία και λύση", "Score and solution")}<kbd>Enter</kbd></button></div>`);
     } else if (round.phase === "reveal") {
       parts.push(answerPanelsHtml(round));
       const entries = suggestions[roundSettings().language](round.tiles, roundSettings().bestWords);
@@ -1444,6 +1467,9 @@
           <div class="field"><label for="allowProperNames">${tr("Να επιτρέπονται κύρια ονόματα", "Allow proper names")}</label>
             <input type="checkbox" id="allowProperNames" name="allowProperNames" ${s.allowProperNames ? "checked" : ""}>
             <small>${tr("Πρόσωπα, πόλεις, βουνά, χώρες κ.λπ.", "People, cities, mountains, countries and other names.")}</small></div>
+          <div class="field"><label for="classroomFilter">${tr("Φίλτρο σχολικής καταλληλότητας", "Classroom word filter")}</label>
+            <input type="checkbox" id="classroomFilter" name="classroomFilter" ${s.classroomFilter ? "checked" : ""}>
+            <small>${tr("Αποκλεισμός γνωστών ακατάλληλων λέξεων· κρίση εκπαιδευτικού για αμφίσημες.", "Blocks known unsuitable forms; ambiguous ones need a teacher ruling.")}</small></div>
           ${num("letterCount", tr("Γράμματα ανά γύρο", "Letters per round"), s.letterCount)}
           ${num("minVowels", tr("Ελάχιστα φωνήεντα", "Minimum vowels"), s.minVowels)}
           ${num("minConsonants", tr("Ελάχιστα σύμφωνα", "Minimum consonants"), s.minConsonants)}
@@ -1487,6 +1513,7 @@
           ${letter.language === "en" ? tr("Λεξικό: Αγγλικά.", "Dictionary: English.") : tr("Λεξικό: Ελληνικά.", "Dictionary: Greek.")}
           ${tr("Μετράνε οι λέξεις του λεξικού σε όλες τις καταχωρημένες μορφές τους. Οι τόνοι δεν μετράνε στα ελληνικά.", "Words in the dictionary count in all listed forms. Greek accents do not count.")}
           ${letter.allowProperNames ? tr("Επιτρέπονται κύρια ονόματα.", "Proper names are allowed.") : tr("Δεν επιτρέπονται κύρια ονόματα.", "Proper names are not allowed.")}
+          ${letter.classroomFilter ? tr("Το σχολικό φίλτρο αποκλείει γνωστές ακατάλληλες λέξεις και απαιτεί κρίση για αμφίσημες.", "The classroom filter blocks known unsuitable words and requires a ruling for ambiguous forms.") : tr("Το σχολικό φίλτρο απενεργοποιήθηκε.", "The classroom filter is off.")}
           ${letter.scoring === "classic" ? tr("Πόντους παίρνει μόνο η μεγαλύτερη σωστή λέξη. Αν έχουν το ίδιο μήκος, παίρνουν και οι δύο.", "Only the longest valid word scores; equal lengths both score.")
             : tr("Κάθε σωστή λέξη παίρνει έναν πόντο ανά γράμμα.", "Every valid word gets one point per letter.")}
           ${tr("Λέξη με όλα τα γράμματα παίρνει διπλούς πόντους.", "Using all letters doubles the points.")}</p>
@@ -1645,6 +1672,9 @@
     }
     const hadResults = state.round.results;
     const changed = changeAnswer(team, el.value);
+    if (state.round.type === T.LETTERS) {
+      el.type = hideClassroomAnswer(el.value, state.round.overrides[team]) ? "password" : "text";
+    }
     saveState();
     if (hadResults && changed) {
       const start = el.selectionStart, end = el.selectionEnd;
@@ -1707,6 +1737,7 @@
       const next = {
         language,
         allowProperNames: data.get("allowProperNames") === "on",
+        classroomFilter: data.get("classroomFilter") === "on",
         title,
         titleIsCustom: ![defaultTitle("el"), defaultTitle("en")].includes(title),
         sound: data.get("sound") === "on",

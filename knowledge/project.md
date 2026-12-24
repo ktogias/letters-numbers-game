@@ -61,9 +61,14 @@ between intent and current behaviour are recorded and corrected through change
 control. The setup research and Wikipedia are background sources for draft
 claims. See [the decision index](index.md) for the applicable records.
 
+## Licensing
+
+Original application code and associated application documentation are MIT under
+[Decision 0011](decisions/0011-application-code-license.md); bundled datasets and
+third-party materials retain their own terms.
+
 ## Open questions
 
 - Who besides the owner will maintain the repository after the event?
 - GitHub branch protection and the published candidate run are pending. See
   [decision 0007](decisions/0007-github-repository-settings.md).
-- Licence for the application code (the bundled datasets keep their own terms).

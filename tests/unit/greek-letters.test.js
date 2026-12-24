@@ -236,3 +236,56 @@ test("findLongestWords honours nonpositive and fractional limits", () => {
   assert.deepEqual(letters.findLongestWords(tiles, words, 0), []);
   assert.equal(letters.findLongestWords(tiles, words, 1.8).length, 1);
 });
+
+test("classroom policy uses exact normalized forms in both languages and keeps ordinary words", () => {
+  for (const [language, input, tiles, status] of [
+    ["el", "μα-λάκας", "ΜΑΛΑΚΑΣ", "inappropriate"],
+    ["el", "ΣΚΑΤΑ", "ΣΚΑΤΑ", "inappropriate"],
+    ["el", "ΜΑΛΑΚΑ", "ΜΑΛΑΚΑ", "classroom-review"],
+    ["en", "f-u c k", "FUCK", "inappropriate"],
+    ["en", "BITCH", "BITCH", "classroom-review"],
+    ["en", "CLASS", "CLASS", "valid"],
+    ["en", "GAY", "GAY", "valid"],
+    ["en", "LESBIAN", "LESBIAN", "valid"],
+    ["el", "ΓΟΥΡΟΥΝΙ", "ΓΟΥΡΟΥΝΙ", "valid"],
+    ["el", "ΜΑΛΑΚΟΣ", "ΜΑΛΑΚΟΣ", "valid"],
+    ["el", "ΜΑΛΑΚΙΟ", "ΜΑΛΑΚΙΟ", "valid"],
+    ["el", "ΑΡΧΙΔΟΥΚΑΣ", "ΑΡΧΙΔΟΥΚΑΣ", "valid"],
+    ["el", "ΓΑΜΗΛΙΟΣ", "ΓΑΜΗΛΙΟΣ", "valid"],
+    ["en", "WHORL", "WHORL", "valid"],
+    ["el", "ΓΑΜΗΜΕΝΕ", "ΓΑΜΗΜΕΝΕ", "inappropriate"],
+    ["en", "SLUTTY", "SLUTTY", "inappropriate"],
+  ]) {
+    const dictionary = { has: () => true };
+    const result = letters.checkWord(input, [...tiles], dictionary,{language});
+    assert.equal(result.status,status,input);
+  }
+  assert.equal(letters.checkWord("FUCK", [..."APPLE"], {has:()=>true}, {language:"en"}).status, "letters");
+});
+
+test("classroom filter can be disabled but projector suggestions always exclude marked forms", () => {
+  const dictionary = { has: () => true };
+  for (const [language, blocked, ambiguous, safe] of [
+    ["el", "ΜΑΛΑΚΑΣ", "ΜΑΛΑΚΑ", "ΜΑΛΑΚΟΣ"],
+    ["en", "FUCK", "BITCH", "CLASS"],
+  ]) {
+    for (const word of [blocked, ambiguous]) {
+      assert.equal(letters.checkWord(word, [...word], dictionary, {language, classroomFilter:false}).status, "valid");
+    }
+    const suggest = letters.createProjectorSuggestions({common:[blocked,safe], explained:{[ambiguous]:"test meaning"}},dictionary,{language});
+    assert.deepEqual(suggest([...blocked,...ambiguous,...safe],20).map(x=>x.word),[safe]);
+  }
+});
+
+test("marked forms cannot bypass classroom policy via common, learned or name-only eligibility", () => {
+  const absent = { has: () => false, hasListed: () => false };
+  const common = { has: () => true, hasListed: () => true };
+  const learned = { has: () => true, hasListed: () => false };
+  for (const [dictionary, properNames] of [[common,absent],[learned,absent],[absent,common],[absent,learned]]) {
+    for (const allowProperNames of [false,true]) {
+      const options={language:"en",properNames,allowProperNames};
+      assert.equal(letters.checkWord("BITCH",[..."BITCH"],dictionary,options).status,"classroom-review");
+      assert.equal(letters.checkWord("FUCK",[..."FUCK"],dictionary,options).status,"inappropriate");
+    }
+  }
+});

@@ -146,7 +146,7 @@ async function main() {
   console.log("Browser:", version.product, "Node:", process.version);
   await command("Page.navigate", { url: pathToFileURL(path.join(root, "index.html")).href });
   await ready();
-  await settings({ language: "en", sound: false, secondsLetters: 45, secondsNumbers: 30, allowProperNames: true });
+  await settings({ language: "en", sound: false, secondsLetters: 45, secondsNumbers: 30, allowProperNames: true, classroomFilter: true });
   let state = await read();
   assert.equal(state.settings.secondsLetters, 45);
   assert.equal(state.settings.secondsNumbers, 30);
@@ -160,11 +160,13 @@ async function main() {
   const deadline = state.round.endsAt;
   await reload();
   assert.equal((await read()).round.endsAt, deadline);
-  await settings({ language: "el", secondsLetters: 15, secondsNumbers: 30, allowProperNames: false });
+  await settings({ language: "el", secondsLetters: 15, secondsNumbers: 30, allowProperNames: false, classroomFilter: false });
   state = await read();
   assert.equal(state.round.settings.language, "en");
   assert.equal(state.round.settings.secondsLetters, 45);
   assert.equal(state.round.settings.allowProperNames, true);
+  assert.equal(state.round.settings.classroomFilter, true);
+  assert.equal(state.settings.classroomFilter, false);
   await click('[data-action="open-help"]');
   assert.match(await evaluate('document.querySelector(".modal").textContent'), /Επιτρέπονται κύρια ονόματα/);
   assert.match(await evaluate('document.querySelector(".modal").textContent'), /Λεξικό: Αγγλικά/);
@@ -198,6 +200,24 @@ async function main() {
   assertFit(await geometry(), "numbers reveal");
   console.log("PASS numbers 30s and score");
   const match = T.createMatch(["Team A", "Team B"], "short");
+  const schoolSettings = {language:"en", sound:false, classroomFilter:true, allowProperNames:true, letterCount:9};
+  await seed({view:"match",match,settings:schoolSettings,
+    round:{type:"letters",phase:"answers",settings:schoolSettings,tiles:[..."FUCKBITCH"],
+      answers:["",""],results:null,overrides:[null,null],recorded:false}});
+  await enterAnswer(0,"FUCK");
+  await enterAnswer(1,"BITCH");
+  assert.equal(await evaluate(`document.querySelector('[data-answer="0"]').type`),"password");
+  assert.equal(await evaluate(`document.querySelector('[data-answer="1"]').type`),"password");
+  await click('[data-action="check"]');
+  assert.equal(await evaluate(`document.querySelector('[data-action="reveal"]').disabled`),true);
+  await click('[data-action="override"][data-team="1"][data-value="accept-classroom"]');
+  await reload();
+  assert.equal((await read()).round.overrides[1],"accept-classroom");
+  await click('[data-action="reveal"]');
+  assert.deepEqual((await read()).round.points,[0,5]);
+  assert.equal(await evaluate('document.querySelector(".answer-text").textContent'),"Hidden word");
+  console.log("PASS classroom filter default, live masking, explicit ruling across reload and scoring");
+
   const bracket = T.createBracket(Array.from({ length: 16 }, (_, i) => "Team " + (i + 1)));
   for (const language of ["en", "el"]) {
     await seed({ view: "bracket", bracket, settings: { language, sound: false } });
@@ -282,5 +302,8 @@ main().catch((err) => { console.error(err); process.exitCode = 1; }).finally(asy
     if (browser.exitCode === null && browser.signalCode === null) browser.kill("SIGKILL");
     await Promise.race([exited, sleep(1000)]);
   }
-  fs.rmSync(profile, { recursive: true, force: true });
+  // Chromium child processes may finish writing profile entries shortly after
+  // the parent exits. Retry only transient filesystem errors, with a bounded
+  // cleanup interval; a real persistent cleanup failure still fails CI.
+  fs.rmSync(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
 });

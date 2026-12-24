@@ -23,6 +23,13 @@ English | [Ελληνικά](classroom.el.md)
   recorded approval changes from the last round. Spaces and ASCII hyphens
   do not consume tiles; other punctuation is invalid. Agree the scoring mode
   and what to do if a round is interrupted before play.
+- Leave the Classroom word filter on for primary-school use (the default).
+  A flagged ambiguous answer requires the teacher to confirm a valid,
+  appropriate meaning under the round rules or reject it; this never remembers
+  a word. Read and screen paper answers before typing on the shared projector
+  screen, or blank the projector during entry. Known flagged forms are masked
+  after exact detection, not a guarantee that every offensive expression or
+  partial input is hidden. Curated suggestions are always used.
 - A one-hour event can include six one-round relay duels in free play and a standard house final, but rehearse
   the timing. Larger tournaments need more time. One standard match per grade
   is a simpler alternative. Assign operator, presenter and judges as needed.

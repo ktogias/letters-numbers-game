@@ -824,3 +824,90 @@ test("help uses frozen active rules and current UI language, other round shows n
   assert.match(number.app.innerHTML,/In 90 seconds approach the target/);
   assert.match(number.app.innerHTML,/Only the closest answer scores/);
 });
+
+test("classroom moderation blocks known inappropriate words and requires a fresh ruling for ambiguous forms", () => {
+  const initial = {
+    view: "match", settings: { sound: false, language: "en", allowProperNames: true },
+    match: tournament.createMatch(["A", "B"], "free"),
+    round: { type: "letters", phase: "answers", settings: { language: "en", allowProperNames: true, letterCount: 9, sound: false },
+      tiles: [..."FUCKBITCH"], answers: ["FUCK", "BITCH"], results: null, overrides: [null, null], recorded: false },
+    acceptedNamesEn: ["FUCK", "BITCH"],
+  };
+  const game = setupBrowser(initial);
+  game.click("check");
+  assert.deepEqual(game.state().round.results.map(x => x.status), ["inappropriate", "classroom-review"]);
+  game.click("override", { team: "0", value: "accept" });
+  game.click("override", { team: "0", value: "accept-classroom" });
+  game.click("override", { team: "1", value: "accept" });
+  assert.deepEqual(game.state().round.overrides, [null,null]);
+  game.click("reveal");
+  assert.equal(game.state().round.phase, "answers");
+  game.click("override", { team: "1", value: "accept-classroom" });
+  const pending = setupBrowser(game.state());
+  assert.equal(pending.state().round.overrides[1], "accept-classroom");
+  pending.click("reveal");
+  assert.deepEqual(pending.state().match.scores, [0,5]);
+  assert.doesNotMatch(pending.app.innerHTML, /class="answer-text">FUCK/);
+  assert.deepEqual(pending.state().acceptedNamesEn, ["FUCK", "BITCH"]);
+  const fresh = setupBrowser({...initial, acceptedNamesEn:["FUCK","BITCH"]});
+  fresh.click("check");
+  assert.equal(fresh.state().round.results[1].status, "classroom-review");
+  fresh.click("override", {team:"1",value:"reject"});
+  fresh.click("reveal");
+  assert.deepEqual(fresh.state().match.scores,[0,0]);
+});
+
+test("school filter is default-on, frozen for a started round and configurable with saved settings", () => {
+  const initial = judgeRound(["FUCK", "BITCH"], false);
+  initial.round.tiles = [..."FUCKBITCH"];
+  const game = setupBrowser(initial);
+  game.click("check");
+  assert.equal(game.state().round.settings.classroomFilter, true);
+  assert.equal(game.state().round.results[0].status, "inappropriate");
+  game.key("Enter");
+  assert.equal(game.state().round.phase, "answers");
+  const disabled = {...initial, settings:{...initial.settings,classroomFilter:false},
+    round:{...initial.round,settings:{...initial.round.settings,classroomFilter:true}}};
+  const frozen = setupBrowser(disabled);
+  frozen.click("check");
+  assert.equal(frozen.state().round.results[0].status,"inappropriate");
+  const override = setupBrowser({...disabled,round:{...disabled.round,settings:{...disabled.round.settings,classroomFilter:false}}});
+  override.click("check");
+  assert.equal(override.state().round.results[0].status,"dictionary");
+  assert.equal(override.state().round.results[1].status,"valid");
+});
+
+test("marked forms also present in bundled name entries need classroom ruling rather than ordinary-name override", () => {
+  const initial=judgeRound(["DICK", "DICK"], false);
+  initial.round.tiles=[..."DICKABCEF"];
+  const game=setupBrowser(initial, {dictionaryUpdate:{properNamesEn:"DICK"}});
+  game.click("check");
+  assert.equal(game.state().round.results[0].status,"classroom-review");
+  game.click("override",{team:"0",value:"accept-ordinary"});
+  assert.equal(game.state().round.overrides[0],null);
+  game.click("override",{team:"0",value:"accept-classroom"});
+  game.click("override",{team:"1",value:"reject"});
+  game.click("reveal");
+  assert.deepEqual(game.state().match.scores,[4,0]);
+  assert.ok(!game.state().acceptedWordsEn.includes("DICK"));
+});
+
+test("Greek classroom moderation masks recognized words and preserves older recorded scores", () => {
+  const settings = {sound:false,language:"el",classroomFilter:true,letterCount:9};
+  const match = tournament.createMatch(["Α","Β"],"free");
+  const round = {type:"letters",phase:"answers",settings,tiles:[..."ΜΑΛΑΚΑΣΟΙ"],answers:["ΜΑΛΑΚΑΣ","ΜΑΛΑΚΑ"],
+    results:null,overrides:[null,null],recorded:false};
+  const game = setupBrowser({view:"match",settings,match,round,acceptedWords:["ΜΑΛΑΚΑΣ","ΜΑΛΑΚΑ"]});
+  game.click("check");
+  assert.match(game.app.innerHTML,/ΑΚΑΤΑΛΛΗΛΗ ΛΕΞΗ/);
+  assert.match(game.app.innerHTML,/Χρειάζεται κρίση εκπαιδευτικού/);
+  assert.match(game.app.innerHTML,/type="password" data-answer="0"/);
+  game.click("override",{team:"1",value:"accept-classroom"});
+  game.click("reveal");
+  assert.deepEqual(game.state().match.scores,[0,6]);
+  assert.match(game.app.innerHTML,/Κρυφή λέξη/);
+  const old = setupBrowser({view:"match",settings,match:tournament.recordRound(match,{type:"letters",points:[7,6]}),
+    round:{...round,phase:"reveal",recorded:true,points:[7,6],results:[{status:"valid",word:"ΜΑΛΑΚΑΣ",length:7},{status:"valid",word:"ΜΑΛΑΚΑ",length:6}]}});
+  assert.deepEqual(old.state().match.scores,[7,6]);
+  assert.doesNotMatch(old.app.innerHTML,/class="answer-text">ΜΑΛΑΚΑΣ/);
+});

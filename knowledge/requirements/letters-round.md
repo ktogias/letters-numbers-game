@@ -65,6 +65,12 @@ x-project-knowledge:
    Such contextual rulings are not learned as universally valid spellings.
    A round already started retains both its language and policy when settings
    change. Legacy saves are Greek.
+   The optional classroom word filter defaults on, freezes with the draw,
+   and prevents known unsuitable normalized forms from scoring. Ambiguous
+   flagged forms require an explicit per-round teacher ruling (never learned),
+   irrespective of dictionary, proper-name or remembered membership. Disabled
+   filtering restores ordinary eligibility; automatic suggestions remain curated
+   and exclude flagged forms in either mode. See Decision 0012.
 6. Scoring (default "own"): every valid word scores one point per letter;
    using all letters doubles it. The classic alternative scores only the
    longest valid word (ties both score).

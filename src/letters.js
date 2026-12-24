@@ -42,6 +42,53 @@
     // only, retaining other characters so alphabet validation can reject them.
     return typeof text === "string" ? text.replace(/[\s-]+/g, "").replace(/[a-z]/g, (c) => c.toUpperCase()) : "";
   }
+  // Exact, hand-reviewed classroom forms. This is deliberately not a
+  // substring/stem filter: common words and innocent homographs must survive.
+  // The list is a non-exhaustive editorial aid, not a semantic classifier.
+  const classroomLists = {
+    el: {
+      blocked: new Set((
+        "ΜΑΛΑΚΑΣ ΜΑΛΑΚΑΔΕΣ ΜΑΛΑΚΑΡΑΣ ΜΑΛΑΚΙΕΣ ΜΑΛΑΚΙΑ ΜΑΛΑΚΙΑΣ ΜΑΛΑΚΙΩΝ " +
+        "ΠΟΥΣΤΗΣ ΠΟΥΣΤΗ ΠΟΥΣΤΕΣ ΠΟΥΣΤΗΔΕΣ ΠΟΥΣΤΗΔΩΝ ΠΟΥΣΤΑΡΑΣ ΠΟΥΣΤΑΡΗ ΠΟΥΣΤΑΡΑ ΠΟΥΣΤΑΡΕΣ ΠΟΥΣΤΑΡΕΛΙ ΠΟΥΣΤΑΡΙΑ ΠΟΥΣΤΑΡΙΟ ΠΟΥΣΤΑΡΙΟΥ ΠΟΥΣΤΑΡΙΩΝ " +
+        "ΠΟΥΣΤΙΑ ΠΟΥΣΤΙΑΣ ΠΟΥΣΤΙΕΣ ΠΟΥΣΤΙΩΝ ΠΟΥΣΤΡΑ ΠΟΥΣΤΡΑΣ ΠΟΥΣΤΡΕΣ ΠΟΥΣΤΙΚΑ ΠΟΥΣΤΙΚΕ ΠΟΥΣΤΙΚΕΣ ΠΟΥΣΤΙΚΗ ΠΟΥΣΤΙΚΗΣ ΠΟΥΣΤΙΚΟ ΠΟΥΣΤΙΚΟΙ ΠΟΥΣΤΙΚΟΣ ΠΟΥΣΤΙΚΟΥ ΠΟΥΣΤΙΚΟΥΣ ΠΟΥΣΤΙΚΩΝ " +
+        "ΠΟΥΤΑΝΑ ΠΟΥΤΑΝΑΣ ΠΟΥΤΑΝΕΣ ΠΟΥΤΑΝΩΝ ΠΟΥΤΑΝΑΡΙΑ ΠΟΥΤΑΝΑΡΙΟ ΠΟΥΤΑΝΙΑΡΗ ΠΟΥΤΑΝΙΑ ΠΟΥΤΑΝΙΑΣ ΠΟΥΤΑΝΙΕΣ ΠΟΥΤΑΝΙΩΝ " +
+        "ΓΑΜΩ ΓΑΜΑΣ ΓΑΜΑΕΙ ΓΑΜΑΜΕ ΓΑΜΑΤΕ ΓΑΜΑΝΕ ΓΑΜΗΣΑ ΓΑΜΗΣΑΜΕ ΓΑΜΗΣΑΝ ΓΑΜΗΣΑΤΕ ΓΑΜΗΣΕ ΓΑΜΗΣΕΙ ΓΑΜΗΣΕΙΣ ΓΑΜΗΣΕΣ ΓΑΜΗΣΕΤΕ ΓΑΜΗΣΟΥ ΓΑΜΗΣΟΥΜΕ ΓΑΜΗΣΟΥΝ ΓΑΜΗΣΤΕ ΓΑΜΗΣΩ " +
+        "ΓΑΜΗΘΕΙ ΓΑΜΗΘΕΙΣ ΓΑΜΗΘΕΙΤΕ ΓΑΜΗΘΗΚΑ ΓΑΜΗΘΗΚΑΜΕ ΓΑΜΗΘΗΚΑΝ ΓΑΜΗΘΗΚΑΤΕ ΓΑΜΗΘΗΚΕ ΓΑΜΗΘΗΚΕΣ ΓΑΜΗΘΟΥΜΕ ΓΑΜΗΘΟΥΝ ΓΑΜΗΘΩ ΓΑΜΗΣΙ ΓΑΜΗΣΙΑ ΓΑΜΗΣΙΟΥ ΓΑΜΗΣΙΩΝ " +
+        "ΓΑΜΗΜΕΝΟΣ ΓΑΜΗΜΕΝΗ ΓΑΜΗΜΕΝΟ ΓΑΜΗΜΕΝΑ ΓΑΜΗΜΕΝΕ ΓΑΜΗΜΕΝΕΣ ΓΑΜΗΜΕΝΗΣ ΓΑΜΗΜΕΝΟΙ ΓΑΜΗΜΕΝΟΥ ΓΑΜΗΜΕΝΟΥΣ ΓΑΜΗΜΕΝΩΝ " +
+        "ΣΚΑΤΑ ΣΚΑΤΟ ΣΚΑΤΟΥ ΣΚΑΤΩΝ ΣΚΑΤΑΣ ΣΚΑΤΑΔΕΣ ΣΚΑΤΕΝΙΟΣ ΣΚΑΤΕΝΙΑ ΣΚΑΤΕΝΙΟ ΣΚΑΤΕΝΙΑΣ ΣΚΑΤΕΝΙΕ ΣΚΑΤΕΝΙΕΣ ΣΚΑΤΕΝΙΟΙ ΣΚΑΤΕΝΙΟΥ ΣΚΑΤΕΝΙΟΥΣ ΣΚΑΤΕΝΙΩΝ ΣΚΑΤΟΨΥΧΟΣ ΣΚΑΤΟΦΑΓΟΣ ΣΚΑΤΟΦΑΓΙΑ " +
+        "ΜΟΥΝΙ ΜΟΥΝΙΑ ΜΟΥΝΙΟΥ ΜΟΥΝΙΩΝ ΠΟΥΤΣΑ ΠΟΥΤΣΑΣ ΠΟΥΤΣΕΣ ΠΟΥΤΣΑΡΑ ΠΟΥΤΣΑΡΑΣ ΠΟΥΤΣΕ ΠΟΥΤΣΟ ΠΟΥΤΣΟΙ ΠΟΥΤΣΟΣ ΠΟΥΤΣΟΥ ΠΟΥΤΣΟΥΣ ΠΟΥΤΣΩΝ ΨΩΛΑ ΨΩΛΕΣ ΨΩΛΗ ΨΩΛΗΣ ΨΩΛΩΝ " +
+        "ΚΩΛΟΣ ΚΩΛΟΥ ΚΩΛΟΙ ΚΩΛΩΝ ΚΩΛΟ ΚΩΛΟΥΣ ΚΩΛΟΠΑΙΔΟ ΚΩΛΟΠΑΙΔΑ ΚΩΛΟΠΑΙΔΟΥ ΚΩΛΟΠΑΙΔΩΝ ΠΟΡΔΗ ΠΟΡΔΕΣ ΠΟΡΔΟΥ ΠΟΡΔΟΣ ΠΟΡΔΩΝ ΠΟΡΔΙΖΩ ΠΟΡΔΙΖΕΙ ΠΟΡΔΙΖΕΙΣ ΠΟΡΔΙΣΑ ΠΟΡΔΙΣΕ " +
+        "ΑΡΧΙΔΙ ΑΡΧΙΔΙΑ ΑΡΧΙΔΙΟΥ ΑΡΧΙΔΙΩΝ ΚΑΡΙΟΛΗΣ ΚΑΡΙΟΛΑ ΚΑΡΙΟΛΑΣ ΚΑΡΙΟΛΕΣ"
+      ).split(" ")),
+      review: new Set((
+        "ΜΑΛΑΚΑ ΜΑΛΑΚΕΣ ΜΑΛΑΚΕ ΓΑΜΑ ΠΟΡΝΗ ΠΟΡΝΕΣ ΠΟΡΝΟΣ ΚΑΒΛΑ ΚΑΒΛΕΣ " +
+        "ΒΛΑΚΑΣ ΒΛΑΚΑ ΒΛΑΚΕΣ ΗΛΙΘΙΟΣ ΗΛΙΘΙΑ ΗΛΙΘΙΕ"
+      ).split(" ")),
+    },
+    en: {
+      blocked: new Set((
+        "FUCK FUCKS FUCKED FUCKING FUCKER FUCKERS FUCKUP FUCKUPS MOTHERFUCKER MOTHERFUCKERS " +
+        "SHIT SHITS SHITTY SHITTING BULLSHIT DIPSHIT SHITHEAD SHITHEADS ASSHOLE ASSHOLES " +
+        "CUNT CUNTS DICKHEAD DICKHEADS PRICKHEAD WANKER WANKERS WANKING TWAT TWATS " +
+        "SLUT SLUTS SLUTTY SLUTTIER SLUTTIEST SLUTTISH WHORE WHORES WHORING WHOREHOUSE WHORISH NIGGER NIGGERS NIGGA NIGGAS " +
+        "PISS PISSED PISSING PISSES PISSER PISSERS COCKSUCKER COCKSUCKERS WANK WANKED WANKS"
+      ).split(" ")),
+      review: new Set((
+        "ASS ASSES BITCH BITCHES COCK COCKS DICK DICKS PRICK PRICKS PUSSY PUSSIES " +
+        "FAG FAGS FAGGOT FAGGOTS DAMN DAMNED HELL BLOODY CRAP CRAPS BUGGER BUGGERS BASTARD BASTARDS " +
+        "RETARD RETARDS RETARDED QUEER DYKE DYKES " +
+        "STUPID IDIOT IDIOTS MORON MORONS"
+      ).split(" ")),
+    },
+  };
+  function classroomContent(input, language = "el") {
+    const word = normalizeWord(input, language);
+    const list = classroomLists[language === "en" ? "en" : "el"];
+    if (list.blocked.has(word)) return "inappropriate";
+    if (list.review.has(word)) return "classroom-review";
+    return null;
+  }
+
   function validWord(word, language) {
     return language === "en" ? /^[A-Z]+$/.test(word) : greek.isGreekWord(word);
   }
@@ -146,10 +193,11 @@
    * Returns { status, word, length } where status is one of
    * "valid", "empty", "not-greek" (legacy code: wrong alphabet),
    * "letters" (unavailable tiles), "dictionary" (not found), or
-   * "proper-name" (known proper name while that mode is disabled).
+   * "proper-name" (known proper name while that mode is disabled),
+   * "inappropriate" (blocked) or "classroom-review" (explicit ruling required).
    */
   function checkWord(input, letters, dictionary, options = {}) {
-    const { language = "el", properNames, allowProperNames = false } = options;
+    const { language = "el", properNames, allowProperNames = false, classroomFilter = true } = options;
     const word = normalizeWord(input, language);
     if (!word) return { status: "empty", word, length: 0 };
     if (!validWord(word, language)) {
@@ -158,6 +206,10 @@
     if (!canForm(word, letters)) {
       return { status: "letters", word, length: word.length };
     }
+    // Evaluate before bundled and learned dictionary membership; a previously
+    // remembered spelling cannot bypass the currently enabled school policy.
+    const content = classroomFilter ? classroomContent(word, language) : null;
+    if (content) return { status: content, word, length: word.length };
     if (!dictionary) return { status: "valid", word, length: word.length };
     // Listed common forms are eligible in either mode, even when a spelling
     // also appears in the proper-name list. Learned extra approvals are not
@@ -208,11 +260,11 @@
     const explained = new Map();
     for (const word of list?.common || []) {
       const key = normalizeWord(word, language);
-      if (dictionary.has(key)) common.set(key, Object.freeze({ word, length: key.length }));
+      if (!classroomContent(key, language) && dictionary.has(key)) common.set(key, Object.freeze({ word, length: key.length }));
     }
     for (const [word, explanation] of Object.entries(list?.explained || {})) {
       const key = normalizeWord(word, language);
-      if (dictionary.has(key) && explanation && !common.has(key)) {
+      if (!classroomContent(key, language) && dictionary.has(key) && explanation && !common.has(key)) {
         explained.set(key, Object.freeze({ word, length: key.length, explanation }));
       }
     }
@@ -262,6 +314,7 @@
     EN_VOWEL_TILES,
     EN_CONSONANT_TILES,
     normalizeWord,
+    classroomContent,
     DEFAULT_RULES,
     createBag,
     createLetterSource,
