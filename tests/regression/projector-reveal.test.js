@@ -150,9 +150,12 @@ function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.
     submit(id, values) {
       handlers.submit({ target: { id, values }, preventDefault() {} });
     },
-    click(action, attributes = {}) {
+    click(action, attributes = {}, { insideModal = true } = {}) {
+      const element = { dataset: { action, ...attributes }, closest(selector) {
+        return selector === "[data-action]" || (selector === ".modal" && insideModal) ? element : null;
+      } };
       handlers.click({
-        target: { closest: () => ({ dataset: { action, ...attributes }, closest: () => true }) },
+        target: element,
         preventDefault() {},
       });
     },
@@ -1000,4 +1003,16 @@ test("ruling buttons, keypads and pending bracket slots expose their state and c
   assert.match(game.app.innerHTML, /data-value="accept-classroom" aria-pressed="false"/);
   const bracket = setupBrowser({ view: "bracket", bracket: tournament.createBracket(["Α", "Β", "Γ", "Δ"]) });
   assert.match(bracket.app.innerHTML, /pending"><span aria-hidden="true">—<\/span><span class="screen-reader-only">Εκκρεμεί ομάδα/);
+});
+
+test("an open dialog blocks actions behind it but not its own", () => {
+  const game = setupBrowser({ view: "home" });
+  game.click("open-help");
+  game.click("setup-match", {}, { insideModal: false });
+  assert.equal(game.state().view, "home");
+  assert.match(game.app.innerHTML, /role="dialog"/);
+  game.click("close-modal");
+  assert.doesNotMatch(game.app.innerHTML, /role="dialog"/);
+  game.click("setup-match", {}, { insideModal: false });
+  assert.equal(game.state().view, "setup-match");
 });

@@ -254,6 +254,34 @@ async function main() {
   assert.equal(await evaluate('getComputedStyle(document.querySelector(".bracket-team.loser .bracket-name")).opacity'), "1");
   assert.equal(await evaluate('document.querySelector("main.bracket h2").textContent'), "Bracket");
   console.log("PASS bracket winner correction, dependent results cleared, reload");
+  const longBracket = (steps) => {
+    let b = T.createBracket(Array.from({ length: 16 }, (_, i) => `${i + 1} `.padEnd(40, "Ω")));
+    for (let i = 0; i < steps; i += 1) {
+      const m = T.playableMatches(b)[0];
+      b = T.setWinner(b, m.round, m.match, m.teams[i % 2]);
+    }
+    return b;
+  };
+  for (const steps of [0, 9, 15]) {
+    await seed({ view: "bracket", bracket: longBracket(steps), settings: { language: "el", sound: false } });
+    assertFit(await geometry(), `16 longest team names after ${steps} matches`);
+  }
+  // Phones and small windows may scroll, but the page itself must not overflow sideways.
+  await command("Emulation.setDeviceMetricsOverride", { width: 390, height: 800, deviceScaleFactor: 1, mobile: false });
+  for (const [label, snapshot] of [
+    ["bracket", { view: "bracket", bracket: longBracket(9) }],
+    ["tournament setup", { view: "setup-tournament" }],
+    ["answers", { view: "match", match: T.createMatch(["Α", "Β"], "short"), round: { type: "letters", phase: "answers",
+      settings: { language: "el" }, tiles: [..."ΑΒΓΔΕΖΗΘΙ"], answers: ["", ""], results: null, overrides: [null, null], recorded: false } }],
+  ]) {
+    await seed({ ...snapshot, settings: { language: "el", sound: false } });
+    const narrow = await evaluate(`({ w: document.documentElement.scrollWidth, fields: Array.from(
+      document.querySelectorAll('input[name="team"], [data-answer]'), (el) => el.getBoundingClientRect().width) })`);
+    assert.ok(narrow.w <= 391, `narrow ${label}: ${narrow.w}`);
+    assert.ok(narrow.fields.every((width) => width >= 200), `narrow ${label} fields: ${narrow.fields}`);
+  }
+  await command("Emulation.setDeviceMetricsOverride", { width: 1600, height: 900, deviceScaleFactor: 1, mobile: false });
+  console.log("PASS longest team names on the projector and narrow layouts");
   await seed({ view: "match", match, settings: { language: "en", sound: false },
     round: { type: "letters", phase: "answers", settings: { language: "en", letterCount: 9 },
       tiles: [..."ABCDEFIJK"], answers: ["ABCDEFIJK", "KJIFEDCBA"], overrides: [null, null], recorded: false } });

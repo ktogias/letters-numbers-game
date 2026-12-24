@@ -72,7 +72,7 @@ The standard set by UK *Countdown* and Australian *Letters and Numbers* is 9 let
 ### Inferences
 - Nine letters with a vowel/consonant floor is the long-lived international standard. The constraint exists because unconstrained picks "often produc[ed] only short words" (APT). Ten or eleven letters (France) is an expert-level escalation.
 - Greek TV precedent is shorter: 8 letters and slightly longer time (35 s). The 1989 attempt with 10 letters was remembered as a failure, though the source blames poor spectacle rather than letter count.
-- Every version accepts plural and inflected noun forms. France explicitly refuses conjugated (personal) verb forms and ignores accents, while the Greek show accepted any inflected form, even ancient ones such as κερδώω. A Greek adaptation will need an explicit written rule on inflections and accents, because none of the precedents is a ready-made fit for children.
+- The versions with documented word rules accept plural and inflected noun forms; the rules of the 1989–90 MEGA version are unknown. France explicitly refuses conjugated (personal) verb forms and ignores accents, while the Greek show accepted any inflected form, even ancient ones such as κερδώω. A Greek adaptation will need an explicit written rule on inflections and accents, because none of the precedents is a ready-made fit for children.
 - Two scoring philosophies exist. In the early Greek system both players score their own valid word, which is gentler because every valid word earns points. In the "longest only" system (UK, AU, FR, later Greek) the round is more decisive.
 
 ### Gaps

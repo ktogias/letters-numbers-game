@@ -45,7 +45,7 @@ By Δ΄, Greek pupils have the multiplication table (taught in Γ΄). They work 
 - Across all 13.243 six-number sets and targets 101–999, 91,2% of games are exactly solvable and a further 6,25% are solvable to within 1. Only 9,2% of number sets solve every target in 101–999. Three large numbers give the highest success rates (92–96%) — [Alliot, "The (Final) Countdown", arXiv 1502.05450](https://arxiv.org/abs/1502.05450)
 
 ### Inferences
-- **(own computation) Reachability with few operations.** Python simulation, 400 random games per configuration, 1–10 ×2 small and 25/50/75/100 large. Only positive integer intermediate results and exact division were allowed. "Ops" counts binary operations, so 3 ops combine 4 numbers. Sampling error is roughly ±5 percentage points.
+- **(own computation) Reachability with few operations.** Python simulation, 400 random games per configuration, 1–10 ×2 small and 25/50/75/100 large. Only positive integer intermediate results and exact division were allowed. "Ops" counts binary operations, so 3 ops combine 4 numbers. Sampling error is roughly ±5 percentage points. The script and seed were not kept, so treat the table as indicative. The app does not depend on it: it computes a reachable target for every draw.
 
   | Large numbers | Target range | Exact in ≤2 ops | Exact in ≤3 ops | Within ±5 in ≤3 ops | Within ±10 in ≤3 ops |
   |---|---|---|---|---|---|

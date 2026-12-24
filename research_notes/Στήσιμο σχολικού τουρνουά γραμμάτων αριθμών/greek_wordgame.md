@@ -329,12 +329,12 @@ These are not legal advice.
     - the original README header and tri-licence notice (the Exhibit A-style text);
     - "Derived from el_GR 0.9 Greek Hunspell dictionary (elspell, Steve Stavropoulos et al.; based on ispell work by E. Papakostas, P. Vryonis and others)";
     - the source URL (http://elspell.math.upatras.gr or www.elspell.gr);
-    - a dated description of the modifications: re-encoded ISO-8859-7→UTF-8, removed capitalised entries and acronyms, removed abbreviations and blocklisted words, stripped tonos and dialytika, uppercased, ς→Σ, deduplicated, length-filtered.
+    - a dated description of the modifications: re-encoded ISO-8859-7→UTF-8, removed capitalised entries and acronyms, removed vowel-less abbreviations, stripped tonos and dialytika, uppercased, ς→Σ, deduplicated, length-filtered. Unsuitable words stay in the list; the app filters them at check time (Decision 0012).
   - Commit the normalisation script and a pointer to (or copy of) the original `el_GR.dic`. Then the "preferred form for making modifications" is available for at least 12 months (§3.2), which happens automatically in a public repo.
   - Add a line on the app's About or credits screen naming the dictionary and its licence. MPL 1.1 does not strictly require this for Executables beyond §3.6, but it is good practice.
 - **A blocklist file you author yourself** can be under the app's own licence. If it is distributed merged into the derived list, it falls under the data file's licence.
 - **A common-words flag from FrequencyWords** (CC BY-SA 4.0) is a separate obligation. Attribute "Hermit Dave, FrequencyWords, OpenSubtitles2018" and release any adapted list under CC BY-SA 4.0. Keep it as a separate file so its licence does not mix with MPL or MIT.
-- **No cleaner alternative found.** cspell's MIT label does not establish a clean provenance for its Greek data, which is probably Hunspell-derived. Treat it as carrying the same tri-licence until shown otherwise.
+- **No cleaner alternative found.** cspell's MIT label does not establish a clean provenance for its Greek data, which is probably Hunspell-derived. Do not use or redistribute it unless its source and licence are verified. This project does not use it.
 
 ### Gaps
 - I could not fetch the GNU licence list (HTTP 429), so the FSF's position on MPL 1.1 and GPL compatibility is not cited here. The tri-licence makes it moot, because the GPL can be chosen directly.

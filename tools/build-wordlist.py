@@ -57,7 +57,7 @@ WRAPPER = """(function (root) {{
 
 def normalize(word: str) -> str:
     decomposed = unicodedata.normalize("NFD", word)
-    stripped = "".join(c for c in decomposed if unicodedata.category(c) != "Mn")
+    stripped = "".join(c for c in decomposed if (unicodedata.category(c) != "Mn" or c == "\u0345"))
     return stripped.upper().replace("ς", "Σ")
 
 
