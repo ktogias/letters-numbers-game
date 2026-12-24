@@ -213,9 +213,12 @@ async function main() {
   await click('[data-action="override"][data-team="1"][data-value="accept-classroom"]');
   await reload();
   assert.equal((await read()).round.overrides[1],"accept-classroom");
+  assert.equal(await evaluate(`document.querySelector('[data-answer="1"]').type`),"password");
+  assert.equal(await evaluate(`document.querySelectorAll(".verdict")[1].textContent.includes("BITCH")`),false);
   await click('[data-action="reveal"]');
   assert.deepEqual((await read()).round.points,[0,5]);
-  assert.equal(await evaluate('document.querySelector(".answer-text").textContent'),"Hidden word");
+  assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".answer-text"), el => el.textContent)'),["Hidden word","Hidden word"]);
+  assert.equal(await evaluate('document.querySelectorAll(".verdict")[1].textContent.includes("BITCH")'),false);
   console.log("PASS classroom filter default, live masking, explicit ruling across reload and scoring");
 
   const bracket = T.createBracket(Array.from({ length: 16 }, (_, i) => "Team " + (i + 1)));

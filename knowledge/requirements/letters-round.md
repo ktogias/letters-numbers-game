@@ -21,6 +21,8 @@ x-project-knowledge:
       target: /decisions/0009-bilingual-primary-school-game.md
     - kind: governed-by
       target: /decisions/0010-optional-proper-names.md
+    - kind: governed-by
+      target: /decisions/0012-configurable-classroom-word-filter.md
 ---
 
 # Letters round

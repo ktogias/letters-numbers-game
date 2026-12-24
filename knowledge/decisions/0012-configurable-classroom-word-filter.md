@@ -47,7 +47,8 @@ judgement of ambiguous forms and then for configurability on 2026-12-24.
 - Keep projector suggestions curated in both modes and exclude flagged
   forms even if accidentally added to a suggestion list.
 - Suppress recognized flagged forms on verdict/reveal and mask exact flagged
-  input while awaiting a ruling. This shared screen is not a private judge
+  input, including after an affirmative ruling. A ruling changes eligibility
+  and points, not visibility. This shared screen is not a private judge
   console: partial, unknown and contextual insults may still be visible.
   Screen paper answers before typing or blank the projector.
 - Do not silently rewrite recorded scores on an older saved round.

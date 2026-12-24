@@ -1182,7 +1182,7 @@
     if (!result || result.status === "empty") return `<div class="verdict">${tr("Χωρίς απάντηση", "No answer")}</div>`;
     const eff = effectiveLetterResult(result, override);
     const n = result.length;
-    const word = hideClassroomAnswer(result.word, override) ? tr("Κρυφή λέξη", "Hidden word") : result.word;
+    const word = hideClassroomAnswer(result.word) ? tr("Κρυφή λέξη", "Hidden word") : result.word;
     const messages = {
       valid: [`✓ ${tr("ΕΓΚΥΡΗ", "VALID")} · ${word} · ${n} ${tr("γράμματα", "letters")}`, eff.classroomApproved ? tr("Κατάλληλη σημασία δεκτή από τον κριτή μόνο για τον γύρο", "Classroom-appropriate meaning accepted for this round only") : eff.ordinarySense ? tr("Κοινή σημασία δεκτή από τον κριτή", "Ordinary sense accepted by the judge") : eff.roundOnly ? tr("Δεκτή μόνο για τον γύρο", "Accepted this round only") : eff.accepted ? tr("Δεκτή από τον κριτή", "Accepted by the judge") : result.properName ? tr("Κύριο όνομα", "Proper name") : tr("Υπάρχει στο λεξικό", "Found in the dictionary")],
       letters: [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${word}`, tr("Χρησιμοποιεί γράμματα που δεν υπάρχουν στα πλακίδια", "Uses letters not available on the tiles")],
@@ -1209,10 +1209,11 @@
     return `<div class="verdict ${distance === 0 ? "ok" : ""}">✓ ${tr("ΕΓΚΥΡΗ", "VALID")} · = ${result.value}<span class="detail">${esc(detail)}</span></div>`;
   }
 
-  function hideClassroomAnswer(answer, override) {
+  function hideClassroomAnswer(answer) {
     if (!roundSettings().classroomFilter) return false;
     const content = letters.classroomContent(answer, roundSettings().language);
-    return content === "inappropriate" || (content === "classroom-review" && override !== "accept-classroom");
+    // A ruling changes eligibility and points, never classroom visibility.
+    return content === "inappropriate" || content === "classroom-review";
   }
 
   function answerPanelsHtml(round) {
@@ -1224,7 +1225,7 @@
         let input;
         let keypad;
         let verdict = "";
-        const masked = round.type === T.LETTERS && hideClassroomAnswer(round.answers[i], round.overrides?.[i]);
+        const masked = round.type === T.LETTERS && hideClassroomAnswer(round.answers[i]);
         if (revealed) {
           input = `<div class="answer-text">${masked ? tr("Κρυφή λέξη", "Hidden word") : esc(round.answers[i]) || "—"}</div>`;
         }
@@ -1673,7 +1674,7 @@
     const hadResults = state.round.results;
     const changed = changeAnswer(team, el.value);
     if (state.round.type === T.LETTERS) {
-      el.type = hideClassroomAnswer(el.value, state.round.overrides[team]) ? "password" : "text";
+      el.type = hideClassroomAnswer(el.value) ? "password" : "text";
     }
     saveState();
     if (hadResults && changed) {

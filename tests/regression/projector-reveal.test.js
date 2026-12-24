@@ -845,9 +845,12 @@ test("classroom moderation blocks known inappropriate words and requires a fresh
   game.click("override", { team: "1", value: "accept-classroom" });
   const pending = setupBrowser(game.state());
   assert.equal(pending.state().round.overrides[1], "accept-classroom");
+  assert.match(pending.app.innerHTML, /type="password" data-answer="1"/);
+  assert.doesNotMatch(pending.app.innerHTML, /VALID · BITCH/);
   pending.click("reveal");
   assert.deepEqual(pending.state().match.scores, [0,5]);
-  assert.doesNotMatch(pending.app.innerHTML, /class="answer-text">FUCK/);
+  assert.equal((pending.app.innerHTML.match(/class="answer-text">Hidden word/g) || []).length, 2);
+  assert.doesNotMatch(pending.app.innerHTML, /FUCK|BITCH/);
   assert.deepEqual(pending.state().acceptedNamesEn, ["FUCK", "BITCH"]);
   const fresh = setupBrowser({...initial, acceptedNamesEn:["FUCK","BITCH"]});
   fresh.click("check");
@@ -905,7 +908,8 @@ test("Greek classroom moderation masks recognized words and preserves older reco
   game.click("override",{team:"1",value:"accept-classroom"});
   game.click("reveal");
   assert.deepEqual(game.state().match.scores,[0,6]);
-  assert.match(game.app.innerHTML,/Κρυφή λέξη/);
+  assert.equal((game.app.innerHTML.match(/class="answer-text">Κρυφή λέξη/g) || []).length,2);
+  assert.doesNotMatch(game.app.innerHTML,/ΕΓΚΥΡΗ · ΜΑΛΑΚΑ/);
   const old = setupBrowser({view:"match",settings,match:tournament.recordRound(match,{type:"letters",points:[7,6]}),
     round:{...round,phase:"reveal",recorded:true,points:[7,6],results:[{status:"valid",word:"ΜΑΛΑΚΑΣ",length:7},{status:"valid",word:"ΜΑΛΑΚΑ",length:6}]}});
   assert.deepEqual(old.state().match.scores,[7,6]);
