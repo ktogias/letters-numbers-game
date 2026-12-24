@@ -1052,7 +1052,8 @@ test("a saved round whose draw does not match its phase goes to recovery", () =>
   const invalid = {
     "finished draw still picking": lettersRound("pick", "ΠΑΤΡΑΜΕ"),
     "short draw ready": lettersRound("ready", "ΠΑΤΡ"),
-    "short draw without a stored count": lettersRound("ready", "ΠΑΤΡ", undefined),
+    "short draw without settings": lettersRound("ready", "ΠΑΤΡ", null),
+    "short draw without a stored count": lettersRound("ready", "ΠΑΤΡ", { language: "el" }),
     "short draw answered": lettersRound("answers", "ΠΑΤΡΑΜ"),
     "no target": numbersRound("ready", [1, 2, 3, 4, 5], null),
     "too few numbers": numbersRound("answers", [1, 2, 3, 4], 24),
@@ -1099,7 +1100,7 @@ test("a scored letters round with an incomplete result goes to recovery", () => 
     round: { type: "letters", phase: "reveal", tiles: [..."ΠΑΤΡΑΜΕ"], answers: ["ΠΑΤΡΑ", ""], recorded: true, points: [5, 0],
       results: [result, { status: "empty", word: "", length: 0 }], settings: { language: "el", letterCount: 7 } } }).app.innerHTML;
   assert.match(html(complete), /ΕΓΚΥΡΗ · ΠΑΤΡΑ · 5/);
-  for (const result of [{ status: "valid" }, { ...complete, length: "5" }, { ...complete, status: "other" }])
+  for (const result of [{ status: "valid" }, { ...complete, length: "5" }, { ...complete, length: -1 }, { ...complete, length: 4 }, { ...complete, length: 6 }, { ...complete, status: "other" }])
     assert.match(html(result), /data-action="recover-save"/);
 });
 
@@ -1110,4 +1111,74 @@ test("the solution is announced as a list of steps", () => {
       solution: { steps: [{ a: 2, op: "+", b: 3, result: 5 }, { a: 5, op: "*", b: 4, result: 20 }] } } });
   assert.match(app.innerHTML, /class="solution" role="list"/);
   assert.equal(app.innerHTML.match(/<span role="listitem">/g).length, 2);
+});
+
+test("normalized scored words survive reload with accents, spaces and hyphens ignored", () => {
+  for (const [language, tiles, answer, word] of [
+    ["el", "ΠΑΤΡΑΜΕ", "Πέ-τρα", "ΠΕΤΡΑ"],
+    ["en", "APPLEST", "ap- ple", "APPLE"],
+  ]) {
+    const initial = { view: "match", settings: { language }, match: tournament.createMatch(["A", "B"], "free"),
+      round: { type: "letters", phase: "answers", tiles: [...tiles], answers: [answer, ""],
+        settings: { language, letterCount: 7 }, overrides: [null, null], recorded: false } };
+    const game = setupBrowser(initial);
+    game.click("reveal");
+    const saved = game.state();
+    assert.equal(saved.round.results[0].word, word);
+    assert.equal(saved.round.results[0].length, 5);
+    assert.deepEqual(saved.round.points, [5, 0]);
+    const reloaded = setupBrowser(saved);
+    assert.equal(reloaded.notice.hidden, true);
+    assert.match(reloaded.app.innerHTML, new RegExp(word + " · 5"));
+  }
+});
+
+test("saved number solution steps must be arithmetically correct, use available tiles and reach the target", () => {
+  const match = tournament.createMatch(["A", "B"], "free");
+  const round = { type: "numbers", phase: "reveal", numbers: [2, 3, 4, 6], target: 20,
+    answers: ["", ""], results: [null, null], points: [0, 0], recorded: true,
+    settings: { language: "en", numberCount: 4 } };
+  const path = [{ a: 2, op: "+", b: 3, result: 5 }, { a: 5, op: "*", b: 4, result: 20 }];
+  const valid = setupBrowser({ view: "match", match, round: { ...round, solution: { steps: path } } });
+  assert.equal(valid.notice.hidden, true);
+  assert.match(valid.app.innerHTML, /5 × 4 = 20/);
+  for (const [label, steps] of [
+    ["false arithmetic", [{ a: 2, op: "+", b: 3, result: 20 }]],
+    ["unavailable operand", [{ a: 5, op: "*", b: 4, result: 20 }]],
+    ["reused tile", [{ a: 4, op: "+", b: 4, result: 8 }, { a: 8, op: "+", b: 2, result: 10 }, { a: 10, op: "*", b: 2, result: 20 }]],
+    ["reused intermediate", [{ a: 2, op: "+", b: 3, result: 5 }, { a: 5, op: "+", b: 5, result: 10 }, { a: 10, op: "*", b: 2, result: 20 }]],
+    ["fractional arithmetic", [{ a: 3, op: "/", b: 2, result: 1 }, { a: 1, op: "+", b: 4, result: 5 }, { a: 5, op: "*", b: 4, result: 20 }]],
+    ["wrong final target", path.slice(0, 1)],
+    ["false zero step", []],
+  ]) {
+    const value = JSON.stringify({ view: "match", match, round: { ...round, solution: { steps } } });
+    const storage = { value };
+    const game = setupBrowser(null, { storage });
+    assert.match(game.app.innerHTML, /data-action="recover-save"/, label);
+    assert.equal(storage.value, value, label);
+  }
+  const legacy = setupBrowser({ view: "match", match, round: { ...round, target: 6, solution: { steps: [] } } });
+  assert.equal(legacy.notice.hidden, true);
+  assert.match(legacy.app.innerHTML, /στόχος είναι ένας από τους αριθμούς/);
+  const missing = setupBrowser({ view: "match", match, round });
+  assert.equal(missing.notice.hidden, true);
+  assert.doesNotMatch(missing.app.innerHTML, /στόχος είναι ένας από τους αριθμούς/);
+});
+
+test("ruling buttons identify the team in their accessible names and numeric help labels its field", () => {
+  const game = setupBrowser({ view: "match", settings: { language: "en" },
+    match: tournament.createMatch(["Alpha & Beta", "Gamma"], "free"),
+    round: { type: "letters", phase: "answers", tiles: [..."XONXENABC"], answers: ["XON", "XEN"],
+      settings: { language: "en", letterCount: 9 }, overrides: [null, null], recorded: false } });
+  game.click("check");
+  assert.match(game.app.innerHTML, /aria-label="Accept and remember: Alpha &amp; Beta"/);
+  assert.match(game.app.innerHTML, /aria-label="Reject: Gamma"/);
+  game.click("override", { team: "0", value: "accept" });
+  assert.match(game.app.innerHTML, /aria-pressed="true" aria-label="Accept and remember: Alpha &amp; Beta"/);
+  game.click("open-settings");
+  for (const name of ["numberCount", "maxOperations"]) {
+    assert.match(game.app.innerHTML, new RegExp('id="' + name + '"[^>]*aria-describedby="' + name + '-help"'));
+    assert.match(game.app.innerHTML, new RegExp('<small id="' + name + '-help">'));
+  }
+  assert.doesNotMatch(game.app.innerHTML, /id="secondsLetters"[^>]*aria-describedby/);
 });

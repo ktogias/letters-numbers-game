@@ -209,7 +209,35 @@
   }
 
   function validLetterResult(result) {
-    return result === null || (LETTER_STATUSES.includes(result.status) && string(result.word) && Number.isSafeInteger(result.length));
+    // checkWord records the normalized spelling, not the raw input.
+    // Keep historical verdicts without accepting inconsistent displayed lengths.
+    return result === null || (LETTER_STATUSES.includes(result.status) && string(result.word) &&
+      Number.isSafeInteger(result.length) && result.length === result.word.length);
+  }
+
+  function validSavedSolution(round) {
+    // Older snapshots can omit the solution; keep their recorded scores.
+    if (round.solution == null) return true;
+    const { steps } = round.solution;
+    const positive = (v) => Number.isSafeInteger(v) && v > 0;
+    if (!Array.isArray(steps) || steps.length >= round.numbers.length) return false;
+    const pool = round.numbers.slice();
+    const take = (value) => {
+      const index = pool.indexOf(value);
+      if (index < 0) return false;
+      pool.splice(index, 1);
+      return true;
+    };
+    for (const step of steps) {
+      if (!isObject(step) || ![step.a, step.b, step.result].every(positive) ||
+          !["+", "-", "*", "/"].includes(step.op) || !take(step.a) || !take(step.b)) return false;
+      const expected = step.op === "+" ? step.a + step.b : step.op === "-" ? step.a - step.b
+        : step.op === "*" ? step.a * step.b : step.a / step.b;
+      if (step.result !== expected) return false;
+      pool.push(step.result);
+    }
+    // A legacy zero-operation solution is valid only when a tile is the target.
+    return steps.length ? steps.at(-1).result === round.target : pool.includes(round.target);
   }
 
   function validSavedGame(saved) {
@@ -246,9 +274,7 @@
       Array.isArray(round.numbers) && round.numbers.length <= 6 && round.numbers.every(positive) &&
       (round.target === null || positive(round.target)) &&
       (round.phase !== "reveal" || (round.results == null || round.results.every((v) => v == null || !v.ok || positive(v.value)))) &&
-      (round.solution == null ||
-        (Array.isArray(round.solution.steps) && round.solution.steps.every((step) =>
-          isObject(step) && [step.a, step.b, step.result].every(positive) && ["+", "-", "*", "/"].includes(step.op))));
+      validSavedSolution(round);
   }
 
   function loadState() {
@@ -1325,13 +1351,17 @@
           if (result !== undefined) {
             verdict = letterVerdictHtml(result, round.overrides[i]);
             if (!revealed && result && result.status !== "empty" && result.status !== "letters" && result.status !== "not-greek" && result.status !== "inappropriate") {
+              const rulingButton = (value, label) => {
+                const pressed = round.overrides[i] === value;
+                return `<button data-action="override" data-team="${i}" data-value="${value}" aria-pressed="${pressed}" aria-label="${esc(label)}: ${esc(names[i])}">${pressed ? "✓ " : ""}${label}</button>`;
+              };
               verdict += `<div class="controls">
-                ${result.status === "dictionary" ? `<button data-action="override" data-team="${i}" data-value="accept" aria-pressed="${round.overrides[i] === "accept"}">${round.overrides[i] === "accept" ? "✓ " : ""}${tr("Δεκτή και αποθήκευση", "Accept and remember")}</button>` : ""}
-                ${result.status === "dictionary" ? `<button data-action="override" data-team="${i}" data-value="accept-once" aria-pressed="${round.overrides[i] === "accept-once"}">${round.overrides[i] === "accept-once" ? "✓ " : ""}${tr("Δεκτή μόνο για τον γύρο", "Accept this round only")}</button>` : ""}
-                ${result.status === "valid" && result.accepted ? `<button data-action="override" data-team="${i}" data-value="reject-forget" aria-pressed="${round.overrides[i] === "reject-forget"}">${round.overrides[i] === "reject-forget" ? "✓ " : ""}${tr("Απόρριψη και διαγραφή από τις αποθηκευμένες λέξεις", "Reject and forget")}</button>` : ""}
-                ${result.status === "classroom-review" ? `<button data-action="override" data-team="${i}" data-value="accept-classroom" aria-pressed="${round.overrides[i] === "accept-classroom"}">${round.overrides[i] === "accept-classroom" ? "✓ " : ""}${tr("Κατάλληλη σημασία σύμφωνα με τους κανόνες", "Classroom-appropriate meaning allowed by rules")}</button>` : ""}
-                ${result.status === "proper-name" ? `<button data-action="override" data-team="${i}" data-value="accept-ordinary" aria-pressed="${round.overrides[i] === "accept-ordinary"}">${round.overrides[i] === "accept-ordinary" ? "✓ " : ""}${tr("Δεκτή ως κοινή λέξη", "Accept as ordinary word")}</button>` : ""}
-                <button data-action="override" data-team="${i}" data-value="reject" aria-pressed="${round.overrides[i] === "reject"}">${round.overrides[i] === "reject" ? "✓ " : ""}${tr("Απορρίπτεται", "Reject")}</button>
+                ${result.status === "dictionary" ? rulingButton("accept", tr("Δεκτή και αποθήκευση", "Accept and remember")) : ""}
+                ${result.status === "dictionary" ? rulingButton("accept-once", tr("Δεκτή μόνο για τον γύρο", "Accept this round only")) : ""}
+                ${result.status === "valid" && result.accepted ? rulingButton("reject-forget", tr("Απόρριψη και διαγραφή από τις αποθηκευμένες λέξεις", "Reject and forget")) : ""}
+                ${result.status === "classroom-review" ? rulingButton("accept-classroom", tr("Κατάλληλη σημασία σύμφωνα με τους κανόνες", "Classroom-appropriate meaning allowed by rules")) : ""}
+                ${result.status === "proper-name" ? rulingButton("accept-ordinary", tr("Δεκτή ως κοινή λέξη", "Accept as ordinary word")) : ""}
+                ${rulingButton("reject", tr("Απορρίπτεται", "Reject"))}
               </div>`;
             }
           }
@@ -1440,7 +1470,9 @@
       parts.push(`<section class="reveal"><div class="message">${tr("Μια λύση", "A solution")}</div>
         <div class="solution"${steps.length ? ' role="list"' : ""}>${steps.length
           ? steps.map((s) => `<span role="listitem">${s.a} ${opSymbol(s.op)} ${s.b} = ${s.result}</span>`).join("")
-          : tr("Ο στόχος είναι ένας από τους αριθμούς!", "The target is one of the numbers!")}</div></section>`);
+          : round.numbers.includes(round.target)
+            ? tr("Ο στόχος είναι ένας από τους αριθμούς!", "The target is one of the numbers!")
+            : tr("Δεν υπάρχει αποθηκευμένη λύση.", "No saved solution is available.")}</div></section>`);
       parts.push(nextControlsHtml());
     }
     return parts.join("");
@@ -1534,8 +1566,8 @@
       const [min, max] = NUMBER_SETTINGS_RANGES[name];
       return `
       <div class="field"><label for="${name}">${label}</label>
-        <input type="number" id="${name}" name="${name}" value="${esc(value)}" min="${min}" max="${max}" required>
-        ${help ? `<small>${help}</small>` : ""}</div>`;
+        <input type="number" id="${name}" name="${name}" value="${esc(value)}" min="${min}" max="${max}" required ${help ? `aria-describedby="${name}-help"` : ""}>
+        ${help ? `<small id="${name}-help">${help}</small>` : ""}</div>`;
     };
     return `
       <div class="modal-backdrop">
