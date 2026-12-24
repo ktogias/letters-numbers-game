@@ -48,6 +48,8 @@
     practice: { label: "Δοκιμαστικός γύρος", numberCount: 6, letterCount: 9, minVowels: 4, minConsonants: 4, secondsLetters: 45, secondsNumbers: 60, targetMin: 101, targetMax: 300, maxOperations: 2 },
   });
 
+  // Q has no Greek alphabet key equivalent (the Greek layout uses it for punctuation).
+  // Leave unsupported input unchanged so the word checker can reject it.
   const LATIN_TO_GREEK = {
     A: "Α", B: "Β", G: "Γ", D: "Δ", E: "Ε", Z: "Ζ", H: "Η", U: "Θ", I: "Ι",
     K: "Κ", L: "Λ", M: "Μ", N: "Ν", J: "Ξ", O: "Ο", P: "Π", R: "Ρ", S: "Σ",
@@ -134,6 +136,7 @@
     const source = isObject(saved) ? saved : {};
     for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
       const candidate = source[key];
+      if (key === "title" && (!string(candidate) || !candidate.trim())) continue;
       if (key === "language" && !["el", "en"].includes(candidate)) continue;
       if (key === "scoring" && !["own", "classic"].includes(candidate)) continue;
       if (Object.hasOwn(NUMBER_SETTINGS_RANGES, key) && !validNumberSetting(key, candidate)) continue;
@@ -149,7 +152,7 @@
       settings.targetMin = defaults.targetMin;
       settings.targetMax = defaults.targetMax;
     }
-    if (source.titleIsCustom === true) settings.titleIsCustom = true;
+    if (source.titleIsCustom === true && string(source.title) && source.title.trim()) settings.titleIsCustom = true;
     return settings;
   }
 
@@ -972,18 +975,22 @@
     if (!state.match || state.match.history.length === 0) return;
     const entry = state.match.history.at(-1);
     const plan = learningUndoPlan(entry);
-    const question = entry.type !== T.LETTERS
+    let question = entry.type !== T.LETTERS
       ? tr("Αναίρεση του τελευταίου γύρου και των πόντων του;", "Undo the last round and its points?")
       : plan
         ? tr("Αναίρεση του τελευταίου γύρου; Οι πόντοι του και οι αλλαγές στις αποθηκευμένες λέξεις αναιρούνται.", "Undo the last round? Its points and learned-word changes will be reversed.")
         : tr("Αναίρεση των πόντων του τελευταίου γύρου; Δεν υπάρχουν επαληθεύσιμα στοιχεία αλλαγών στις αποθηκευμένες λέξεις και αυτές θα μείνουν ως έχουν.", "Undo the last round's points? Learned words will stay unchanged because their changes cannot be verified.");
+    if (state.round && !state.round.recorded) {
+      question += tr(" Ο τρέχων μη βαθμολογημένος γύρος θα χαθεί μαζί με τυχόν κλήρωση, απαντήσεις και χρόνο.",
+        " The current unscored round will be discarded, including any draw, answers and timer.");
+    }
     if (!window.confirm(question)) return;
     stopTimer();
     update((s) => {
       undoLearning(plan);
       s.match = T.undoRound(s.match);
       s.view = "match";
-      const type = T.nextRoundType(s.match) || (s.round ? s.round.type : T.LETTERS);
+      const type = T.nextRoundType(s.match) || entry.type;
       s.round = makeRound(type);
     });
   }
@@ -1346,8 +1353,8 @@
           input = input || `<input type="${masked ? "password" : "text"}" data-answer="${i}" value="${esc(round.answers[i])}" placeholder="${tr("Λέξη της ομάδας", "Team word")}" aria-label="${tr("Λέξη:", "Word:")} ${esc(names[i])}"
             autocomplete="off" spellcheck="false" ${revealed ? "disabled" : ""} ${i === 0 && !round.results ? "data-autofocus" : ""}>`;
           keypad = revealed ? "" : `<div class="mini-tiles" role="group" aria-label="${tr("Πληκτρολόγιο:", "Keypad:")} ${esc(names[i])}">${round.tiles
-            .map((t) => `<button data-action="type" data-team="${i}" data-text="${t}">${t}</button>`)
-            .join("")}<button class="op" data-action="backspace" data-team="${i}" aria-label="${tr("Σβήσιμο", "Delete")}">⌫</button></div>`;
+            .map((t) => `<button data-action="type" data-team="${i}" data-text="${t}" aria-label="${t}: ${esc(names[i])}">${t}</button>`)
+            .join("")}<button class="op" data-action="backspace" data-team="${i}" aria-label="${tr("Σβήσιμο", "Delete")}: ${esc(names[i])}">⌫</button></div>`;
           if (result !== undefined) {
             verdict = letterVerdictHtml(result, round.overrides[i]);
             if (!revealed && result && result.status !== "empty" && result.status !== "letters" && result.status !== "not-greek" && result.status !== "inappropriate") {
@@ -1370,11 +1377,11 @@
             spellcheck="false" ${revealed ? "disabled" : ""} ${i === 0 && !round.results ? "data-autofocus" : ""}>${esc(round.answers[i])}</textarea>`;
           const ops = ["+", "−", "×", "÷", "(", ")", "="];
           keypad = revealed ? "" : `<div class="mini-tiles" role="group" aria-label="${tr("Πληκτρολόγιο:", "Keypad:")} ${esc(names[i])}">${round.numbers
-            .map((n) => `<button class="num" data-action="type" data-team="${i}" data-text=" ${n} ">${n}</button>`)
+            .map((n) => `<button class="num" data-action="type" data-team="${i}" data-text=" ${n} " aria-label="${n}: ${esc(names[i])}">${n}</button>`)
             .join("")}${ops
-            .map((o) => `<button class="op" data-action="type" data-team="${i}" data-text=" ${o} ">${o}</button>`)
-            .join("")}<button class="op" data-action="type" data-team="${i}" data-text="\n" aria-label="${tr("Νέο βήμα", "New step")}">↵</button>
-            <button class="op" data-action="backspace" data-team="${i}" aria-label="${tr("Σβήσιμο", "Delete")}">⌫</button></div>`;
+            .map((o) => `<button class="op" data-action="type" data-team="${i}" data-text=" ${o} " aria-label="${o}: ${esc(names[i])}">${o}</button>`)
+            .join("")}<button class="op" data-action="type" data-team="${i}" data-text="\n" aria-label="${tr("Νέο βήμα", "New step")}: ${esc(names[i])}">↵</button>
+            <button class="op" data-action="backspace" data-team="${i}" aria-label="${tr("Σβήσιμο", "Delete")}: ${esc(names[i])}">⌫</button></div>`;
           if (result !== undefined) verdict = numberVerdictHtml(result, round.target);
         }
         const points = revealed ? `<span class="points">+${round.points[i]}</span>` : "";
@@ -1443,7 +1450,7 @@
       } else {
         parts.push(`<div class="controls">${[0, 1, 2, 3, 4]
           .filter((k) => k <= maxLarge)
-          .map((k) => `<button class="big primary" data-action="large" data-count="${k}"${round.error ? ' aria-describedby="draw-error"' : ""}>${k}<kbd aria-hidden="true">${k}</kbd></button>`)
+          .map((k) => `<button class="big primary" data-action="large" data-count="${k}" aria-label="${k} ${k === 1 ? tr("μεγάλος αριθμός", "large number") : tr("μεγάλοι αριθμοί", "large numbers")}"${round.error ? ' aria-describedby="draw-error"' : ""}>${k}<kbd aria-hidden="true">${k}</kbd></button>`)
           .join("")}</div>`);
         if (round.error) parts.push(`<p id="draw-error" class="error-text">${esc(drawError(round))}</p>`);
       }
@@ -1647,8 +1654,8 @@
           <p>${tr("<strong>Ισοπαλία:</strong> η ομάδα με τη μοναδική πιο κοντινή έγκυρη απάντηση κερδίζει με έναν πόντο. Αν δεν υπάρχει, παίζεται άλλος γύρος αριθμών.",
             "<strong>Tiebreak:</strong> the team with the uniquely closest valid answer wins by one point. If no team wins, play another numbers round.")}</p>
           <h2>${tr("Πλήκτρα", "Keys")}</h2>
-          <p>${tr("<kbd>F</kbd> φωνήεν · <kbd>S</kbd> σύμφωνο · <kbd>0</kbd>–<kbd>4</kbd> μεγάλοι αριθμοί · <kbd>Space</kbd> έναρξη χρόνου · <kbd>Enter</kbd> επόμενο βήμα (σε ελεύθερο παιχνίδι επιλέξτε είδος γύρου· εκτός πεδίων κειμένου). Στους ελληνικούς γύρους τα λατινικά γράμματα μετατρέπονται σε ελληνικά.",
-            "<kbd>F</kbd> vowel · <kbd>S</kbd> consonant · <kbd>0</kbd>–<kbd>4</kbd> large numbers · <kbd>Space</kbd> starts timer · <kbd>Enter</kbd> next step (in free play choose the round type; outside text fields). Latin input becomes Greek only in Greek rounds.")}</p>
+          <p>${tr("<kbd>F</kbd> φωνήεν · <kbd>S</kbd> σύμφωνο · <kbd>0</kbd>–<kbd>4</kbd> μεγάλοι αριθμοί · <kbd>Space</kbd> έναρξη χρόνου · <kbd>Enter</kbd> επόμενο βήμα (σε ελεύθερο παιχνίδι επιλέξτε είδος γύρου· εκτός πεδίων κειμένου). Στους ελληνικούς γύρους μετατρέπονται τα αντίστοιχα λατινικά πλήκτρα σε ελληνικά γράμματα. Το Q δεν αντιστοιχεί σε ελληνικό γράμμα.",
+            "<kbd>F</kbd> vowel · <kbd>S</kbd> consonant · <kbd>0</kbd>–<kbd>4</kbd> large numbers · <kbd>Space</kbd> starts timer · <kbd>Enter</kbd> next step (in free play choose the round type; outside text fields). In Greek rounds, Latin keys with Greek-letter equivalents are converted. Q has no Greek-letter equivalent.")}</p>
           <div class="actions"><button class="primary" data-action="close-modal" data-autofocus>${tr("Κλείσιμο", "Close")}</button></div>
         </div>
       </div>`;

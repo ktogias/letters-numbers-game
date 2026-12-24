@@ -29,6 +29,9 @@ x-project-knowledge:
 3. The presenter can undo the last round and correct a score by ±1. Undo
    reverses that round’s recorded learned-word additions or removals, if
    available; it does not guess about older rounds without that metadata.
+   Undo replays the undone round's type. If a later unscored round is open,
+   confirmation explicitly warns that its draw, answers and timer are discarded;
+   cancelling preserves the current round.
    A score never drops below zero through correction or undo.
 4. Each team may get a head start ("αβάντζ", starting points) for a match or
    for all its bracket matches; it is shown next to the team name and is not

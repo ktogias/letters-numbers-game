@@ -36,8 +36,8 @@ x-project-knowledge:
 5. Operator controls: F vowel, S consonant, 0–4 large numbers, Space start
    timer, Enter score/reveal or advance a fixed-format match (in free play
    explicitly choose the next round type); on-screen tiles and keypads to type answers without
-   a physical keyboard; Greek mode maps Latin keys to Greek, and English
-   mode takes Latin letters. Interface labels, help, settings and verdicts
+   a physical keyboard; Greek mode maps Latin keys with Greek-letter equivalents
+   (Q has no equivalent and remains invalid), and English mode takes Latin letters. Interface labels, help, settings and verdicts
    follow the selected UI language; active letter rounds retain their own
    alphabet and word policy. Help shows the active round’s frozen rules for
    its type, with the other type showing the next settings.

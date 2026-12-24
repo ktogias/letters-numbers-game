@@ -108,7 +108,7 @@ for rehearsal, team organisation and scoring. Background research remains in
 | `Enter` | score and reveal / next round in fixed-format matches; choose the next type in free play. Works when no input field has focus: click outside the field or use the on-screen button |
 
 In Greek word fields a Latin keyboard is mapped to Greek letters (A→Α, F→Φ,
-V→Ω…). Use Latin letters in English mode or select the on-screen tiles.
+V→Ω…). Q has no Greek-letter equivalent and remains invalid in Greek word fields. Use Latin letters in English mode or select the on-screen tiles.
 
 ## For maintainers
 

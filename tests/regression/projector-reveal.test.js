@@ -158,6 +158,10 @@ function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.
     key(key) { handlers.keydown({ key, target: { tagName: "BODY" }, preventDefault() {} }); },
     document: globals.document,
     state: () => JSON.parse(storage.value),
+    enterAnswer(team, value) {
+      handlers.input({ target: { dataset: { answer: String(team) }, value, selectionStart: value.length,
+        setSelectionRange() {} } });
+    },
     submit(id, values) {
       handlers.submit({ target: { id, values }, preventDefault() {} });
     },
@@ -1227,4 +1231,80 @@ test("rapid resize events schedule one bracket fit per animation frame", () => {
   game.resize();
   game.flushFrames();
   assert.equal(game.bracketFitCount(), initial + 2, "subsequent resize fits again");
+});
+
+test("keypad buttons and large-number choices have distinct contextual names", () => {
+  const match = tournament.createMatch(["A & B", "C"], "free");
+  for (const language of ["en", "el"]) {
+    const settings = { language, letterCount: 6, numberCount: 4 };
+    const game = setupBrowser({ view: "match", match, settings,
+      round: { type: "letters", phase: "answers", settings, tiles: [...(language === "en" ? "ABCDEF" : "ΑΒΓΔΕΖ")],
+        answers: ["", ""], overrides: [null, null] } });
+    const first = language === "en" ? "A" : "Α";
+    assert.match(game.app.innerHTML, new RegExp('data-text="' + first + '" aria-label="' + first + ': A &amp; B"'));
+    assert.match(game.app.innerHTML, new RegExp('data-text="' + first + '" aria-label="' + first + ': C"'));
+    assert.match(game.app.innerHTML, new RegExp('data-action="backspace" data-team="0" aria-label="' + (language === "en" ? "Delete" : "Σβήσιμο") + ': A &amp; B"'));
+    const numberGame = setupBrowser({ view: "match", match, settings,
+      round: { type: "numbers", phase: "answers", settings, numbers: [1, 2, 3, 4], target: 20,
+        answers: ["", ""] } });
+    assert.match(numberGame.app.innerHTML, /data-text=" 1 " aria-label="1: A &amp; B"/);
+    assert.match(numberGame.app.innerHTML, /data-text=" × " aria-label="×: C"/);
+    assert.match(numberGame.app.innerHTML, new RegExp('aria-label="' + (language === "en" ? "New step" : "Νέο βήμα") + ': C"'));
+    const choose = setupBrowser({ view: "match", match, settings,
+      round: { type: "numbers", phase: "choose", numbers: [], target: null, answers: ["", ""] } });
+    assert.match(choose.app.innerHTML, new RegExp('data-count="1" aria-label="1 ' + (language === "en" ? "large number" : "μεγάλος αριθμός") + '"'));
+    assert.match(choose.app.innerHTML, new RegExp('data-count="4" aria-label="4 ' + (language === "en" ? "large numbers" : "μεγάλοι αριθμοί") + '"'));
+  }
+});
+
+test("an empty saved custom title restores the current language default", () => {
+  for (const [language, defaultTitle] of [["el", "Γράμματα & Αριθμοί"], ["en", "Letters & Numbers"]]) {
+    for (const title of ["", "  ", "\t"]) {
+      const game = setupBrowser({ view: "home", settings: { language, title, titleIsCustom: true } });
+      assert.equal(game.document.title, defaultTitle);
+      game.click("open-settings");
+      assert.match(game.app.innerHTML, new RegExp('id="title"[^>]*value="' + defaultTitle.replace("&", "&amp;") + '"'));
+    }
+    const custom = setupBrowser({ view: "home", settings: { language, title: "School Game", titleIsCustom: true } });
+    assert.equal(custom.document.title, "School Game");
+  }
+});
+
+test("Greek keyboard mapping keeps unsupported Q invalid, without silently changing the answer", () => {
+  const match = tournament.createMatch(["A", "B"], "free");
+  const settings = { language: "el", letterCount: 6 };
+  const game = setupBrowser({ view: "match", match, settings,
+    round: { type: "letters", phase: "answers", settings, tiles: [..."ΠΑΤΡΕΜ"],
+      answers: ["", ""], overrides: [null, null], recorded: false } });
+  game.enterAnswer(0, "QEPA");
+  assert.equal(game.state().round.answers[0], "QΕΠΑ");
+  game.click("check");
+  assert.equal(game.state().round.results[0].status, "not-greek");
+  game.click("open-help");
+  assert.match(game.app.innerHTML, /Q δεν αντιστοιχεί σε ελληνικό γράμμα/);
+});
+
+test("undo warns before discarding a later unscored round and cancellation preserves it", () => {
+  for (const language of ["en", "el"]) {
+    const match = tournament.recordRound(tournament.createMatch(["A", "B"], "free"),
+      { type: "numbers", points: [10, 5] });
+    const settings = { language, letterCount: 6 };
+    const round = { type: "letters", phase: "answers", settings, tiles: [...(language === "en" ? "ABCDEF" : "ΑΒΓΔΕΖ")],
+      answers: ["ABC", ""], overrides: [null, null], recorded: false };
+    const initial = { view: "match", match, settings, round };
+    const warning = language === "en" ? /current unscored round.*discarded/ : /τρέχων μη βαθμολογημένος γύρος.*θα χαθεί/;
+    const questions = [];
+    const cancelled = setupBrowser(initial, { confirm: question => { questions.push(question); return false; } });
+    const before = cancelled.state();
+    cancelled.click("undo");
+    assert.equal(questions.length, 1);
+    assert.match(questions[0], warning);
+    assert.deepEqual(cancelled.state(), before);
+    const accepted = setupBrowser(initial, { confirm: question => { assert.match(question, warning); return true; } });
+    accepted.click("undo");
+    assert.deepEqual(accepted.state().match.scores, [0, 0]);
+    assert.equal(accepted.state().match.history.length, 0);
+    assert.equal(accepted.state().round.type, "numbers", "replay undone type in free play");
+    assert.equal(accepted.state().round.phase, "choose");
+  }
 });
