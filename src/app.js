@@ -896,10 +896,11 @@
     const next = match.slots[0] === match.winner ? match.slots[1] : match.slots[0];
     const cleared = T.dependentResults(b, r, m).length;
     const ref = state.matchRef;
-    const dropsMatch = Boolean(state.match && ref && ref.round > r && ref.match === m >> (ref.round - r));
+    const dropsMatch = Boolean(state.match && ref && ref.round > r && ref.match === (m >> (ref.round - r)));
     const question = tr(`Να οριστεί νικητής η ομάδα «${b.teams[next]}» αντί για την ομάδα «${b.teams[match.winner]}»;`,
       `Set “${b.teams[next]}” as the winner instead of “${b.teams[match.winner]}”?`) +
-      (cleared ? tr(` Θα διαγραφούν και ${cleared} επόμενα αποτελέσματα που εξαρτώνται από αυτό.`,
+      (cleared ? tr(cleared === 1 ? " Θα διαγραφεί και 1 επόμενο αποτέλεσμα που εξαρτάται από αυτό."
+        : ` Θα διαγραφούν και ${cleared} επόμενα αποτελέσματα που εξαρτώνται από αυτό.`,
         ` This also clears ${cleared} later result(s) that depend on it.`) : "") +
       (dropsMatch ? tr(" Ο ενεργός αγώνας εξαρτάται από αυτό και θα χαθεί μαζί με το σκορ του.",
         " The active match depends on it and will be lost with its score.") : "");
@@ -1125,7 +1126,7 @@
                 const correct = cls === "loser"
                   ? `<button class="correct-winner" data-action="correct-winner" data-round="${r}" data-match="${m}" title="${tr("Διόρθωση νικητή", "Correct winner")}" aria-label="${tr("Διόρθωση: νικητής είναι", "Correct: the winner is")} ${esc(b.teams[slot])}">⇄</button>`
                   : "";
-                return `<div class="bracket-team ${cls}"><span class="bracket-name">${esc(b.teams[slot])}</span>${correct}</div>`;
+                return `<div class="bracket-team ${cls}"><span class="bracket-name">${esc(b.teams[slot])}${cls === "winner" ? ` <span class="visually-hidden">(${tr("νικητής", "winner")})</span>` : ""}</span>${correct}</div>`;
               })
               .join("");
             const active = state.match && state.matchRef?.round === r && state.matchRef.match === m;

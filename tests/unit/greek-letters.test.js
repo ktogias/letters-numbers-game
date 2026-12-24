@@ -292,7 +292,7 @@ test("marked forms cannot bypass classroom policy via common, learned or name-on
 
 test("homographs of school words need a teacher ruling instead of an unappealable block", () => {
   const dictionary = { has: () => true };
-  for (const word of ["ΜΑΛΑΚΙΑ", "ΜΑΛΑΚΙΩΝ", "ΚΑΡΙΟΛΑ", "ΚΑΥΛΟΣ"]) {
+  for (const word of ["ΜΑΛΑΚΙΑ", "ΜΑΛΑΚΙΩΝ", "ΚΑΡΙΟΛΑ", "ΚΑΥΛΟΣ", "ΚΩΛΟ", "ΚΩΛΟΥ", "ΚΩΛΩΝ"]) {
     assert.equal(letters.checkWord(word, [...word], dictionary).status, "classroom-review", word);
   }
 });

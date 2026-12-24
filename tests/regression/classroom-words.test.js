@@ -16,12 +16,14 @@ const STEMS = {
     [/^ΚΑΥΛ/, ""], [/^ΚΛΑΝ/, ""], [/^ΧΕ[ΖΣ]/, ""], [/^ΞΕΚΩΛ/, ""], [/^ΞΕΣΚΑΤ[ΙΩ]/, ""],
     [/^ΣΚΑΤ[ΑΕΙΟΩ]/, ""], [/^ΠΟΥΣΤ/, ""], [/^ΠΟΥΤΑΝ/, ""], [/^ΠΟΡΔ(?!ΑΛ)/, ""], [/^ΠΟΡΝ/, ""],
     [/^ΜΟΥΝ(?!ΟΥΧ|Τ|$)/, ""], [/^ΜΑΛΑΚΙ/, "ΜΑΛΑΚΙΟ ΜΑΛΑΚΙΟΝ ΜΑΛΑΚΙΟΥ"], [/^ΓΥΦΤ/, ""], [/^ΝΕΓΡ/, ""],
+    [/^ΠΕΟΛΕΙ[ΧΞ]/, ""], [/^ΠΛΑΚΟΜΟΥΝ/, ""], [/^ΜΠΙΝΕ/, ""], [/^ΠΑΙΔΕΡΑΣΤ/, ""], [/^ΣΟΔΟΜΙ/, ""], [/^ΚΡΕΤΙΝ(?!ΙΣΜ)/, ""], [/^ΝΤΑΒΑΤΖ/, ""],
   ],
   en: [
     [/FUCK|BULLSHIT|^SHIT|CUNT|^WHOR(?!L)|^SLUT|^TWAT|^WANK/, ""], [/^BITCH/, ""],
     [/^(KIKE|SPIC|GOOK|WETBACK|WOG|YID|DAGO|COOLIE|DARKIE)S?$/, ""],
     [/^(PORN|PENIS|VAGIN|FART|TURD|DILDO)/, "FARTHER FARTHEST FARTHING FARTHINGS TURDUCKEN TURDUCKENS"], [/^RAP(E|ED|ER|ERS|ES|ING|IST|ISTS)$/, ""],
     [/^PISS/, ""], [/^FAG/, ""],
+    [/^(QUEER|GYPPE|STUPIDS?$|SPASTIC|EJACULAT|PROSTITUT|BROTHEL|EROTIC|PHALL|GENITAL|SMUT|FRIGG)/, ""],
   ],
 };
 

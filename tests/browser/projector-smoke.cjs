@@ -17,7 +17,7 @@ const browser = spawn(process.env.LNG_CHROME_BIN || "google-chrome", [
   "--user-data-dir=" + profile,
   ...(process.env.LNG_CHROME_NO_SANDBOX === "1" ? ["--no-sandbox"] : []),
   "about:blank",
-], { stdio: "ignore" });
+], { stdio: "ignore", detached: true });
 let ws, id = 0, expectedDialog = false, launchError;
 const pending = new Map(), exceptions = [], requests = [];
 browser.on("error", (e) => { launchError = e; });
@@ -305,6 +305,16 @@ async function main() {
   console.log("PASS no page HTTP(S) requests or uncaught exceptions");
 }
 
+/** Signal the browser's own process group; false once no process is left in it. */
+function signalGroup(signal) {
+  try { return Boolean(browser.pid) && process.kill(-browser.pid, signal); }
+  catch (err) { if (err.code === "ESRCH") return false; throw err; }
+}
+// The group no longer receives the terminal's signals, so pass them on.
+for (const [signal, code] of [["SIGINT", 130], ["SIGTERM", 143]]) {
+  process.once(signal, () => { signalGroup("SIGKILL"); process.exit(code); });
+}
+
 main().catch((err) => { console.error(err); process.exitCode = 1; }).finally(async () => {
   for (const entry of pending.values()) { clearTimeout(entry.timeout); entry.reject(Error("Closing browser")); }
   pending.clear();
@@ -313,11 +323,11 @@ main().catch((err) => { console.error(err); process.exitCode = 1; }).finally(asy
     const exited = once(browser, "exit").catch(() => {});
     browser.kill("SIGTERM");
     await Promise.race([exited, sleep(2000)]);
-    if (browser.exitCode === null && browser.signalCode === null) browser.kill("SIGKILL");
-    await Promise.race([exited, sleep(1000)]);
   }
-  // Chromium child processes may finish writing profile entries shortly after
-  // the parent exits. Retry only transient filesystem errors, with a bounded
-  // cleanup interval; a real persistent cleanup failure still fails CI.
+  // Orphaned Chromium children can outlive the parent and keep writing profile
+  // entries. Stop the whole group this test started and wait until it is empty.
+  for (let i = 0; i < 50 && signalGroup("SIGKILL"); i += 1) await sleep(100);
+  // Retry only transient filesystem errors, with a bounded cleanup interval; a
+  // real persistent cleanup failure still fails CI.
   fs.rmSync(profile, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
 });

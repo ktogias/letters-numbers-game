@@ -283,7 +283,7 @@ Recommendations for the host's rule sheet:
 - **Dispute protocol, adapted from Greek Scrabble.** For the shipped offline game use the bundled dictionary or prepare a reference copy before the event; a live Internet lookup is not required.
   1. The laptop list is the first and default arbiter.
   2. If a team believes a rejected word is valid, it says "ένσταση" immediately.
-  3. One adult judge (the έφορος) checks the online Τριανταφυλλίδη dictionary at greek-language.gr within about 30 s. If the word or its lemma is there and the form is regular, it is accepted.
+  3. One adult judge (the έφορος) checks the reference copy prepared before the event (or, where Internet access exists, the online Τριανταφυλλίδη dictionary at greek-language.gr) within about 30 s. If the word or its lemma is there and the form is regular, it is accepted.
   4. The judge's decision is final. Add the word to an "accepted additions" list so the same decision is applied consistently later in the tournament.
 - **Display.** Never show a blocklisted (vulgar) word as the computer's best word. Decide in advance whether a child who plays such a word, which is valid in the dictionary, gets points. Suggestion: yes, quietly, with no on-screen display.
 

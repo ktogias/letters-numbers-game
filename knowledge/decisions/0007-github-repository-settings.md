@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: GitHub repository settings
-description: Records the observed GitHub setup and the planned protection of main. The public personal-account repository is empty and has no active ruleset as of 2026-12-01. Strict candidate checks compensate for the unavailable merge queue once protection is activated.
+description: Records the observed GitHub setup and the protection of main. The main ruleset is active as of 2026-12-24. Strict candidate checks compensate for the merge queue that a personal-account repository cannot use.
 status: draft
 generated:
   by: claude/claude-opus-5-5

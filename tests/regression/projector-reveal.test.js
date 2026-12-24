@@ -927,6 +927,7 @@ test("a wrong bracket winner can be corrected after confirmation and survives re
   const options = { storage, confirm: (text) => { questions.push(text); return answer; } };
   const game = setupBrowser(null, options);
   assert.equal((game.app.innerHTML.match(/data-action="correct-winner"/g) || []).length, 3);
+  assert.equal((game.app.innerHTML.match(/visually-hidden">\(νικητής\)/g) || []).length, 3);
   game.click("correct-winner", { round: "0", match: "0" });
   assert.match(questions[0], /«Β».*«Α»/);
   assert.match(questions[0], /1 /);
