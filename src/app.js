@@ -1581,15 +1581,15 @@
           <div class="field"><label for="title">${tr("Τίτλος", "Title")}</label><input id="title" name="title" data-autofocus value="${esc(s.title)}" maxlength="60"></div>
           <div class="settings-fields">
           <div class="field"><label for="language">${tr("Γλώσσα / Language", "Language / Γλώσσα")}</label>
-            <select id="language" name="language"><option value="el" ${s.language === "el" ? "selected" : ""}>Ελληνικά</option>
+            <select id="language" name="language" aria-describedby="language-help"><option value="el" ${s.language === "el" ? "selected" : ""}>Ελληνικά</option>
               <option value="en" ${s.language === "en" ? "selected" : ""}>English</option></select>
-            <small>${tr("Η γλώσσα του γύρου αλλάζει από τον επόμενο γύρο.", "The next round uses the new game language.")}</small></div>
+            <small id="language-help">${tr("Η γλώσσα του γύρου αλλάζει από τον επόμενο γύρο.", "The next round uses the new game language.")}</small></div>
           <div class="field"><label for="allowProperNames">${tr("Να επιτρέπονται κύρια ονόματα", "Allow proper names")}</label>
-            <input type="checkbox" id="allowProperNames" name="allowProperNames" ${s.allowProperNames ? "checked" : ""}>
-            <small>${tr("Πρόσωπα, πόλεις, βουνά, χώρες κ.λπ.", "People, cities, mountains, countries and other names.")}</small></div>
+            <input type="checkbox" id="allowProperNames" name="allowProperNames" aria-describedby="allowProperNames-help" ${s.allowProperNames ? "checked" : ""}>
+            <small id="allowProperNames-help">${tr("Πρόσωπα, πόλεις, βουνά, χώρες κ.λπ.", "People, cities, mountains, countries and other names.")}</small></div>
           <div class="field"><label for="classroomFilter">${tr("Φίλτρο σχολικής καταλληλότητας", "Classroom word filter")}</label>
-            <input type="checkbox" id="classroomFilter" name="classroomFilter" ${s.classroomFilter ? "checked" : ""}>
-            <small>${tr("Αποκλεισμός γνωστών ακατάλληλων λέξεων· κρίση εκπαιδευτικού για αμφίσημες.", "Blocks known unsuitable forms; ambiguous ones need a teacher ruling.")}</small></div>
+            <input type="checkbox" id="classroomFilter" name="classroomFilter" aria-describedby="classroomFilter-help" ${s.classroomFilter ? "checked" : ""}>
+            <small id="classroomFilter-help">${tr("Αποκλεισμός γνωστών ακατάλληλων λέξεων· κρίση εκπαιδευτικού για αμφίσημες.", "Blocks known unsuitable forms; ambiguous ones need a teacher ruling.")}</small></div>
           ${num("letterCount", tr("Γράμματα ανά γύρο", "Letters per round"), s.letterCount)}
           ${num("minVowels", tr("Ελάχιστα φωνήεντα", "Minimum vowels"), s.minVowels)}
           ${num("minConsonants", tr("Ελάχιστα σύμφωνα", "Minimum consonants"), s.minConsonants)}
@@ -1808,7 +1808,15 @@
     }
   });
 
-  window.addEventListener?.("resize", fitBracketNames);
+  let bracketFitPending = false;
+  window.addEventListener?.("resize", () => {
+    if (bracketFitPending || state.view !== "bracket") return;
+    bracketFitPending = true;
+    window.requestAnimationFrame(() => {
+      bracketFitPending = false;
+      if (state.view === "bracket") fitBracketNames();
+    });
+  });
 
   app.addEventListener("submit", (event) => {
     event.preventDefault();

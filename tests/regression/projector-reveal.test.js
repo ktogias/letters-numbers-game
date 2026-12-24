@@ -95,9 +95,15 @@ test("the offline reveal scores answers and filters suggestions on new and resto
 function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.stringify(initial) },
     dictionaryUpdate = {}, drawFailure = false } = {}) {
   const handlers = {};
+  const frames = [];
+  let bracketFitCount = 0;
   const app = {
     innerHTML: "",
     querySelector: () => null,
+    querySelectorAll(selector) {
+      if (selector === ".bracket-large .bracket-name") bracketFitCount += 1;
+      return [];
+    },
     addEventListener(name, handler) { handlers[name] = handler; },
   };
   const notice = { textContent: "", hidden: true };
@@ -120,6 +126,8 @@ function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.
       },
     },
     confirm,
+    addEventListener(name, handler) { handlers[name] = handler; },
+    requestAnimationFrame(callback) { frames.push(callback); },
     setTimeout(callback) { callbacks.push(callback); },
     FormData: class {
       constructor(form) { this.values = form.values; }
@@ -143,6 +151,9 @@ function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.
     app,
     notice,
     settingsStatus, setupStatus, drawStatus,
+    resize() { handlers.resize(); },
+    bracketFitCount: () => bracketFitCount,
+    flushFrames() { while (frames.length) frames.shift()(); },
     flushCallbacks() { while (callbacks.length) callbacks.shift()(); },
     key(key) { handlers.keydown({ key, target: { tagName: "BODY" }, preventDefault() {} }); },
     document: globals.document,
@@ -1181,7 +1192,7 @@ test("ruling buttons identify the team in their accessible names and numeric hel
   game.click("override", { team: "0", value: "accept" });
   assert.match(game.app.innerHTML, /aria-pressed="true" aria-label="Accept and remember: Alpha &amp; Beta"/);
   game.click("open-settings");
-  for (const name of ["numberCount", "maxOperations"]) {
+  for (const name of ["numberCount", "maxOperations", "language", "allowProperNames", "classroomFilter"]) {
     assert.match(game.app.innerHTML, new RegExp('id="' + name + '"[^>]*aria-describedby="' + name + '-help"'));
     assert.match(game.app.innerHTML, new RegExp('<small id="' + name + '-help">'));
   }
@@ -1204,4 +1215,16 @@ test("legacy finished letter draws inherit feasible minima before Help and a sec
     reloaded.click("open-help");
     assert.match(reloaded.app.innerHTML, /τουλάχιστον 3 φωνήεντα και 4 σύμφωνα/);
   }
+});
+
+test("rapid resize events schedule one bracket fit per animation frame", () => {
+  const game = setupBrowser({ view: "bracket", bracket: tournament.createBracket(Array.from({ length: 16 }, (_, i) => "Team " + i)) });
+  const initial = game.bracketFitCount();
+  for (let i = 0; i < 10; i += 1) game.resize();
+  assert.equal(game.bracketFitCount(), initial, "no immediate repeated layout");
+  game.flushFrames();
+  assert.equal(game.bracketFitCount(), initial + 1);
+  game.resize();
+  game.flushFrames();
+  assert.equal(game.bracketFitCount(), initial + 2, "subsequent resize fits again");
 });
