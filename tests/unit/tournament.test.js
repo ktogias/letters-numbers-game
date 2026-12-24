@@ -155,3 +155,7 @@ test("a decided match changes winner only through correction", () => {
   assert.throws(() => T.setWinner(b, 0, 0, 1));
   assert.equal(T.correctWinner(b, 0, 0).rounds[0][0].winner, 1);
 });
+
+test("an unknown or inherited format name falls back to the standard format", () => {
+  for (const id of ["unknown", "toString", "__proto__", undefined]) assert.equal(T.formatById(id), T.FORMATS.standard);
+});

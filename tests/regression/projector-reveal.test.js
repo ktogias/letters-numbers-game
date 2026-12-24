@@ -927,7 +927,7 @@ test("a wrong bracket winner can be corrected after confirmation and survives re
   const options = { storage, confirm: (text) => { questions.push(text); return answer; } };
   const game = setupBrowser(null, options);
   assert.equal((game.app.innerHTML.match(/data-action="correct-winner"/g) || []).length, 3);
-  assert.equal((game.app.innerHTML.match(/visually-hidden">\(νικητής\)/g) || []).length, 3);
+  assert.equal((game.app.innerHTML.match(/screen-reader-only">\(νικητής\)/g) || []).length, 3);
   game.click("correct-winner", { round: "0", match: "0" });
   assert.match(questions[0], /«Β».*«Α»/);
   assert.match(questions[0], /1 /);
@@ -999,5 +999,5 @@ test("ruling buttons, keypads and pending bracket slots expose their state and c
   assert.match(game.app.innerHTML, /data-value="reject" aria-pressed="true"/);
   assert.match(game.app.innerHTML, /data-value="accept-classroom" aria-pressed="false"/);
   const bracket = setupBrowser({ view: "bracket", bracket: tournament.createBracket(["Α", "Β", "Γ", "Δ"]) });
-  assert.match(bracket.app.innerHTML, /pending"><span aria-hidden="true">—<\/span><span class="visually-hidden">Εκκρεμεί ομάδα/);
+  assert.match(bracket.app.innerHTML, /pending"><span aria-hidden="true">—<\/span><span class="screen-reader-only">Εκκρεμεί ομάδα/);
 });

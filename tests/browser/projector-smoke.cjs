@@ -182,8 +182,13 @@ async function main() {
   assert.deepEqual((await read()).match.scores,[18,0]);
   console.log("PASS actual offline 45s letters, reload, frozen language and scoring");
   await click('[data-action="next-numbers"]');
+  assert.deepEqual(await evaluate('(({backgroundColor,boxShadow})=>[backgroundColor,boxShadow])(getComputedStyle(document.querySelector(".tile.number.empty")))'),
+    ["rgba(0, 0, 0, 0)", "none"], "undrawn number slots look empty");
   await click('[data-action="large"][data-count="2"]');
   await until(async () => (await read()).round.phase === "ready", "numbers draw");
+  const drawn = (await read()).round;
+  assert.equal(await evaluate('document.querySelector("#answer-status").textContent'),
+    `Αριθμοί: ${drawn.numbers.join(", ")}. Στόχος: ${drawn.target}`);
   const numberStarted = Date.now();
   await click('[data-action="start-timer"]', true);
   state = await read();
@@ -246,6 +251,8 @@ async function main() {
   assert.deepEqual((await read()).bracket, corrected);
   assert.equal(await evaluate('document.querySelector("#save-notice").hidden'), true);
   assertFit(await geometry(), "16-team corrected bracket");
+  assert.equal(await evaluate('getComputedStyle(document.querySelector(".bracket-team.loser .bracket-name")).opacity'), "1");
+  assert.equal(await evaluate('document.querySelector("main.bracket h2").textContent'), "Bracket");
   console.log("PASS bracket winner correction, dependent results cleared, reload");
   await seed({ view: "match", match, settings: { language: "en", sound: false },
     round: { type: "letters", phase: "answers", settings: { language: "en", letterCount: 9 },

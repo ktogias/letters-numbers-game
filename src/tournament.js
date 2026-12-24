@@ -40,7 +40,7 @@
   }
 
   function formatById(id) {
-    return FORMATS[id] || FORMATS.standard;
+    return Object.hasOwn(FORMATS, id) ? FORMATS[id] : FORMATS.standard;
   }
 
   // ---------------------------------------------------------------------

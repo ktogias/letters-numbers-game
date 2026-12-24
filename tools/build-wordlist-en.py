@@ -34,6 +34,8 @@ ABBREVIATION_ONLY = frozenset("""
     qty resp rpm tsp tbsp univ vs wk yr yrs
 """.split())
 
+HUNSPELL_VERSION = "1.7.6"
+
 # The source lists lowercase Roman numerals. Keep only the reviewed forms that
 # are also words: "div", "mi", "mix" and the Greek letter "xi".
 ROMAN_NUMERAL = re.compile(r"m{0,3}(cm|cd|d?c{0,3})(xc|xl|l?x{0,3})(ix|iv|v?i{0,3})")
@@ -90,10 +92,13 @@ def build(dic: Path, aff: Path):
     words, excluded = set(), set()
     for line in dic.read_text(encoding="utf-8").splitlines()[1:]:
         word, _, flags = line.partition("/")
-        if not re.fullmatch(r"[a-z]+", word) or "c" in flags:
+        if not re.fullmatch(r"[a-z]+", word) or "c" in flags:  # c is ONLYINCOMPOUND
             continue
         target = excluded if "!" in flags else words
         target.update(expansions(word, flags))
+    version = subprocess.run(["hunspell", "-v"], text=True, capture_output=True, check=True).stdout
+    if f"Hunspell {HUNSPELL_VERSION})" not in version:
+        raise ValueError(f"Hunspell {HUNSPELL_VERSION} is required, found: {version.splitlines()[0]}")
     candidates = sorted(w for w in words - excluded - ABBREVIATION_ONLY if re.fullmatch(r"[a-z]{2,10}", w)
                         and (w in NUMERAL_WORDS or not ROMAN_NUMERAL.fullmatch(w)))
     check = subprocess.run(

@@ -66,7 +66,7 @@ Stage formats in which one child or team performs while everyone else waits are 
 - **Team composition**: teachers should form heterogeneous teams (each with a stronger speller or calculator and a quieter child) rather than letting friends self-select. Self-selection produces "star" teams and leaves some children out.
 - **Ways to involve the audience** (details in §3 and §5):
   - Printed play-along sheet ("Φύλλο Παίκτη Κοινού") with boxes for the 9 letters and the 6 numbers plus target, one row per round.
-  - **Audience joker**, used only after the stage boards are locked: "Who in the audience found a longer word or an exact solution?" A runner checks the paper, and if it is valid the child's house or class gets a bonus point, or the child at least gets applause and a small treat.
+  - **Audience joker**, used only after the stage boards are locked: "Who in the audience found a longer word or an exact solution?" A runner checks the paper, and a valid answer earns applause only. It never changes a score.
   - **Children vs parents finale**: the champions play a team of parents or teachers.
   - Seat audience children by house or class, with their teacher among them.
 - **Fair treatment of children who struggle**: on stage only team totals count, and the board is read by the team's εκπρόσωπος (a role the child agreed to beforehand). No individual child ever has to give an answer alone.
@@ -92,7 +92,7 @@ Two desks allow only one match at a time. Once opening (about 5 min), awards (ab
 
 **3.1 Unit time budget (my estimates for children aged 9–12 in a noisy hall)**
 
-The schedules in this section assume a 60 s numbers clock. The app presets use 90 s: set 60 s explicitly, or add 30 s for each numbers game.
+The schedules in this section assume a 60 s numbers clock. The app presets use 90 s: set 60 s explicitly, or add 30 s for each numbers game. The Γ΄ and Δ΄ presets also use a 90 s letters clock: add 30–45 s for each letters game.
 
 | Unit | Estimate | Breakdown |
 |---|---|---|
@@ -165,7 +165,7 @@ Variant: drop the all-stars final and have each relay squad play 1L + 1N (6 roun
 Strengths: up to all 50–75 children on stage, no age unfairness, the audience splits into two cheering halves, and the score builds suspense until the last round. Weaknesses: each child is on stage only about 3–4 min, swaps need a disciplined stage manager and a queue at the side, and there is no class-pride element.
 
 **3.5 Format C: 4-team knockout, the current practice made fairer**
-Semi-final 1 (2L+2N, about 13 min), change about 2 min, semi-final 2 (about 13 min), audience round about 4 min, final (3L+2N, about 15 min), plus opening 5, awards 6 and buffer about 2. This is very tight, so cut the final to 2L+2N if needed.
+Semi-final 1 (2L+2N, about 13 min), change about 2 min, semi-final 2 (about 13 min), audience round about 4 min, final (3L+2N, about 15 min; the app's final format is 4L+2N, so allow about 3 min more or choose the standard 2L+1N format), plus opening 5, awards 6 and buffer about 2. This is very tight, so cut the final to 2L+2N if needed.
 - *2 classes*: 2 qualified teams per class. To avoid an automatic Στ΄ advantage, either form mixed teams (2 Ε΄ + 2 Στ΄, UKMT style) or make the semis same-grade (Ε΄ vs Ε΄, Στ΄ vs Στ΄) and run the cross-grade final with a handicap. The second option is close to Format A.
 - *3 classes*: 4 slots for 3 classes do not divide evenly (one team per class plus a "best runner-up" wildcard). That is unfair and hard to explain to children, so prefer Format A or B.
 
@@ -237,7 +237,7 @@ At 15–25 m, text needs a character height of roughly 85–145 mm to be legible
 - **AVIXA (DISCAS)**: viewing ratio = farthest viewer distance ÷ image height. It is used to work out the minimum image height. — [AVIXA DISCAS](https://www.avixa.org/standards/discas-calculators/discas/both)
 - AVIXA standard V202 separates viewer tasks. "Basic Decision Making" is comparable to the "Detailed Viewing" group of the older "4-6-8 rule". — [Texas Instruments DLP note (PDF)](https://www.tij.co.jp/jp/lit/pdf/dlpy006). The 4-6-8 rule says the farthest viewer should be at most 4, 6 or 8 image heights away for inspection, detailed and general viewing respectively. These numeric values come from general AV practice; I did not re-verify them in the TI text.
 - "1/4 rule": a classroom display that shows small text should be at least ¼ as tall as the distance to the farthest viewer. The source calls this "a rule of thumb". — Search-result snippet attributed to [Commercial Integrator](https://www.commercialintegrator.com/?p=61741) (attribution not verified by opening the page).
-- **Extron**: "providing a text height of 1 inch (25 mm) for every 15 feet (4.5 m) of the maximum viewing distance will ensure legibility". Legibility can be calculated in arc minutes = 60 × arctan(text height / viewing distance). — [Extron: Font Size and Legibility for Videowall Content](https://azwebdev.extron.com/article/videowallfontsize) (seen via search snippet; the page returned 403 when fetched)
+- **Extron**: "providing a text height of 1 inch (25 mm) for every 15 feet (4.5 m) of the maximum viewing distance will ensure legibility". Legibility can be calculated in arc minutes = 60 × arctan(text height / viewing distance), with the arctangent in degrees. — [Extron: Font Size and Legibility for Videowall Content](https://azwebdev.extron.com/article/videowallfontsize) (seen via search snippet; the page returned 403 when fetched)
 - Classroom readability: character height "preferably about 20 arc minutes". — [Readability in Classrooms (academia.edu)](https://www.academia.edu/9257862/Readability_in_Classrooms)
 - **WCAG 2.x contrast**: SC 1.4.3 (AA) requires at least 4.5:1 for normal text and 3:1 for large text (18 pt, or 14 pt bold). SC 1.4.6 (AAA) requires 7:1 and 4.5:1. SC 1.4.1 says colour must not be the only way to convey information. — [W3C Understanding 1.4.3](https://www.w3.org/WAI/WCAG21/Understanding/contrast-minimum.html); [W3C Understanding 1.4.6](https://www.w3.org/WAI/WCAG21/Understanding/contrast-enhanced.html); [W3C Understanding 1.4.1](https://www.w3.org/WAI/WCAG21/Understanding/use-of-color.html) (standard references, not re-fetched this session)
 - Colour vision deficiency affects about 1 in 12 men and 1 in 200 women, most often red-green. — [Colour Blind Awareness](https://www.colourblindawareness.org/colour-blindness/) (standard reference, not re-fetched this session). In a hall with about 75 pupils plus parents, several colour-blind viewers are statistically likely.

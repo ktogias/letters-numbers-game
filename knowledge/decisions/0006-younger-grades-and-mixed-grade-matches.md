@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: Younger grades and mixed-grade matches
-description: Grades Γ΄ and Δ΄ may play with their own presets; matches stay same-grade where possible, then mixed-grade teams, and only as a last resort a younger team plays an older one with a head start calibrated in the class practice.
+description: Grades Γ΄ and Δ΄ may play with their own presets; matches stay same-grade where possible, then adjacent grades merge, then teams mix grades, and only as a last resort a younger team plays an older one with a head start calibrated in the class practice.
 status: draft
 generated:
   by: claude/claude-opus-5-5

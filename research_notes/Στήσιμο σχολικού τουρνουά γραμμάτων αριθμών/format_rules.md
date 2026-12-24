@@ -179,7 +179,7 @@ Countdown ran 9 rounds in 30 minutes (1982–2001), then 15 rounds in about 45 m
 
 ### Inferences
 - The ERT Greek match scores (64–114 points per player, with at most 8 per letters round and 6 per numbers round) cannot come from only three rounds. The Wikipedia line "two letters rounds and one numbers round per episode" most likely describes a **repeating block** (L-L-N, like France and Australia's sections), not the whole episode. This is an inference from the scores; no source states the number of rounds.
-- The documented UK and Australian formats end with a conundrum; the French format includes buzzer duels. The evidence does not establish a Greek end-of-match conundrum or tiebreak. The 9-round Countdown/L&N structure (24–30 min) is the shortest documented complete broadcast match.
+- The documented UK and Australian formats end with a conundrum; the French format includes buzzer duels. The evidence does not establish a Greek end-of-match conundrum or tiebreak. The 9-round Countdown/L&N structure (24–30 min) is a compact documented complete match; French episodes of 1972–1994 were shorter, at 20 min.
 
 ### Gaps
 - No source gives the ERT Greek episode length or total rounds per episode, or says whether a final anagram/buzzer round for contestants existed. The "επισκεπτήριο" was a home-viewer puzzle.

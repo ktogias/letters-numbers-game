@@ -60,7 +60,9 @@ This was the activation plan; the ruleset above now applies it.
 - Exercise an intentionally failing candidate and a corrected candidate.
   [Red PR candidate 70cd1e0](https://github.com/ktogias/letters-numbers-game/actions/runs/51605718081)
   on 2026-12-24 had a failed required fast check and skipped regression;
-  GitHub reported mergeStateStatus=BLOCKED. No merge was attempted. Check
+  GitHub reported mergeStateStatus=BLOCKED. No merge was attempted. The
+  [corrected candidate 80662a8](https://github.com/ktogias/letters-numbers-game/actions/runs/51651534326)
+  passed policy, fast and regression on the same day. Check
   that failure blocks integration and associate the passing checks with the
   latest merge candidate. Record the PR, commit and check URLs with the
   baseline review. [CODEOWNERS](../../.github/CODEOWNERS) identifies the

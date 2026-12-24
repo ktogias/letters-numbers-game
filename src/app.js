@@ -1006,9 +1006,20 @@
     const status = document.getElementById("answer-status");
     if (status && status !== app) {
       const results = !modal && state.view === "match" ? Array.from(app.querySelectorAll(".answer .verdict"))
-        .map((verdict, index) => teamNames()[index] + ": " + verdict.textContent).join(". ") : "";
+        .map((verdict, index) => teamNames()[index] + ": " + verdict.textContent).join(". ") || drawAnnouncement(state.round) : "";
       if (status.textContent !== results) status.textContent = results;
     }
+  }
+
+  /** Text for the shared status region after a tile or number draw. */
+  function drawAnnouncement(round) {
+    if (round?.type === T.LETTERS && round.phase === "pick" && round.tiles.length) {
+      return `${tr("Νέο γράμμα:", "New letter:")} ${round.tiles.at(-1)} (${round.tiles.length}/${roundSettings().letterCount})`;
+    }
+    if (round?.phase !== "ready") return "";
+    return round.type === T.LETTERS
+      ? `${tr("Γράμματα:", "Letters:")} ${round.tiles.join(", ")}`
+      : `${tr("Αριθμοί:", "Numbers:")} ${round.numbers.join(", ")}. ${tr("Στόχος:", "Target:")} ${round.target}`;
   }
 
   function titleHtml() {
@@ -1123,12 +1134,12 @@
             }
             const teamsHtml = match.slots
               .map((slot) => {
-                if (typeof slot !== "number") return `<div class="bracket-team pending"><span aria-hidden="true">—</span><span class="visually-hidden">${tr("Εκκρεμεί ομάδα", "Team pending")}</span></div>`;
+                if (typeof slot !== "number") return `<div class="bracket-team pending"><span aria-hidden="true">—</span><span class="screen-reader-only">${tr("Εκκρεμεί ομάδα", "Team pending")}</span></div>`;
                 const cls = match.winner === null ? "" : match.winner === slot ? "winner" : "loser";
                 const correct = cls === "loser"
                   ? `<button class="correct-winner" data-action="correct-winner" data-round="${r}" data-match="${m}" title="${tr("Διόρθωση νικητή", "Correct winner")}" aria-label="${tr("Διόρθωση: νικητής είναι", "Correct: the winner is")} ${esc(b.teams[slot])}">⇄</button>`
                   : "";
-                return `<div class="bracket-team ${cls}"><span class="bracket-name">${esc(b.teams[slot])}${cls === "winner" ? ` <span class="visually-hidden">(${tr("νικητής", "winner")})</span>` : ""}</span>${correct}</div>`;
+                return `<div class="bracket-team ${cls}"><span class="bracket-name">${esc(b.teams[slot])}${cls === "winner" ? ` <span class="screen-reader-only">(${tr("νικητής", "winner")})</span>` : ""}</span>${correct}</div>`;
               })
               .join("");
             const active = state.match && state.matchRef?.round === r && state.matchRef.match === m;
@@ -1147,7 +1158,7 @@
       : `<div class="message">${esc(activeTitle())} · ${tr("Ταμπλό · απομένουν περίπου", "Bracket · about")} ${T.remainingRounds(b)} ${tr("γύροι", "rounds remaining")}</div>`;
     return `
       <div class="stage-area bracket-stage ${champion !== null && b.rounds.length === 4 ? "bracket-stage--champion-large" : ""}">${banner}</div>
-      <div class="bracket ${b.rounds.length === 4 ? "bracket-large" : ""}">${columns}</div>
+      <main class="bracket ${b.rounds.length === 4 ? "bracket-large" : ""}"><h2 class="screen-reader-only">${tr("Ταμπλό", "Bracket")}</h2>${columns}</main>
       ${footerHtml()}`;
   }
 
@@ -1331,7 +1342,7 @@
       parts.push(entries.length
         ? `<section class="reveal"><h2 class="message">${tr("Προτάσεις λέξεων", "Word suggestions")}</h2>
            <ul class="word-suggestions">${entries.map(({ word, length, explanation }) =>
-             `<li>${esc(word)}<span class="len">${length}<span class="visually-hidden"> ${tr("γράμματα", "letters")}</span></span>
+             `<li>${esc(word)}<span class="len">${length}<span class="screen-reader-only"> ${tr("γράμματα", "letters")}</span></span>
                ${explanation ? `<span class="word-explanation">${esc(explanation)}</span>` : ""}</li>`
            ).join("")}</ul></section>`
         : `<p class="message">${tr("Δεν υπάρχει πρόταση για αυτά τα γράμματα.", "No suggestions for these letters.")}</p>`);

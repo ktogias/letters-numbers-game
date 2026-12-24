@@ -412,6 +412,11 @@ textarea {
   width: min(11vw, 15vh);
 }
 
+.tile.number.empty {
+  background: transparent;
+  box-shadow: none;
+}
+
 .target {
   font-size: min(10vw, 15vh);
   font-weight: 800;
@@ -708,18 +713,8 @@ textarea {
   content: "✓" / "";
 }
 
-/* Read by assistive technology only. */
-.visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 .bracket-team.loser .bracket-name {
-  opacity: 0.45;
+  color: var(--muted);
   text-decoration: line-through;
 }
 
