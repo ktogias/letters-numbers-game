@@ -262,23 +262,37 @@ async function main() {
     }
     return b;
   };
-  for (const steps of [0, 9, 15]) {
-    await seed({ view: "bracket", bracket: longBracket(steps), settings: { language: "el", sound: false } });
-    assertFit(await geometry(), `16 longest team names after ${steps} matches`);
+  // Every permitted name must be shown in full, whatever its length or word breaks.
+  const names = {
+    widest: undefined,
+    "same start": (i) => "Northside Elementary School Class " + (i + 1),
+    "18 capitals": (i) => "WESTWOOD SCHOOL " + String(i + 1).padStart(2, "0"),
+    "long words": (i) => "CHAMPIONSHIP MATHEMATICS WESTWOOD TEAM " + "ABCDEFGHIJKLMNOP"[i],
+  };
+  for (const [label, name] of Object.entries(names)) for (const [count, steps] of [[16, 0], [16, 9], [16, 15], [9, 0]]) {
+    await seed({ view: "bracket", bracket: longBracket(steps, count, name), settings: { language: "el", sound: false } });
+    assertFit(await geometry(), `${count} teams, ${label}, ${steps} matches`);
+    const fitted = await evaluate(`Array.from(document.querySelectorAll(".bracket-name"), (el) => ({ name: el.textContent,
+      cut: el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1, px: parseFloat(getComputedStyle(el).fontSize) }))`);
+    assert.deepEqual(fitted.filter((el) => el.cut || (name && el.px < 10)), [], label);
   }
-  await seed({ view: "bracket", bracket: longBracket(0, 9), settings: { language: "el", sound: false } });
-  assertFit(await geometry(), "9 longest team names with byes");
-  // Names that differ only at the end must stay distinguishable.
-  await seed({ view: "bracket", bracket: longBracket(9, 16, (i) => "Northside Elementary School Class " + (i + 1)),
-    settings: { language: "el", sound: false } });
-  assertFit(await geometry(), "long similar team names");
-  assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll(".bracket-name"))
-    .filter((el) => el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent)`), []);
   // A visible storage warning must not push the controls off the screen.
   await seed({ view: "match", match: T.createMatch(["Α", "Β"], "short"), round: { type: "numbers", phase: "choose",
     numbers: [], target: null, answers: ["", ""] }, settings: { language: "el", sound: false } });
   await evaluate(`{ const n = document.querySelector("#save-notice"); n.textContent = "x"; n.hidden = false; }`);
   assertFit(await geometry(), "match with a storage warning");
+  // Dialog focus: moves in, stays in, and returns to the control that opened it.
+  await evaluate(`document.querySelector('[data-action="open-help"]').focus()`);
+  await click('[data-action="open-help"]');
+  const inDialog = 'Boolean(document.activeElement.closest(".modal"))';
+  assert.equal(await evaluate(inDialog), true, "focus enters the dialog");
+  for (const modifiers of [0, 0, 8]) {
+    for (const type of ["keyDown", "keyUp"])
+      await command("Input.dispatchKeyEvent", { type, key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, modifiers });
+    assert.equal(await evaluate(inDialog), true, "focus stays in the dialog");
+  }
+  await click('[data-action="close-modal"]');
+  assert.equal(await evaluate("document.activeElement.dataset.action"), "open-help", "focus returns to the opener");
   // Phones and small windows may scroll, but the page itself must not overflow sideways.
   await command("Emulation.setDeviceMetricsOverride", { width: 390, height: 800, deviceScaleFactor: 1, mobile: false });
   for (const [label, snapshot] of [

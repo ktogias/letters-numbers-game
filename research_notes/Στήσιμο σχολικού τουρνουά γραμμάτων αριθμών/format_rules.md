@@ -1,4 +1,4 @@
-# Official rules of the "letters and numbers" TV game family (FR / UK / GR / AU and others) and its junior, school and club variants
+# Historical comparison of the "letters and numbers" TV game family (FR / UK / GR / AU and others) and its junior, school and club variants
 
 > Historical design research (November 2026), not the implemented rule contract. For current defaults, decisions and presenter instructions see [canonical knowledge](../../knowledge/index.md) and [classroom guide](../../docs/classroom.md). Alternatives and estimates below are not mandatory app behavior.
 
@@ -19,7 +19,7 @@ Reliability note: Wikipedia and fan wikis are secondary; the Greek facts come mo
 ## 1. Letters round: number of letters, how they are chosen, timing, dictionary, allowed word forms, scoring
 
 ### Takeaway
-The standard set by UK *Countdown* and Australian *Letters and Numbers* is 9 letters, at least 3 vowels and at least 4 consonants, 30 seconds, and only the longest valid word scores, at 1 point per letter (18 for all nine). Equal-length words both score. France grew from 7 letters (1965) to 10 (2010), with 11 announced for 2023, and uses 30 s (formerly 40) and 1 point per letter with no double bonus. The Greek ERT version (1976–81) used **8 letters**, chosen vowel/consonant alternately by the players, **35 seconds**, and the Dimitrakos dictionary.
+The standard set by UK *Countdown* and Australian *Letters and Numbers* is 9 letters, at least 3 vowels and at least 4 consonants, 30 seconds, and only the longest valid word scores, at 1 point per letter, doubled to 18 for a word of all nine. Equal-length words both score. France grew from 7 letters (1965) to 10 (2010), with 11 announced for 2023, and uses 30 s (formerly 40) and 1 point per letter with no double bonus. The Greek ERT version (1976–81) used **8 letters**, chosen vowel/consonant alternately by the players, **35 seconds**, and the Dimitrakos dictionary.
 
 ### Cited Findings
 **UK – Countdown (Channel 4, 1982–present)**
@@ -293,7 +293,7 @@ No federation called "FFCCL" or "FFSCL" with youth or school categories could be
 ## 6. The Greek version (ERT 1976–1981, Χρήστος Οικονόμου) and the MEGA 1989–90 revival
 
 ### Takeaway
-ERT's *Γράμματα και αριθμοί* adapted Armand Jammot's French format. Players alternately called vowel/consonant for **8 letters**, and there were **6 numbers** drawn from four groups (1–4, 5–9, 15…95, 10…100) with a random three-digit target. Thinking time was **35 s** for both. Scoring was 1 point per letter (first both players, later longest-only) and **6 for an exact number, 4 for the closer one**. A philologist with the Dimitrakos dictionary and a mathematician sat on set, and champions were capped at **12 wins (later 6)**. Episodes came in repeating blocks of 2 letters rounds + 1 numbers round. The ERT tapes were reportedly erased in 1981. MEGA's 1989–90 remake (Κώστας Παπαντωνόπουλος, 15 episodes of 25 min) used 10 letters and failed.
+ERT's *Γράμματα και αριθμοί* adapted Armand Jammot's French format. Players alternately called vowel/consonant for **8 letters**, and there were **6 numbers** drawn from four groups (1–4, 5–9, 15…95, 10…100) with a random three-digit target. Thinking time was **35 s** for both. Scoring was 1 point per letter (first both players, later longest-only) and **6 for an exact number, 4 for the closer one**. A philologist with the Dimitrakos dictionary and a mathematician sat on set, and champions were capped at **12 wins (later 6)**. Episodes had 2 letters rounds and 1 numbers round; whether that block repeated, and the total number of rounds, is not documented. The ERT tapes were reportedly erased in 1981. MEGA's 1989–90 remake (Κώστας Παπαντωνόπουλος, 15 episodes of 25 min) used 10 letters and failed.
 
 ### Cited Findings
 - Dates and channel:

@@ -972,6 +972,7 @@
     };
     const screen = recoveryControlsHtml() + (views[state.view] || renderHome)();
     app.innerHTML = state.modal ? '<div class="game-screen" inert>' + screen + '</div>' + renderModal() : screen;
+    fitBracketNames();
     document.title = activeTitle();
     if (document.documentElement) document.documentElement.lang = state.settings.language;
     showSaveNotice();
@@ -1120,9 +1121,22 @@
       </main>`;
   }
 
-  /** Long names use smaller type, so that two lines fit the height of one. */
   function bracketName(name) {
-    return `<span class="bracket-name${name.length > 18 ? " long" : ""}">${esc(name)}</span>`;
+    return `<span class="bracket-name">${esc(name)}</span>`;
+  }
+
+  /**
+   * In the 16-team bracket a row has the height of one normal line. Shrink each
+   * name until all of it, wrapped as needed, fits that height.
+   */
+  function fitBracketNames() {
+    for (const el of app.querySelectorAll?.(".bracket-large .bracket-name") || []) {
+      const height = 1.25 * parseFloat(getComputedStyle(el.parentElement).fontSize);
+      for (const size of [1, 0.85, 0.7, 0.6, 0.55, 0.5, 0.45, 0.4]) {
+        el.style.fontSize = `${size}em`;
+        if (el.offsetHeight <= height && el.scrollWidth <= el.clientWidth + 1) break;
+      }
+    }
   }
 
   function renderBracket() {
@@ -1736,6 +1750,8 @@
       }
     }
   });
+
+  window.addEventListener?.("resize", fitBracketNames);
 
   app.addEventListener("submit", (event) => {
     event.preventDefault();

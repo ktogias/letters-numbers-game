@@ -906,15 +906,9 @@ textarea {
 .bracket-stage--champion-large .trophy { font-size: min(7vh, 5vw); }
 .bracket-stage--champion-large .who { font-size: min(4vh, 4vw); line-height: 1.1; }
 
-/* Keep the 16-team bracket on one projector screen: long names take two small
- * lines in the height of one. Only extremely wide names are cut. */
-.bracket-large .bracket-name.long {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  font-size: 0.6em;
-  line-height: 1;
+/* fitBracketNames() in app.js sets the font size of each name. */
+.bracket-large .bracket-name {
+  line-height: 1.05;
   align-self: center;
 }
 

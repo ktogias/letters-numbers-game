@@ -34,7 +34,7 @@ Teams of 4 are best supported. The cooperative-learning literature points to 3�
 
 ### Inferences
 - **Recommendation: 4 players per desk, with 3 or 5 allowed to absorb odd numbers.** Four matches the research optimum (3–4), Kagan's equal-participation argument, and the norm in NAQT, MATHCOUNTS and UKMT. Four children can also all see one sheet at a school desk. With 5 or 6, the children at the ends of the desk are likely to drift off, which fits the "6+ splits into subgroups" observation.
-- **How 25 pupils divide**: 6 teams of 4 plus 1 spare, or 5 teams of 4 and 1 of 5. With teams of 3 the class makes about 8 teams, which means more teams than a 60-minute stage can handle.
+- **How 25 pupils divide**: 6 teams of 4 plus 1 pupil who rotates into the teams between rounds, or 5 teams of 4 and 1 of 5. With teams of 3 the class makes about 8 teams, which means more teams than a 60-minute stage can handle.
 - **Use the pair split inside each team.** Give each team two scrap sheets so two pairs work in parallel. The team then picks its best word or solution and writes it on one answer board. This puts Kagan's "pairs within fours" idea into practice and keeps every child busy.
 - **Give each team member a light role** (my suggestion, in Kagan's spirit): "γραφέας" writes the final answer board, "εκπρόσωπος" reads the answer aloud, "ελεγκτής" checks spelling or arithmetic, and "φύλακας χρόνου" watches the clock. Rotate the roles between rounds.
 - **Mixed-age precedent.** The UKMT rule (a team of 4 across two year groups, max 2 of the older year) is a direct model for mixed Ε΄+Στ΄ (or Δ΄+Ε΄+Στ΄) teams. This matters because a pure class-against-class contest here is also an age-against-age contest (see §3).
@@ -117,6 +117,8 @@ Pace control: set a checkpoint time for each segment (for example, "by minute 30
 **3.3 Format A: within-grade finals ("Τελικοί ανά τάξη"), the recommended default**
 In the week before the fair, each class plays in class in teams of 4 (about 6 teams). The best 2 teams per class qualify for the stage. On stage, each grade has its own final, so no cross-grade unfairness arises. The finale is optional: champions vs parents/teachers, or a handicapped "super final".
 
+The app has no 2L + 2N format. Run these finals as free play and let the presenter announce the winner, or use the standard format (2L + 1N).
+
 *2 classes (Ε΄ + Στ΄), 16 children on stage:*
 | Min | Segment |
 |---|---|
@@ -125,7 +127,7 @@ In the week before the fair, each class plays in class in teams of 4 (about 6 te
 | 19–21 | Change |
 | 21–35 | **Στ΄ final** (2L + 2N) |
 | 35–39 | Audience round (play-along plus joker) |
-| 39–48 | **Finale**: Ε΄ champions + Στ΄ champions vs a parents/teachers team (1L + 1N), or Ε΄ champions vs Στ΄ champions with a handicap (for example, Ε΄ gets +15 s or starts with a bonus) |
+| 39–48 | **Finale**: Ε΄ champions + Στ΄ champions vs a parents/teachers team (1L + 1N), or Ε΄ champions vs Στ΄ champions with a handicap (for example, Ε΄ starts with bonus points; the app has one timer for both teams, so it cannot give extra time) |
 | 48–55 | Awards |
 | 55–60 | Buffer |
 
@@ -219,7 +221,7 @@ The five operational roles are host, computer operator, two judges (words and nu
 
 **Disputes and pace**
 - Announce in advance, and print on the team cards: the reference dictionary (other researchers cover the choice), accent and spelling rules, and that the **head judge's decision is final**.
-- Disputes are limited to 30 s. If still unclear, both teams get the benefit of the doubt (the word counts), or the head judge decides on the spot. No replays.
+- Disputes are limited to 30 s. If still unclear, the head judge decides on the spot under the announced word, names and classroom-filter rules. No replays.
 - Pre-load every screen. Rehearse the entire hour once in the hall the day before, with the projector, the sound and the stage manager's running order.
 - Set the segment checkpoints and the list of droppable items (see §3) before the event and give them to the host.
 

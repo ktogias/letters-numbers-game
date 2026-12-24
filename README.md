@@ -44,7 +44,8 @@ targets. With classic scoring only the best answer scores (both, if tied).
 - **Tiebreak:** play another numbers round; the team with the uniquely closest
   valid answer wins one point. If there is no such answer, repeat the round.
 - Match formats: short (L–N), standard (L–L–N), final (L–L–N–L–L–N), and
-  free play. Knockout tournaments support 2–16 teams. If a wrong result
+  free play. Knockout tournaments support 2–16 teams; short
+  team names are easiest to read on the bracket. If a wrong result
   reached the bracket, press **⇄** beside the losing team to make it the
   winner; later results that depended on the match are cleared after
   confirmation.
