@@ -1075,7 +1075,7 @@
     }
     return `
       <main class="setup">
-        <h2>${tr("Νέο τουρνουά (νοκ-άουτ)", "New knockout tournament")}</h2>
+        <h1>${tr("Νέο τουρνουά (νοκ-άουτ)", "New knockout tournament")}</h1>
         <p class="hint"> ${tr(`Γράψτε 2–${T.MAX_TEAMS} ομάδες. Αν χρειάζονται απευθείας προκρίσεις, τις παίρνουν οι πρώτες ομάδες.
           Οι υπόλοιπες παίζουν σε ζευγάρια με τη σειρά που γράφτηκαν.
           Ο αριθμός δίπλα σε κάθε ομάδα είναι το <strong>αβάντζ</strong>: πόντοι με τους οποίους ξεκινά κάθε ματς της,
@@ -1101,7 +1101,7 @@
   function renderSetupMatch() {
     return `
       <main class="setup">
-        <h2>${tr("Ένα ματς", "Single match")}</h2>
+        <h1>${tr("Ένα ματς", "Single match")}</h1>
         <form id="match-form">
           <div class="team-list">
             <div class="team-row"><input name="team" maxlength="40" value="${tr("Ομάδα Α", "Team A")}" aria-label="${tr("Πρώτη ομάδα", "First team")}">
@@ -1178,7 +1178,7 @@
       : `<div class="message">${esc(activeTitle())} · ${tr("Ταμπλό · απομένουν περίπου", "Bracket · about")} ${T.remainingRounds(b)} ${tr("γύροι", "rounds remaining")}</div>`;
     return `
       <div class="stage-area bracket-stage ${champion !== null && b.rounds.length === 4 ? "bracket-stage--champion-large" : ""}">${banner}</div>
-      <main class="bracket ${b.rounds.length === 4 ? "bracket-large" : ""}"><h2 class="screen-reader-only">${tr("Ταμπλό", "Bracket")}</h2>${columns}</main>
+      <main class="bracket ${b.rounds.length === 4 ? "bracket-large" : ""}"><h1 class="screen-reader-only">${tr("Ταμπλό", "Bracket")}</h1>${columns}</main>
       ${footerHtml()}`;
   }
 
@@ -1205,7 +1205,7 @@
     return `
       <header class="topbar">
         <div class="team a ${chooser === 0 ? "chooser" : ""}"><span class="name">${esc(names[0])}${headStartNote(match, 0)}${chooser === 0 ? chooserNote() : ""}</span><span class="score">${match.scores[0]}</span></div>
-        <div class="round-info"><div class="stage">${esc(stage)}${progress}</div>${kind}</div>
+        <div class="round-info"><h1 class="screen-reader-only">${esc(names[0])} – ${esc(names[1])}</h1><div class="stage">${esc(stage)}${progress}</div>${kind}</div>
         <div class="team b ${chooser === 1 ? "chooser" : ""}"><span class="name">${esc(names[1])}${headStartNote(match, 1)}${chooser === 1 ? chooserNote() : ""}</span><span class="score">${match.scores[1]}</span></div>
       </header>`;
   }
@@ -1337,12 +1337,12 @@
       const allowed = letters.allowedKinds(round.tiles, rules);
       parts.unshift(`<div class="message">${tr("Διαλέγει:", "Choosing:")} <strong>${esc(names[T.chooserOf(match)])}</strong> · ${tr("γράμμα", "letter")} ${round.tiles.length + 1} ${tr("από", "of")} ${rules.total}</div>`);
       parts.push(`<div class="controls">
-        <button class="big primary" data-action="vowel" ${allowed.vowel ? "" : "disabled"}>${tr("Φωνήεν", "Vowel")}<kbd>F</kbd></button>
-        <button class="big primary" data-action="consonant" ${allowed.consonant ? "" : "disabled"}>${tr("Σύμφωνο", "Consonant")}<kbd>S</kbd></button>
+        <button class="big primary" data-action="vowel" ${allowed.vowel ? "" : "disabled"}>${tr("Φωνήεν", "Vowel")}<kbd aria-hidden="true">F</kbd></button>
+        <button class="big primary" data-action="consonant" ${allowed.consonant ? "" : "disabled"}>${tr("Σύμφωνο", "Consonant")}<kbd aria-hidden="true">S</kbd></button>
       </div>
       <div class="hint">${tr("Τουλάχιστον", "At least")} ${rules.minVowels} ${tr("φωνήεντα και", "vowels and")} ${rules.minConsonants} ${tr("σύμφωνα", "consonants")}</div>`);
     } else if (round.phase === "ready") {
-      parts.push(`<div class="controls"><button class="big primary" data-action="start-timer" data-autofocus>${tr("Έναρξη χρόνου", "Start timer")}<kbd>Space</kbd></button></div>`);
+      parts.push(`<div class="controls"><button class="big primary" data-action="start-timer" data-autofocus>${tr("Έναρξη χρόνου", "Start timer")}<kbd aria-hidden="true">Space</kbd></button></div>`);
     } else if (round.phase === "running") {
       parts.push(timerHtml(roundSeconds()));
       parts.push(`<div class="message silence">${tr("🤫 Σιωπή στην κερκίδα: γράψτε κι εσείς στο χαρτί σας!", "🤫 Quiet, audience: write your own answer on paper!")}</div>`);
@@ -1355,7 +1355,7 @@
       if (needsRuling) parts.push(`<p class="message" role="status">${tr("Απαιτείται κρίση εκπαιδευτικού πριν από τη βαθμολογία.", "A teacher ruling is required before scoring.")}</p>`);
       parts.push(`<div class="controls">
         <button class="big" data-action="check">${tr("Έλεγχος", "Check")}</button>
-        <button class="big primary" data-action="reveal" ${needsRuling ? "disabled" : ""}>${tr("Βαθμολογία και λύση", "Score and solution")}<kbd>Enter</kbd></button></div>`);
+        <button class="big primary" data-action="reveal" ${needsRuling ? "disabled" : ""}>${tr("Βαθμολογία και λύση", "Score and solution")}<kbd aria-hidden="true">Enter</kbd></button></div>`);
     } else if (round.phase === "reveal") {
       parts.push(answerPanelsHtml(round));
       const entries = suggestions[roundSettings().language](round.tiles, roundSettings().bestWords);
@@ -1388,7 +1388,7 @@
       } else {
         parts.push(`<div class="controls">${[0, 1, 2, 3, 4]
           .filter((k) => k <= maxLarge)
-          .map((k) => `<button class="big primary" data-action="large" data-count="${k}"${round.error ? ' aria-describedby="draw-error"' : ""}>${k}<kbd>${k}</kbd></button>`)
+          .map((k) => `<button class="big primary" data-action="large" data-count="${k}"${round.error ? ' aria-describedby="draw-error"' : ""}>${k}<kbd aria-hidden="true">${k}</kbd></button>`)
           .join("")}</div>`);
         if (round.error) parts.push(`<p id="draw-error" class="error-text">${esc(drawError(round))}</p>`);
       }
@@ -1399,7 +1399,7 @@
     // While answers are typed, the numbers appear on each team's keypad.
     if (round.phase !== "answers") parts.push(numbersTilesHtml(round));
     if (round.phase === "ready") {
-      parts.push(`<div class="controls"><button class="big primary" data-action="start-timer" data-autofocus>${tr("Έναρξη χρόνου", "Start timer")}<kbd>Space</kbd></button></div>`);
+      parts.push(`<div class="controls"><button class="big primary" data-action="start-timer" data-autofocus>${tr("Έναρξη χρόνου", "Start timer")}<kbd aria-hidden="true">Space</kbd></button></div>`);
     } else if (round.phase === "running") {
       parts.push(timerHtml(roundSeconds()));
       parts.push(`<div class="message silence">${tr("🤫 Σιωπή στην κερκίδα: γράψτε κι εσείς στο χαρτί σας!", "🤫 Quiet, audience: write your own answer on paper!")}</div>`);
@@ -1408,7 +1408,7 @@
       parts.push(answerPanelsHtml(round));
       parts.push(`<div class="controls">
         <button class="big" data-action="check">${tr("Έλεγχος", "Check")}</button>
-        <button class="big primary" data-action="reveal">${tr("Βαθμολογία και λύση", "Score and solution")}<kbd>Enter</kbd></button></div>`);
+        <button class="big primary" data-action="reveal">${tr("Βαθμολογία και λύση", "Score and solution")}<kbd aria-hidden="true">Enter</kbd></button></div>`);
     } else if (round.phase === "reveal") {
       parts.push(answerPanelsHtml(round));
       const steps = round.solution ? round.solution.steps : [];
@@ -1429,12 +1429,12 @@
         <button class="big primary" data-action="next-numbers">${tr("Γύρος αριθμών", "Numbers round")}</button></div>`;
     }
     if (T.winnerOf(match) !== null) {
-      return `<div class="controls"><button class="big primary" data-action="next" data-autofocus>${tr("Αποτέλεσμα ματς", "Match result")}<kbd>Enter</kbd></button></div>`;
+      return `<div class="controls"><button class="big primary" data-action="next" data-autofocus>${tr("Αποτέλεσμα ματς", "Match result")}<kbd aria-hidden="true">Enter</kbd></button></div>`;
     }
     const tiebreak = T.isTiebreak(match);
     return `<div class="controls">
       ${tiebreak ? `<div class="message big">${tr("Ισοπαλία! Ένας γύρος αριθμών ακόμη: κερδίζει όποιος πλησιάσει περισσότερο.", "Tie! One more numbers round: closest answer wins.")}</div>` : ""}
-      <button class="big primary" data-action="next" data-autofocus>${tr("Επόμενος γύρος", "Next round")}<kbd>Enter</kbd></button></div>`;
+      <button class="big primary" data-action="next" data-autofocus>${tr("Επόμενος γύρος", "Next round")}<kbd aria-hidden="true">Enter</kbd></button></div>`;
   }
 
   function renderMatch() {
@@ -1470,7 +1470,7 @@
           <div class="who">${esc(names[winner])}</div>
           <div class="message">${match.scores[winner]} – ${match.scores[1 - winner]}</div>
         </div>
-        <div class="controls"><button class="big primary" data-action="finish-match" data-autofocus>${state.bracket && state.matchRef ? tr("Στο ταμπλό", "To bracket") : tr("Αρχική", "Home")}<kbd>Enter</kbd></button></div>
+        <div class="controls"><button class="big primary" data-action="finish-match" data-autofocus>${state.bracket && state.matchRef ? tr("Στο ταμπλό", "To bracket") : tr("Αρχική", "Home")}<kbd aria-hidden="true">Enter</kbd></button></div>
       </main>${confettiHtml()}`;
   }
 

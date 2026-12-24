@@ -1021,3 +1021,22 @@ test("each start button names its round and both teams after the visible label",
   const game = setupBrowser({ view: "bracket", bracket: tournament.createBracket(["Α", "Β", "Γ", "Δ"]) });
   assert.match(game.app.innerHTML, /data-action="play-match"[^>]*aria-label="Έναρξη ματς: Α – Β, Ημιτελικοί"/);
 });
+
+test("every screen has one first-level heading and key hints stay out of button names", () => {
+  const screens = {
+    home: { view: "home" },
+    "tournament setup": { view: "setup-tournament" },
+    "match setup": { view: "setup-match" },
+    bracket: { view: "bracket", bracket: tournament.createBracket(["Α", "Β", "Γ"]) },
+    match: { view: "match", match: tournament.createMatch(["Α", "Β"], "free") },
+  };
+  for (const [label, state] of Object.entries(screens)) {
+    const game = setupBrowser(state);
+    assert.equal(game.app.innerHTML.includes('class="controls recovery-actions"'), false, label);
+    if (label === "match") game.click("next-letters");
+    const html = game.app.innerHTML;
+    assert.equal(html.match(/<h1[ >]/g)?.length, 1, label);
+    assert.doesNotMatch(html, /<kbd>[^<]*<\/kbd><\/button>/, label);
+    if (label === "match") assert.match(html, /data-action="vowel"[^>]*>Φωνήεν<kbd aria-hidden="true">/);
+  }
+});

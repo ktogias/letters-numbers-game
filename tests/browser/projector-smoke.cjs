@@ -252,7 +252,7 @@ async function main() {
   assert.equal(await evaluate('document.querySelector("#save-notice").hidden'), true);
   assertFit(await geometry(), "16-team corrected bracket");
   assert.equal(await evaluate('getComputedStyle(document.querySelector(".bracket-team.loser .bracket-name")).opacity'), "1");
-  assert.equal(await evaluate('document.querySelector("main.bracket h2").textContent'), "Bracket");
+  assert.equal(await evaluate('document.querySelector("main.bracket h1").textContent'), "Bracket");
   console.log("PASS bracket winner correction, dependent results cleared, reload");
   const longBracket = (steps, count = 16, name = (i) => `${i + 1} `.padEnd(40, "Ω")) => {
     let b = T.createBracket(Array.from({ length: count }, (_, i) => name(i)));

@@ -109,7 +109,7 @@ The schedules in this section assume a 60 s numbers clock. The app's grade and f
 Pace control: set a checkpoint time for each segment (for example, "by minute 30 we must be starting the final"). If the event falls behind, drop pre-agreed optional items: a third letters round, the audience round or the children-vs-parents finale.
 
 **3.2 Why some formats do not fit**
-- **8-team single elimination** needs 7 matches. Even short 7–8-minute matches add up to about 52–56 min before opening and awards. Not feasible.
+- **8-team single elimination** needs 7 matches. Even short 7–8-minute matches add up to about 49–56 min before opening and awards. Not feasible.
 - **4-team round robin** needs 6 matches, which is too long unless every match is a single game (about 4 min). It also gives no final climax.
 - **6 teams** (2 per class with 3 classes): a bracket with byes needs 5 matches. That only fits if all but the final are short 1L+1N matches, and the byes look unfair to children.
 - **Single-game knockouts** (one letters or numbers game decides the match) are high-variance. A strong team can go out on one bad draw. Fine for a relay, but not for elimination.
@@ -157,17 +157,17 @@ Split all players into two houses (for example, "Τάρανδοι" and "Χιον
 | 0–5 | Opening |
 | 5–31 | **6 relay rounds** (about 3.3 min per game + 1 min swap ≈ 4.3 min each). Every volunteer plays once, so all 12 squads (about 50 children) get on stage |
 | 31–34 | Audience joker round |
-| 34–47 | **All-stars final**: the best squad from each house (or 4 volunteers per house) plays 2L + 2N for double points, or as a separate "champions" title |
+| 34–47 | **All-stars final**: the best squad from each house (or 4 volunteers per house) plays the app's standard match (2L + 1N) for a separate "champions" title |
 | 47–54 | Awards (house cup plus "best word" and "best calculation" awards) |
 | 54–60 | Buffer |
-Variant: drop the all-stars final and have each relay squad play 1L + 1N (6 rounds × about 7 min = 42 min).
+Variant: drop the all-stars final and the audience round, and make each of the 6 relay rounds a short match (1L + 1N) between its two squads, so every squad plays both games (6 × about 7 min = 42 min).
 
 *3 classes (about 75 children, about 37 per house):* nine rounds with four per squad have 72 slots. To include 75 distinct volunteers in balanced houses of 37 and 38, use one five-player squad in the first house and two in the second, with four in the other squads. The same nine rounds × about 4.3 min ≈ 39 min, plus opening 5, awards 7 and buffer 9 = 60 min, with no all-stars final. If fewer children volunteer (for example 6 squads per house), use the 2-class timetable unchanged.
 
 Strengths: up to all 50–75 children on stage, no age unfairness, the audience splits into two cheering halves, and the score builds suspense until the last round. Weaknesses: each child is on stage only about 3–4 min, swaps need a disciplined stage manager and a queue at the side, and there is no class-pride element.
 
 **3.5 Format C: 4-team knockout, the current practice made fairer**
-Semi-final 1 (2L+2N, about 13 min), change about 2 min, semi-final 2 (about 13 min), audience round about 4 min, final (3L+2N, about 15 min; the app's final format is 4L+2N, so allow about 3 min more or choose the standard 2L+1N format), plus opening 5, awards 6 and buffer about 2. This is very tight, so cut the final to 2L+2N if needed.
+The app has no 2L+2N or 3L+2N format; use its standard or final format, or free play with the presenter announcing the winner. Semi-final 1 (2L+2N, about 13 min), change about 2 min, semi-final 2 (about 13 min), audience round about 4 min, final (3L+2N, about 15 min; the app's final format is 4L+2N, so allow about 3 min more or choose the standard 2L+1N format), plus opening 5, awards 6 and buffer about 2. This is very tight, so cut the final to 2L+2N if needed.
 - *2 classes*: 2 qualified teams per class. To avoid an automatic Στ΄ advantage, either form mixed teams (2 Ε΄ + 2 Στ΄, UKMT style) or make the semis same-grade (Ε΄ vs Ε΄, Στ΄ vs Στ΄) and run the cross-grade final with a handicap. The second option is close to Format A.
 - *3 classes*: 4 slots for 3 classes do not divide evenly (one team per class plus a "best runner-up" wildcard). That is unfair and hard to explain to children, so prefer Format A or B.
 
@@ -203,7 +203,7 @@ The five operational roles are host, computer operator, two judges (words and nu
 |---|---|---|
 | **Host (παρουσιαστής/-τρια)** | Confident teacher or parent, with a wireless mic | Follows a script with cue cards. Reads every letter, number and target aloud as it appears (this also helps the back rows and stage teams who cannot see the screen). Calls "3-2-1, πάνω!". Keeps comments warm and never mocks |
 | **Computer operator (χειριστής)** | Parent who rehearsed with the app | Draws letters and numbers, starts the clock, types each team's answer, applies the judge's ruling, shows scores, bracket and winner. Keeps a list of the next screens |
-| **Words judge (κριτής λέξεων)** | Teacher (ideally Greek language) | Checks the word against the pre-agreed dictionary or the app's word list. Final say on spelling and accents |
+| **Words judge (κριτής λέξεων), also head judge** | Teacher (ideally Greek language) | Checks the word against the pre-agreed dictionary or the app's word list. Final say on spelling and accents, and on every dispute after hearing the numbers judge |
 | **Numbers judge (κριτής αριθμών)** | Teacher | Checks the locked written steps against the app's evaluation or a calculator. Confirms the distance to the target |
 | **Stage manager (υπεύθυνος σκηνής)** | Parent or teacher with a printed running order | Has the next team waiting at the steps before the current game ends. Hands out boards and markers. Handles relay swaps in 1 minute or less. Most important for Format B |
 | Timekeeper | The app (automatic clock), with the operator as backup | No separate person needed if the app plays sounds |
