@@ -1,0 +1,1961 @@
+/*
+ * Presenter / projector user interface.
+ *
+ * One laptop drives the projector. The presenter (or a helper) uses the
+ * buttons or keyboard shortcuts; the teams write on paper and the operator
+ * types their answers. All game state is saved in localStorage so that a
+ * page reload during the event loses nothing.
+ */
+(function () {
+  "use strict";
+
+  const LNG = window.LNG;
+  const { greek, letters, numbers, tournament: T } = LNG;
+
+  const STORAGE_KEY = "lng-state-v1";
+  const DEFAULT_SETTINGS = Object.freeze({
+    title: document.title,
+    language: "el",
+    allowProperNames: false,
+    classroomFilter: true,
+    letterCount: 9,
+    minVowels: 4,
+    minConsonants: 4,
+    numberCount: 6,
+    secondsLetters: 60,
+    secondsNumbers: 90,
+    targetMin: 101,
+    targetMax: 500,
+    maxOperations: 3,
+    scoring: "own",
+    bestWords: 5,
+    sound: true,
+  });
+
+  const LETTER_STATUSES = ["empty", "valid", "letters", "dictionary", "proper-name", "not-greek", "inappropriate", "classroom-review", "rejected"];
+  const NUMBER_SETTINGS_RANGES = Object.freeze({
+    letterCount: [6, 10], minVowels: [1, 6], minConsonants: [1, 7], numberCount: [4, 6],
+    secondsLetters: [10, 180], secondsNumbers: [10, 180], targetMin: [10, 999], targetMax: [20, 999],
+    maxOperations: [1, 5], bestWords: [1, 20],
+  });
+
+  /* Difficulty presets (see knowledge/decisions/0004-child-friendly-default-parameters.md). */
+  const PRESETS = Object.freeze({
+    g: { label: "Γ΄", letterCount: 7, minVowels: 3, minConsonants: 3, numberCount: 5, secondsLetters: 90, secondsNumbers: 90, targetMin: 11, targetMax: 100, maxOperations: 2 },
+    d: { label: "Δ΄", numberCount: 6, letterCount: 8, minVowels: 4, minConsonants: 4, secondsLetters: 90, secondsNumbers: 90, targetMin: 101, targetMax: 300, maxOperations: 3 },
+    es: { label: "Ε΄–Στ΄", numberCount: 6, letterCount: 9, minVowels: 4, minConsonants: 4, secondsLetters: 60, secondsNumbers: 90, targetMin: 101, targetMax: 500, maxOperations: 3 },
+    final: { label: "Τελικός", numberCount: 6, letterCount: 9, minVowels: 4, minConsonants: 4, secondsLetters: 60, secondsNumbers: 90, targetMin: 101, targetMax: 500, maxOperations: 4 },
+    practice: { label: "Δοκιμαστικός γύρος", numberCount: 6, letterCount: 9, minVowels: 4, minConsonants: 4, secondsLetters: 45, secondsNumbers: 60, targetMin: 101, targetMax: 300, maxOperations: 2 },
+  });
+
+  // Q has no Greek alphabet key equivalent (the Greek layout uses it for punctuation).
+  // Leave unsupported input unchanged so the word checker can reject it.
+  const LATIN_TO_GREEK = {
+    A: "Α", B: "Β", G: "Γ", D: "Δ", E: "Ε", Z: "Ζ", H: "Η", U: "Θ", I: "Ι",
+    K: "Κ", L: "Λ", M: "Μ", N: "Ν", J: "Ξ", O: "Ο", P: "Π", R: "Ρ", S: "Σ",
+    T: "Τ", Y: "Υ", F: "Φ", X: "Χ", C: "Ψ", V: "Ω", W: "Σ",
+  };
+
+  const dictionaries = {
+    el: LNG.dictionary.createDictionary(LNG.wordsEl || ""),
+    en: LNG.dictionary.createDictionary(LNG.wordsEn || ""),
+  };
+  const names = {
+    el: LNG.dictionary.createDictionary(LNG.properNamesEl || ""),
+    en: LNG.dictionary.createDictionary(LNG.properNamesEn || ""),
+  };
+  const suggestions = {
+    el: letters.createProjectorSuggestions(LNG.projectorWordsEl, dictionaries.el, { language: "el" }),
+    en: letters.createProjectorSuggestions(LNG.projectorWordsEn, dictionaries.en, { language: "en" }),
+  };
+  const app = document.getElementById("app");
+
+  const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
+  const pair = (value, valid) => Array.isArray(value) && value.length === 2 && value.every(valid);
+  const string = (value) => typeof value === "string";
+
+  let lastSavedSnapshot = null;
+  let staleSnapshot = false;
+  let saveFailed = false;
+  let restoreProblem = false;
+  let state = loadState();
+  state.acceptedWords.forEach((w) => dictionaries.el.accept(w));
+  state.acceptedWordsEn.forEach((w) => dictionaries.en.accept(w));
+  state.acceptedNamesEl.forEach((w) => names.el.accept(w));
+  state.acceptedNamesEn.forEach((w) => names.en.accept(w));
+  // Existing scored rounds retain their recorded outcomes. Revalidate pending
+  // checks on restore against the active rules and actual submitted answers.
+  if (state.round?.phase === "answers" && !state.round.recorded &&
+      (state.round.results || state.round.overrides?.some(Boolean))) {
+    if (state.round.type === T.LETTERS) checkLetterAnswers(state.round);
+    else checkNumberAnswers(state.round);
+  }
+  let letterSource = letters.createLetterSource({ language: roundSettings().language, picked: state.round?.tiles });
+  const tr = (el, en) => state.settings.language === "en" ? en : el;
+  const defaultTitle = (language) => language === "en" ? "Letters & Numbers" : DEFAULT_SETTINGS.title;
+  const activeTitle = () => state.settings.titleIsCustom ? state.settings.title : defaultTitle(state.settings.language);
+  const localFormat = (f) => ({ short: tr("Σύντομο", "Short"), standard: tr("Κανονικό", "Standard"),
+    final: tr("Τελικός", "Final"), free: tr("Ελεύθερο", "Free play") })[f.id];
+  const localRoundName = (b, r) => b.rounds.length - r === 1 ? tr("Τελικός", "Final") :
+    b.rounds.length - r === 2 ? tr("Ημιτελικοί", "Semifinals") :
+    b.rounds.length - r === 3 ? tr("Προημιτελικοί", "Quarterfinals") : tr(`Γύρος ${r + 1}`, `Round ${r + 1}`);
+  let timer = null;
+  let audio = null;
+  const activeTones = new Set();
+  let settingsDraft = null;
+  let renderedView = null;
+  let modalOpener = null;
+
+  const FOCUSABLE = "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href]";
+  const CONTROL_KEYS = ["id", "name", "data-action", "data-team", "data-answer", "data-round", "data-match",
+    "data-delta", "data-text", "data-value", "data-preset", "data-count"];
+
+  // ------------------------------------------------------------------
+  // State and persistence
+  // ------------------------------------------------------------------
+
+  function initialState() {
+    return {
+      settings: Object.assign({}, DEFAULT_SETTINGS),
+      view: "home",
+      modal: null,
+      bracket: null,
+      matchRef: null,
+      match: null,
+      round: null,
+      acceptedWords: [],
+      acceptedWordsEn: [],
+      acceptedNamesEl: [],
+      acceptedNamesEn: [],
+      setupError: null,
+    };
+  }
+
+  function normaliseSettings(saved, defaults = DEFAULT_SETTINGS) {
+    const settings = { ...defaults };
+    const source = isObject(saved) ? saved : {};
+    for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
+      const candidate = source[key];
+      if (key === "title" && (!string(candidate) || !candidate.trim())) continue;
+      if (key === "language" && !["el", "en"].includes(candidate)) continue;
+      if (key === "scoring" && !["own", "classic"].includes(candidate)) continue;
+      if (Object.hasOwn(NUMBER_SETTINGS_RANGES, key) && !validNumberSetting(key, candidate)) continue;
+      if (typeof candidate === typeof value && (typeof value !== "number" || Number.isFinite(candidate))) {
+        settings[key] = candidate;
+      }
+    }
+    if (settings.minVowels + settings.minConsonants > settings.letterCount) {
+      settings.minVowels = Math.min(DEFAULT_SETTINGS.minVowels, Math.floor(settings.letterCount / 2));
+      settings.minConsonants = Math.min(DEFAULT_SETTINGS.minConsonants, settings.letterCount - settings.minVowels);
+    }
+    if (settings.targetMin >= settings.targetMax) {
+      settings.targetMin = defaults.targetMin;
+      settings.targetMax = defaults.targetMax;
+    }
+    if (source.titleIsCustom === true && string(source.title) && source.title.trim()) settings.titleIsCustom = true;
+    return settings;
+  }
+
+  function validNumberSetting(key, value) {
+    const [min, max] = NUMBER_SETTINGS_RANGES[key];
+    return Number.isInteger(value) && value >= min && value <= max;
+  }
+
+  function validBracket(bracket) {
+    if (!isObject(bracket) || !Array.isArray(bracket.teams) || !bracket.teams.every(string) ||
+        bracket.teams.length < 2 || bracket.teams.length > T.MAX_TEAMS ||
+        !Array.isArray(bracket.rounds) || !bracket.rounds.length) return false;
+    const size = 2 ** Math.ceil(Math.log2(bracket.teams.length));
+    if (bracket.rounds.length !== Math.log2(size)) return false;
+    const validTeam = (slot) => Number.isInteger(slot) && slot >= 0 && slot < bracket.teams.length;
+    const seeded = [];
+    for (let r = 0; r < bracket.rounds.length; r += 1) {
+      const row = bracket.rounds[r];
+      if (!Array.isArray(row) || row.length !== size / (2 ** (r + 1))) return false;
+      for (let m = 0; m < row.length; m += 1) {
+        const match = row[m];
+        if (!isObject(match) || !pair(match.slots, (slot) => slot === null || slot === T.BYE || validTeam(slot)) ||
+            !(match.winner === null || (validTeam(match.winner) && match.slots.includes(match.winner)))) return false;
+        const [a, b] = match.slots;
+        if (r === 0) {
+          if (!validTeam(a) || !(validTeam(b) || b === T.BYE) ||
+              (b === T.BYE && match.winner !== a) || (validTeam(b) && a === b)) return false;
+          seeded.push(a);
+          if (b !== T.BYE) seeded.push(b);
+        } else {
+          const earlier = bracket.rounds[r - 1];
+          if (a !== earlier[m * 2].winner || b !== earlier[m * 2 + 1].winner ||
+              (match.winner !== null && (!validTeam(a) || !validTeam(b)))) return false;
+        }
+      }
+    }
+    return seeded.length === bracket.teams.length && new Set(seeded).size === bracket.teams.length &&
+      ["matchFormat", "finalFormat"].every((key) => Object.hasOwn(T.FORMATS, bracket[key]) && bracket[key] !== "free") &&
+      (bracket.headStarts == null || (Array.isArray(bracket.headStarts) && bracket.headStarts.length === bracket.teams.length &&
+        bracket.headStarts.every((x) => Number.isSafeInteger(x) && x >= 0)));
+  }
+
+  /** An unfinished draw must still need letters; a later phase needs a full draw. */
+  function drawMatchesPhase(round, savedSettings) {
+    if (round.phase === "choose" || round.phase === "working") return true;
+    const isLetters = round.type === T.LETTERS;
+    const drawn = isLetters ? round.tiles : round.numbers;
+    if (!Array.isArray(drawn)) return false;
+    if (round.phase === "pick") {
+      return drawn.length < normaliseSettings(round.settings, normaliseSettings(savedSettings)).letterCount;
+    }
+    if (!isLetters && round.target == null) return false;
+    const key = isLetters ? "letterCount" : "numberCount";
+    const count = round.settings?.[key];
+    // Older saves may not hold the count.
+    return validNumberSetting(key, count) ? drawn.length === count : drawn.length >= NUMBER_SETTINGS_RANGES[key][0];
+  }
+
+  function validLetterResult(result) {
+    // checkWord records the normalized spelling, not the raw input.
+    // Keep historical verdicts without accepting inconsistent displayed lengths.
+    return result === null || (LETTER_STATUSES.includes(result.status) && string(result.word) &&
+      Number.isSafeInteger(result.length) && result.length === result.word.length);
+  }
+
+  function validSavedSolution(round) {
+    // Older snapshots can omit the solution; keep their recorded scores.
+    if (round.solution == null) return true;
+    const { steps } = round.solution;
+    const positive = (v) => Number.isSafeInteger(v) && v > 0;
+    if (!Array.isArray(steps) || steps.length >= round.numbers.length) return false;
+    const pool = round.numbers.slice();
+    const take = (value) => {
+      const index = pool.indexOf(value);
+      if (index < 0) return false;
+      pool.splice(index, 1);
+      return true;
+    };
+    for (const step of steps) {
+      if (!isObject(step) || ![step.a, step.b, step.result].every(positive) ||
+          !["+", "-", "*", "/"].includes(step.op) || !take(step.a) || !take(step.b)) return false;
+      const expected = step.op === "+" ? step.a + step.b : step.op === "-" ? step.a - step.b
+        : step.op === "*" ? step.a * step.b : step.a / step.b;
+      if (step.result !== expected) return false;
+      pool.push(step.result);
+    }
+    // A legacy zero-operation solution is valid only when a tile is the target.
+    return steps.length ? steps.at(-1).result === round.target : pool.includes(round.target);
+  }
+
+  function validSavedGame(saved) {
+    const { match, bracket, round, matchRef } = saved;
+    const listOf = (list, valid) => list == null || (Array.isArray(list) && list.every(valid));
+    if (!listOf(saved.setupTeams, string) || !listOf(saved.setupHeadStarts, Number.isFinite)) return false;
+    if (match != null && (!isObject(match) || !pair(match.teams, string) ||
+        !Object.hasOwn(T.FORMATS, match.format) || !pair(match.scores, Number.isFinite) ||
+        !Array.isArray(match.rounds) || !Array.isArray(match.history) ||
+        match.history.some((entry) => !isObject(entry) || !pair(entry.points, Number.isFinite)))) return false;
+    if (bracket != null && !validBracket(bracket)) return false;
+    if (match?.headStart != null && !pair(match.headStart, (x) => Number.isSafeInteger(x) && x >= 0)) return false;
+    if (matchRef != null) {
+      if (!match || !isObject(matchRef) || !pair(matchRef.teams, Number.isInteger) ||
+          !Number.isInteger(matchRef.round) || !Number.isInteger(matchRef.match) ||
+          matchRef.round < 0 || matchRef.match < 0) return false;
+      const slot = bracket?.rounds[matchRef.round]?.[matchRef.match];
+      if (!slot || slot.winner !== null ||
+          !matchRef.teams.every((team, i) => team === slot.slots[i] && match.teams[i] === bracket.teams[team])) return false;
+    }
+    if (round == null) return true;
+    if (!match || !isObject(round) || !pair(round.answers, string) ||
+        !["pick", "choose", "working", "ready", "running", "answers", "reveal"].includes(round.phase) ||
+        (round.results != null && !pair(round.results, (v) => v === null || isObject(v))) ||
+        (round.phase === "reveal" && !pair(round.points, Number.isFinite))) return false;
+    if (!drawMatchesPhase(round, saved.settings)) return false;
+    if (round.type === T.LETTERS) return ["pick", "ready", "running", "answers", "reveal"].includes(round.phase) &&
+      (round.phase !== "reveal" || round.results == null || round.results.every(validLetterResult)) &&
+      Array.isArray(round.tiles) && round.tiles.length <= 10 && round.tiles.every((tile) =>
+      string(tile) && (round.settings?.language === "en" ? /^[A-Z]$/ : /^[Α-Ω]$/).test(tile)) && (round.overrides == null || pair(round.overrides, (v) =>
+        v === null || ["accept", "accept-once", "accept-ordinary", "accept-classroom", "reject", "reject-forget"].includes(v)));
+    const positive = (v) => Number.isSafeInteger(v) && v > 0;
+    return round.type === T.NUMBERS && ["choose", "working", "ready", "running", "answers", "reveal"].includes(round.phase) &&
+      Array.isArray(round.numbers) && round.numbers.length <= 6 && round.numbers.every(positive) &&
+      (round.target === null || positive(round.target)) &&
+      (round.phase !== "reveal" || (round.results == null || round.results.every((v) => v == null || !v.ok || positive(v.value)))) &&
+      validSavedSolution(round);
+  }
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      lastSavedSnapshot = raw;
+      if (raw === null) return initialState();
+      const saved = JSON.parse(raw);
+      const s = initialState();
+      if (!isObject(saved)) { restoreProblem = true; return s; }
+      s.settings = normaliseSettings(saved.settings);
+      for (const key of ["acceptedWords", "acceptedWordsEn", "acceptedNamesEl", "acceptedNamesEn"]) {
+        if (Array.isArray(saved[key])) s[key] = saved[key].filter(string);
+      }
+      // Older versions could leave the previous match reference on a new bracket.
+      if (saved.match == null && saved.round == null) saved.matchRef = null;
+      if (validSavedGame(saved)) {
+        for (const key of ["view", "bracket", "matchRef", "match", "round"]) {
+          if (Object.hasOwn(saved, key)) s[key] = saved[key];
+        }
+        for (const key of ["setupTeams", "setupHeadStarts"]) {
+          if (Array.isArray(saved[key])) s[key] = saved[key];
+        }
+        for (const key of ["setupMatchFormat", "setupFinalFormat"]) {
+          if (Object.hasOwn(T.FORMATS, saved[key])) s[key] = saved[key];
+        }
+      } else restoreProblem = true;
+      if (!["home", "setup-tournament", "setup-match", "bracket", "match", "result"].includes(s.view)) s.view = "home";
+      if (s.view === "result" && (!s.match || T.winnerOf(s.match) === null)) {
+        s.view = s.match ? "match" : "home";
+      }
+      // Refresh old built-in titles without overriding an explicitly chosen title.
+      if (!s.settings.titleIsCustom && ["Λεξάριθμοι", "Λέξεις & αριθμοί"].includes(s.settings.title)) {
+        s.settings.title = DEFAULT_SETTINGS.title;
+      }
+      if (!s.settings.titleIsCustom && ![DEFAULT_SETTINGS.title, "Letters & Numbers"].includes(s.settings.title)) {
+        s.settings.titleIsCustom = true;
+      }
+      s.modal = null;
+      const round = s.round;
+      // Older saves may lack the count. Take it from the finished draw, not from the current settings.
+      const drawnCount = !round || ["pick", "choose", "working"].includes(round.phase) ? {}
+        : round.type === T.LETTERS ? { letterCount: round.tiles.length } : { numberCount: round.numbers.length };
+      if (round?.settings != null) round.settings = normaliseSettings(round.settings, { ...s.settings, language: "el", allowProperNames: false, classroomFilter: true, ...drawnCount });
+      if (round?.type === T.LETTERS) round.overrides ||= [null, null];
+      if (round?.phase === "running" && !Number.isFinite(round.endsAt)) round.phase = "ready";
+      if (round?.phase === "working") {
+        round.phase = "choose";
+        delete round.settings;
+      }
+      if (round && !round.settings && (round.tiles?.length || round.numbers?.length)) {
+        round.settings = normaliseSettings({}, { ...s.settings, language: "el", allowProperNames: false, classroomFilter: true, ...drawnCount });
+      }
+      return s;
+    } catch (err) {
+      if (lastSavedSnapshot !== null) restoreProblem = true;
+      else saveFailed = true;
+      return initialState();
+    }
+  }
+
+  function saveState({ recover = false } = {}) {
+    try {
+      state.acceptedWords = dictionaries.el.accepted;
+      state.acceptedWordsEn = dictionaries.en.accepted;
+      state.acceptedNamesEl = names.el.accepted;
+      state.acceptedNamesEn = names.en.accepted;
+      // Detect a newer snapshot before writing. This is not a cross-tab lock.
+      if (staleSnapshot || localStorage.getItem(STORAGE_KEY) !== lastSavedSnapshot) {
+        staleSnapshot = true;
+        return;
+      }
+      // A rejected snapshot remains byte-for-byte intact until explicit recovery.
+      if (restoreProblem && !recover) return;
+      const persisted = { ...state, modal: null, settingsError: null };
+      const snapshot = JSON.stringify(persisted);
+      localStorage.setItem(STORAGE_KEY, snapshot);
+      lastSavedSnapshot = snapshot;
+      restoreProblem = false;
+      saveFailed = false;
+    } catch (err) {
+      // Keep playing in memory but never imply that the current state was saved.
+      saveFailed = true;
+    } finally {
+      showSaveNotice();
+    }
+  }
+
+  function showSaveNotice() {
+    const notice = document.getElementById("save-notice");
+    if (!notice || notice === app) return;
+    const message = staleSnapshot
+      ? tr("Άλλη καρτέλα άλλαξε την αποθήκευση. Οι αλλαγές εδώ δεν αποθηκεύονται. Ανανεώστε τη σελίδα για να φορτώσετε το αποθηκευμένο παιχνίδι.", "Another tab changed the saved game. Changes here are not being saved. Reload to load the saved game.")
+      : restoreProblem
+        ? tr("Το αποθηκευμένο παιχνίδι δεν μπορεί να ανακτηθεί με ασφάλεια. Το αρχικό αντίγραφο διατηρείται. Οι νέες αλλαγές δεν αποθηκεύονται μέχρι να επιλέξετε νέα αποθήκευση.",
+          "The saved game cannot be restored safely. The original snapshot is preserved. New changes are not saved until you choose a new save.") +
+          (saveFailed ? tr(" Η δημιουργία αντιγράφου ή η νέα αποθήκευση απέτυχε.", " The backup or new save failed.") : "")
+        : saveFailed
+        ? tr("Ο browser δεν αποθήκευσε τις τελευταίες αλλαγές. Σημειώστε το σκορ και το ταμπλό πριν κλείσετε ή ανανεώσετε τη σελίδα.", "The browser did not save the latest changes. Write down the score and bracket before closing or reloading.")
+        : "";
+    if (notice.textContent !== message) {
+      notice.hidden = !message;
+      notice.textContent = message;
+    }
+  }
+
+  function recoveryControlsHtml() {
+    if (!restoreProblem) return "";
+    return `<div class="controls recovery-actions">
+      <button data-action="download-save">${tr("Λήψη αρχικού αντιγράφου", "Download original save")}</button>
+      <button data-action="recover-save" ${staleSnapshot ? "disabled" : ""}>${tr("Έναρξη νέας αποθήκευσης", "Start a new save")}</button>
+    </div>`;
+  }
+
+  function downloadOriginalSave() {
+    if (!restoreProblem || lastSavedSnapshot === null) return;
+    const url = URL.createObjectURL(new Blob([lastSavedSnapshot], { type: "application/json" }));
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = "letters-numbers-recovery.json";
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function recoverSave() {
+    if (!restoreProblem || lastSavedSnapshot === null || staleSnapshot) return;
+    if (!window.confirm(tr("Να αποθηκευτεί η τρέχουσα κατάσταση; Πρώτα θα διατηρηθεί ξεχωριστό αντίγραφο της αρχικής αποθήκευσης.",
+      "Save the current game? A separate backup of the original save will be preserved first."))) return;
+    try {
+      if (localStorage.getItem(STORAGE_KEY) !== lastSavedSnapshot) {
+        staleSnapshot = true;
+        return;
+      }
+      // Never overwrite an earlier recovery or erase the rejected snapshot
+      // unless a separate byte-identical backup has been read back.
+      let key = STORAGE_KEY + "-recovery";
+      for (let i = 1; ; i += 1) {
+        const existing = localStorage.getItem(key);
+        if (existing === null) { localStorage.setItem(key, lastSavedSnapshot); break; }
+        if (existing === lastSavedSnapshot) break;
+        if (i >= 100) throw Error("No free recovery key");
+        key = STORAGE_KEY + "-recovery-" + i;
+      }
+      if (localStorage.getItem(key) !== lastSavedSnapshot) throw Error("Recovery backup mismatch");
+      saveState({ recover: true });
+    } catch (err) {
+      saveFailed = true;
+    } finally {
+      render();
+    }
+  }
+
+  function update(mutator) {
+    mutator(state);
+    saveState();
+    render();
+  }
+
+  function roundSettings() {
+    return state.round?.settings || state.settings;
+  }
+
+  function lettersRules() {
+    const s = roundSettings();
+    return {
+      total: s.letterCount,
+      language: s.language,
+      minVowels: s.minVowels,
+      minConsonants: s.minConsonants,
+      allLettersBonus: true,
+      scoring: s.scoring === "classic" ? "longest" : "own",
+    };
+  }
+
+  function numbersRules() {
+    const s = roundSettings();
+    return {
+      count: s.numberCount,
+      targetMin: s.targetMin,
+      targetMax: s.targetMax,
+      maxOperations: s.maxOperations,
+      scoring: s.scoring === "classic" ? "closest" : "own",
+    };
+  }
+
+  function roundSeconds() {
+    const s = roundSettings();
+    return state.round.type === T.NUMBERS ? s.secondsNumbers : s.secondsLetters;
+  }
+
+  // ------------------------------------------------------------------
+  // Helpers
+  // ------------------------------------------------------------------
+
+  function esc(text) {
+    return String(text).replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    })[c]);
+  }
+
+  function toGreekLetters(text) {
+    let out = "";
+    for (const ch of String(text)) {
+      if (/^[A-Za-z]$/.test(ch)) out += LATIN_TO_GREEK[ch.toUpperCase()] || ch;
+      else {
+        const normalized = greek.normalize(ch);
+        out += greek.isGreekWord(normalized) ? normalized : ch;
+      }
+    }
+    return out;
+  }
+
+  function teamNames() {
+    return state.match ? state.match.teams : [tr("Ομάδα Α", "Team A"), tr("Ομάδα Β", "Team B")];
+  }
+
+  function opSymbol(op) {
+    return { "+": "+", "-": "−", "*": "×", "/": "÷" }[op];
+  }
+
+  // ------------------------------------------------------------------
+  // Sound (generated tones, no recorded music)
+  // ------------------------------------------------------------------
+
+  function showAudioNotice() {
+    const notice = document.getElementById("audio-notice");
+    if (!notice || notice === app) return;
+    const blocked = state.settings.sound && audio?.state !== "running";
+    if (!blocked && notice.contains?.(document.activeElement)) {
+      app.querySelector("[data-autofocus], [data-action=end-timer], [data-action=go-home]")?.focus();
+    }
+    notice.hidden = !blocked;
+  }
+
+  function cancelTones() {
+    for (const playing of activeTones) {
+      try { playing.osc.disconnect(); playing.gain.disconnect(); playing.osc.stop(); } catch { /* Already ended. */ }
+    }
+    activeTones.clear();
+  }
+
+  // This is invoked only by user controls or keyboard interaction, never
+  // by a timer or restoration. Autoplay may otherwise leave a context suspended.
+  function activateAudio() {
+    if (!state.settings.sound || audio?.state === "running") return;
+    try {
+      if (!audio || audio.state === "closed") {
+        const context = new (window.AudioContext || window.webkitAudioContext)();
+        audio = context;
+        context.addEventListener?.("statechange", () => {
+          if (audio !== context) return;
+          if (context.state !== "running") cancelTones();
+          showAudioNotice();
+        });
+      }
+      if (audio.state !== "running") audio.resume().then(showAudioNotice, showAudioNotice);
+    } catch (err) { /* User can still operate the visual countdown. */ }
+    showAudioNotice();
+  }
+
+  function audioNoticeHtml() {
+    return `<div class="audio-notice" id="audio-notice" hidden>
+      <span role="status">${tr("Ο ήχος δεν είναι ενεργός. Ο χρόνος συνεχίζει κανονικά.", "Sound is not active. The timer continues normally.")}</span>
+      <button data-action="enable-audio">${tr("Ενεργοποίηση ήχου", "Enable sound")}</button>
+    </div>`;
+  }
+
+  function tone(freq, duration, delay, volume) {
+    // Never queue a past cue on a suspended Web Audio clock.
+    if (!state.settings.sound || audio?.state !== "running") return;
+    try {
+      const t0 = audio.currentTime + (delay || 0);
+      const osc = audio.createOscillator();
+      const gain = audio.createGain();
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.exponentialRampToValueAtTime(volume || 0.25, t0 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+      osc.connect(gain).connect(audio.destination);
+      const playing = { osc, gain };
+      activeTones.add(playing);
+      osc.onended = () => { activeTones.delete(playing); osc.disconnect(); gain.disconnect(); };
+      osc.start(t0);
+      osc.stop(t0 + duration + 0.05);
+    } catch (err) {
+      /* audio unavailable */
+    }
+  }
+
+  const sounds = {
+    tile: () => tone(660, 0.12),
+    tick: () => tone(880, 0.08, 0, 0.15),
+    end: () => {
+      tone(784, 0.35, 0);
+      tone(659, 0.35, 0.3);
+      tone(523, 0.7, 0.6);
+    },
+    win: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.3, i * 0.15)),
+  };
+
+  // ------------------------------------------------------------------
+  // Timer
+  // ------------------------------------------------------------------
+
+  function startTimer() {
+    stopTimer();
+    if (state.round?.phase !== "running") return;
+    const duration = roundSeconds() * 1000;
+    timer = { endsAt: state.round.endsAt, duration, lastSecond: null };
+    timer.handle = setInterval(tickTimer, 100);
+    tickTimer();
+  }
+
+  function stopTimer() {
+    if (timer) clearInterval(timer.handle);
+    timer = null;
+  }
+
+  function tickTimer() {
+    if (!timer) return;
+    const left = Math.max(0, timer.endsAt - Date.now());
+    const seconds = Math.ceil(left / 1000);
+    if (seconds !== timer.lastSecond) {
+      timer.lastSecond = seconds;
+      if (seconds > 0 && seconds <= 5) sounds.tick();
+    }
+    updateTimerDom(left, timer.duration);
+    if (left <= 0) {
+      sounds.end();
+      endThinking();
+    }
+  }
+
+  function updateTimerDom(left, duration) {
+    const el = document.getElementById("timer");
+    if (!el) return;
+    const fraction = duration > 0 ? left / duration : 0;
+    const circle = el.querySelector(".progress");
+    const length = 2 * Math.PI * 45;
+    circle.setAttribute("stroke-dasharray", `${length}`);
+    circle.setAttribute("stroke-dashoffset", `${length * (1 - fraction)}`);
+    el.querySelector(".seconds").textContent = String(Math.ceil(left / 1000));
+    el.classList.toggle("warning", left <= 10000);
+    el.classList.toggle("done", left <= 0);
+  }
+
+  function timerHtml(seconds) {
+    return `
+      <div class="timer" id="timer" role="timer" aria-label="${tr("Χρόνος", "Time")}">
+        <svg viewBox="0 0 100 100" aria-hidden="true">
+          <circle class="track" cx="50" cy="50" r="45" fill="none" stroke-width="8"></circle>
+          <circle class="progress" cx="50" cy="50" r="45" fill="none" stroke-width="8"
+            stroke-linecap="round"></circle>
+        </svg>
+        <div class="seconds">${seconds}</div>
+      </div>`;
+  }
+
+  // ------------------------------------------------------------------
+  // Game flow
+  // ------------------------------------------------------------------
+
+  function newLettersRound() {
+    letterSource = letters.createLetterSource({ language: state.settings.language });
+    return {
+      type: T.LETTERS,
+      phase: "pick",
+      tiles: [],
+      answers: ["", ""],
+      results: null,
+      overrides: [null, null],
+      points: null,
+      recorded: false,
+    };
+  }
+
+  function newNumbersRound() {
+    return {
+      type: T.NUMBERS,
+      phase: "choose",
+      numbers: [],
+      target: null,
+      solution: null,
+      answers: ["", ""],
+      results: null,
+      points: null,
+      recorded: false,
+    };
+  }
+
+  function makeRound(type) {
+    return type === T.NUMBERS ? newNumbersRound() : newLettersRound();
+  }
+
+  function startRound(type) {
+    stopTimer();
+    update((s) => {
+      s.round = makeRound(type);
+    });
+  }
+
+  function startMatch(names, formatId, matchRef, headStart, { clearBracket = false } = {}) {
+    stopTimer();
+    update((s) => {
+      s.match = T.createMatch(names, formatId, headStart);
+      if (clearBracket) s.bracket = null;
+      s.matchRef = matchRef || null;
+      s.view = "match";
+      const type = T.nextRoundType(s.match);
+      s.round = type ? makeRound(type) : null;
+    });
+  }
+
+  function pickLetter(kind) {
+    const round = state.round;
+    if (!round || round.type !== T.LETTERS || round.phase !== "pick") return;
+    const allowed = letters.allowedKinds(round.tiles, lettersRules());
+    if (!allowed[kind]) return;
+    const letter = kind === "vowel" ? letterSource.drawVowel() : letterSource.drawConsonant();
+    sounds.tile();
+    update((s) => {
+      s.round.settings ||= { ...s.settings };
+      s.round.tiles.push(letter);
+      s.round.justAdded = s.round.tiles.length - 1;
+      if (s.round.tiles.length >= s.round.settings.letterCount) s.round.phase = "ready";
+    });
+  }
+
+  function chooseLarge(count) {
+    const round = state.round;
+    if (!round || round.type !== T.NUMBERS || round.phase !== "choose") return;
+    if (!Number.isInteger(count) || count < 0 || count > Math.min(numbers.LARGE.length, roundSettings().numberCount)) return;
+    update((s) => {
+      s.round.phase = "working";
+      delete s.round.error;
+      delete s.round.errorEn;
+      s.round.settings = { ...s.settings };
+    });
+    // Let the browser paint the "working" message before the search.
+    setTimeout(() => {
+      if (state.round !== round) return;
+      try {
+        const created = numbers.createRound(count, numbersRules());
+        sounds.tile();
+        update((s) => {
+          s.round.numbers = created.numbers;
+          s.round.target = created.target;
+          s.round.solution = created.solution;
+          s.round.large = count;
+          s.round.phase = "ready";
+        });
+      } catch (err) {
+        update((s) => {
+          s.round.phase = "choose";
+          s.round.error = err.messageEl || err.message;
+          s.round.errorEn = err.messageEn || "No reachable target found. Try another draw.";
+          delete s.round.settings;
+        });
+      }
+    }, 30);
+  }
+
+  function beginThinking() {
+    if (!state.round || state.round.phase !== "ready") return;
+    update((s) => {
+      s.round.phase = "running";
+      s.round.endsAt = Date.now() + roundSeconds() * 1000;
+    });
+    startTimer();
+  }
+
+  function endThinking() {
+    stopTimer();
+    if (state.round?.phase !== "running") return;
+    update((s) => {
+      s.round.phase = "answers";
+      delete s.round.endsAt;
+    });
+  }
+
+  function effectiveLetterResult(result, override) {
+    if (!result || result.status === "empty") return null;
+    if (override === "reject" || (override === "reject-forget" && result.status === "valid" && result.accepted)) {
+      return Object.assign({}, result, { status: "rejected" });
+    }
+    if (["accept", "accept-once"].includes(override) && result.status === "dictionary") {
+      return Object.assign({}, result, { status: "valid", accepted: true, roundOnly: override === "accept-once" });
+    }
+    // A name-list-only spelling can have a genuine common-word meaning (e.g.
+    // chile, a pepper). A judge must explicitly confirm that meaning each
+    // round: the uppercase answer alone cannot establish the intended sense.
+    if (override === "accept-ordinary" && result.status === "proper-name") {
+      return Object.assign({}, result, { status: "valid", accepted: true, ordinarySense: true });
+    }
+    if (override === "accept-classroom" && result.status === "classroom-review") {
+      return Object.assign({}, result, { status: "valid", accepted: true, roundOnly: true, classroomApproved: true });
+    }
+    return result;
+  }
+
+  function canOverride(result, value, allowProperNames) {
+    const status = result?.status;
+    return ["accept", "accept-once"].includes(value) ? status === "dictionary"
+      : value === "accept-classroom" ? status === "classroom-review"
+        : value === "accept-ordinary" ? status === "proper-name" && !allowProperNames
+          : value === "reject-forget" ? status === "valid" && result.accepted === true
+            : value === "reject" && ["valid", "dictionary", "proper-name", "classroom-review"].includes(status);
+  }
+
+  function checkLetterAnswers(round) {
+    const { language, allowProperNames, classroomFilter } = roundSettings();
+    round.results = round.answers.map((a) => letters.checkWord(a, round.tiles, dictionaries[language], {
+      language, properNames: names[language], allowProperNames, classroomFilter,
+    }));
+    round.overrides = round.results.map((result, i) => {
+      const override = round.overrides?.[i];
+      return canOverride(result, override, allowProperNames) ? override : null;
+    });
+  }
+
+  function checkNumberAnswers(round) {
+    // Calculations are language-independent; errors contain both translations.
+    // Like all UI labels, the fallback message follows the current interface.
+    round.results = round.answers.map((a) =>
+      String(a).trim() ? numbers.checkCalculation(a, round.numbers, state.settings.language) : null
+    );
+  }
+
+  function checkAnswers() {
+    update((s) => {
+      const round = s.round;
+      if (round.type === T.LETTERS) checkLetterAnswers(round);
+      else checkNumberAnswers(round);
+    });
+  }
+
+  function setOverride(team, value) {
+    const round = state.round;
+    if (round?.type !== T.LETTERS || round.phase !== "answers" || ![0, 1].includes(team)) return;
+    const result = round.results?.[team];
+    if (!canOverride(result, value, roundSettings().allowProperNames)) return;
+    update(() => {
+      round.overrides[team] = round.overrides[team] === value ? null : value;
+    });
+  }
+
+  // Knowledge mutations occur only with the recorded score, so undo can
+  // reverse the exact changes instead of guessing from the winning answer.
+  function applyLearning(round) {
+    const { language, allowProperNames } = roundSettings();
+    const dict = (allowProperNames ? names : dictionaries)[language];
+    const changes = [];
+    round.results.forEach((result, i) => {
+      const override = round.overrides[i];
+      if (!canOverride(result, override, allowProperNames)) return;
+      const word = result.word;
+      if (override === "accept" && !dict.has(word)) {
+        dict.accept(word);
+        changes.push({ word, added: true });
+      } else if (override === "reject-forget" && dict.has(word) && !dict.hasListed(word)) {
+        dict.reject(word);
+        changes.push({ word, added: false });
+      }
+    });
+    return { language, allowProperNames, changes };
+  }
+
+  function learningUndoPlan(entry) {
+    const detail = entry?.detail;
+    const learning = detail?.learning;
+    if (entry?.type !== T.LETTERS || !isObject(learning)) return;
+    const { language, allowProperNames, changes } = learning;
+    if (!["el", "en"].includes(language) || typeof allowProperNames !== "boolean" ||
+        !Array.isArray(changes) || changes.length > 2 || !pair(detail.words, string) ||
+        typeof detail.tiles !== "string") return;
+    const alphabet = language === "en" ? /^[A-Z]+$/ : /^[Α-Ω]+$/;
+    if (!alphabet.test(detail.tiles) || detail.tiles.length > 10) return;
+    const dict = (allowProperNames ? names : dictionaries)[language];
+    const seen = new Set();
+    const isBundled = (word) => dictionaries[language].hasListed(word) || names[language].hasListed(word);
+    // Reject malformed or inconsistent metadata as a whole. A dictionary
+    // update may promote a learned word into a bundled list: validate its
+    // history too, but do not require the old learned membership to survive.
+    for (const change of changes) {
+      if (!isObject(change) || !string(change.word) || !alphabet.test(change.word) ||
+          change.word.length > 10 || typeof change.added !== "boolean" ||
+          seen.has(change.word) || !detail.words.includes(change.word) ||
+          !letters.canForm(change.word, [...detail.tiles]) ||
+          (!isBundled(change.word) && dict.has(change.word) !== change.added)) return;
+      seen.add(change.word);
+    }
+    return { dict, isBundled, changes };
+  }
+
+  function undoLearning(plan) {
+    if (!plan) return;
+    const { dict, isBundled, changes } = plan;
+    for (const { word, added } of changes) {
+      if (added) dict.reject(word); // deletes only learned extras, never a bundled word
+      else if (!isBundled(word)) dict.accept(word);
+    }
+  }
+
+  function reveal() {
+    const round = state.round;
+    if (!round || round.recorded) return;
+    if (!round.results) checkAnswers();
+    // A contextual school ruling must be deliberate. Enter and direct reveal
+    // requests follow the same guard, including restored pending rounds.
+    if (round.type === T.LETTERS && round.results.some((res, i) =>
+      res?.status === "classroom-review" && !["accept-classroom", "reject"].includes(round.overrides[i]))) return;
+    update((s) => {
+      const r = s.round;
+      let points;
+      let detail;
+      if (r.type === T.LETTERS) {
+        const effective = r.results.map((res, i) => effectiveLetterResult(res, r.overrides[i]));
+        points = letters.awardLetters(effective, lettersRules());
+        detail = { tiles: r.tiles.join(""), words: effective.map((e) => (e ? e.word : "")),
+          learning: applyLearning(r) };
+      } else {
+        const rules = T.isTiebreak(s.match) ? { scoring: "tiebreak" } : numbersRules();
+        points = numbers.awardNumbers(r.results, r.target, rules);
+        detail = { numbers: r.numbers.slice(), target: r.target, values: r.results.map((e) => (e && e.ok ? e.value : null)) };
+      }
+      r.points = points;
+      r.phase = "reveal";
+      r.recorded = true;
+      s.match = T.recordRound(s.match, { type: r.type, points, detail });
+      if (T.winnerOf(s.match) !== null) sounds.win();
+    });
+  }
+
+  function nextStep() {
+    const match = state.match;
+    if (!match) return;
+    if (T.winnerOf(match) !== null) {
+      update((s) => {
+        s.view = "result";
+      });
+      return;
+    }
+    const type = T.nextRoundType(match);
+    if (type) startRound(type);
+  }
+
+  function finishMatch() {
+    if (!state.match) return;
+    const winnerSlot = T.winnerOf(state.match);
+    if (winnerSlot === null) {
+      update((s) => { s.view = "match"; });
+      return;
+    }
+    update((s) => {
+      if (s.bracket && s.matchRef) {
+        s.bracket = T.setWinner(s.bracket, s.matchRef.round, s.matchRef.match, s.matchRef.teams[winnerSlot]);
+        s.view = "bracket";
+      } else {
+        s.view = "home";
+      }
+      s.match = null;
+      s.matchRef = null;
+      s.round = null;
+    });
+  }
+
+  function correctWinner(r, m) {
+    const b = state.bracket;
+    const match = b?.rounds[r]?.[m];
+    if (!match || match.winner === null || !match.slots.every(Number.isInteger)) return;
+    const next = match.slots[0] === match.winner ? match.slots[1] : match.slots[0];
+    const cleared = T.dependentResults(b, r, m).length;
+    const ref = state.matchRef;
+    const dropsMatch = Boolean(state.match && ref && ref.round > r && ref.match === (m >> (ref.round - r)));
+    const question = tr(`Να οριστεί νικητής η ομάδα «${b.teams[next]}» αντί για την ομάδα «${b.teams[match.winner]}»;`,
+      `Set “${b.teams[next]}” as the winner instead of “${b.teams[match.winner]}”?`) +
+      (cleared ? tr(cleared === 1 ? " Θα διαγραφεί και 1 επόμενο αποτέλεσμα που εξαρτάται από αυτό."
+        : ` Θα διαγραφούν και ${cleared} επόμενα αποτελέσματα που εξαρτώνται από αυτό.`,
+        ` This also clears ${cleared} later result(s) that depend on it.`) : "") +
+      (dropsMatch ? tr(" Ο ενεργός αγώνας εξαρτάται από αυτό και θα χαθεί μαζί με το σκορ του.",
+        " The active match depends on it and will be lost with its score.") : "");
+    if (!window.confirm(question)) return;
+    update((s) => {
+      s.bracket = T.correctWinner(b, r, m);
+      if (dropsMatch) {
+        s.match = null;
+        s.matchRef = null;
+        s.round = null;
+      }
+    });
+  }
+
+  function undoLastRound() {
+    if (!state.match || state.match.history.length === 0) return;
+    const entry = state.match.history.at(-1);
+    const plan = learningUndoPlan(entry);
+    let question = entry.type !== T.LETTERS
+      ? tr("Αναίρεση του τελευταίου γύρου και των πόντων του;", "Undo the last round and its points?")
+      : plan
+        ? tr("Αναίρεση του τελευταίου γύρου; Οι πόντοι του και οι αλλαγές στις αποθηκευμένες λέξεις αναιρούνται.", "Undo the last round? Its points and learned-word changes will be reversed.")
+        : tr("Αναίρεση των πόντων του τελευταίου γύρου; Δεν υπάρχουν επαληθεύσιμα στοιχεία αλλαγών στις αποθηκευμένες λέξεις και αυτές θα μείνουν ως έχουν.", "Undo the last round's points? Learned words will stay unchanged because their changes cannot be verified.");
+    if (state.round && !state.round.recorded) {
+      question += tr(" Ο τρέχων μη βαθμολογημένος γύρος θα χαθεί μαζί με τυχόν κλήρωση, απαντήσεις και χρόνο.",
+        " The current unscored round will be discarded, including any draw, answers and timer.");
+    }
+    if (!window.confirm(question)) return;
+    stopTimer();
+    update((s) => {
+      undoLearning(plan);
+      s.match = T.undoRound(s.match);
+      s.view = "match";
+      const type = T.nextRoundType(s.match) || entry.type;
+      s.round = makeRound(type);
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // Rendering
+  // ------------------------------------------------------------------
+
+  function controlKey(el) {
+    if (!el?.matches?.(FOCUSABLE + ", #settings-error")) return null;
+    const attrs = CONTROL_KEYS.map((attr) => el.getAttribute(attr));
+    return attrs.some((v) => v !== null) ? JSON.stringify([el.tagName, ...attrs]) : null;
+  }
+
+  function focusEquivalent(scope, key) {
+    if (!key || !scope) return null;
+    return Array.from(scope.querySelectorAll(FOCUSABLE + ", #settings-error")).find((el) => controlKey(el) === key);
+  }
+
+  function render() {
+    const active = document.activeElement;
+    const oldModal = app.querySelector(".modal");
+    const hadModal = Boolean(oldModal);
+    const inScope = (oldModal || app).contains?.(active);
+    const previousKey = inScope ? controlKey(active) : null;
+    if (state.modal && !hadModal) modalOpener ||= previousKey;
+    const nextView = [state.view, state.round?.type, state.round?.phase, state.modal].join(":");
+    const viewChanged = renderedView !== nextView;
+    renderedView = nextView;
+    const views = {
+      home: renderHome,
+      "setup-tournament": renderSetupTournament,
+      "setup-match": renderSetupMatch,
+      bracket: renderBracket,
+      match: renderMatch,
+      result: renderResult,
+    };
+    const screen = recoveryControlsHtml() + (views[state.view] || renderHome)();
+    app.innerHTML = state.modal ? '<div class="game-screen" inert>' + screen + '</div>' + renderModal() : screen;
+    fitBracketNames();
+    document.title = activeTitle();
+    if (document.documentElement) document.documentElement.lang = state.settings.language;
+    showSaveNotice();
+    showAudioNotice();
+    if (state.view === "match" && state.round && state.round.phase === "running" && timer) {
+      updateTimerDom(Math.max(0, timer.endsAt - Date.now()), timer.duration);
+    }
+    const modal = app.querySelector(".modal");
+    const scope = modal || app;
+    const restoring = hadModal && !modal ? modalOpener : (hadModal && modal) || !viewChanged ? previousKey : null;
+    if (!modal) modalOpener = null;
+    const equivalent = focusEquivalent(scope, restoring);
+    const target = equivalent || (viewChanged || previousKey ? scope.querySelector("[data-autofocus]") : null) ||
+      (modal && (viewChanged || previousKey) ? modal : null);
+    if (target) {
+      target.focus();
+      if (equivalent && typeof active?.selectionStart === "number" && typeof target.setSelectionRange === "function") {
+        target.setSelectionRange(active.selectionStart, active.selectionEnd);
+      }
+    }
+    const settingsStatus = document.getElementById("settings-status");
+    if (settingsStatus && settingsStatus !== app) {
+      const error = state.modal === "settings" ? state.settingsError || "" : "";
+      if (settingsStatus.textContent !== error) settingsStatus.textContent = error;
+    }
+    for (const [id, message] of [["setup-status", !modal && state.view === "setup-tournament" ? state.setupError || "" : ""],
+      ["draw-status", !modal && state.view === "match" && state.round?.type === T.NUMBERS && state.round.phase === "choose"
+        ? drawError(state.round) : ""]]) {
+      const region = document.getElementById(id);
+      if (region && region !== app && region.textContent !== message) region.textContent = message;
+    }
+    const status = document.getElementById("answer-status");
+    if (status && status !== app) {
+      const results = !modal && state.view === "match" ? Array.from(app.querySelectorAll(".answer .verdict"))
+        .map((verdict, index) => teamNames()[index] + ": " + verdict.textContent).join(". ") || drawAnnouncement(state.round) : "";
+      if (status.textContent !== results) status.textContent = results;
+    }
+  }
+
+  /** Text for the shared status region after a tile or number draw. */
+  function drawAnnouncement(round) {
+    if (round?.type === T.LETTERS && round.phase === "pick" && round.tiles.length) {
+      return `${tr("Νέο γράμμα:", "New letter:")} ${round.tiles.at(-1)} (${round.tiles.length}/${roundSettings().letterCount})`;
+    }
+    if (round?.phase !== "ready") return "";
+    return round.type === T.LETTERS
+      ? `${tr("Γράμματα:", "Letters:")} ${round.tiles.join(", ")}`
+      : `${tr("Αριθμοί:", "Numbers:")} ${round.numbers.join(", ")}. ${tr("Στόχος:", "Target:")} ${round.target}`;
+  }
+
+  function titleHtml() {
+    const t = esc(activeTitle());
+    return `<h1 class="title"><span class="t-letters">${t}</span></h1>`;
+  }
+
+  function renderHome() {
+    const hasMatch = Boolean(state.match);
+    const hasBracket = Boolean(state.bracket);
+    return `
+      <main class="home">
+        ${titleHtml()}
+        <div class="subtitle">${tr("Γράμματα και αριθμοί για ομάδες", "Letters and numbers for teams")} · ${state.settings.letterCount} ${tr("γράμματα", "letters")} ·
+          ${state.settings.secondsLetters}″ ${tr("για λέξεις", "for words")} · ${state.settings.secondsNumbers}″ ${tr("για αριθμούς", "for numbers")}</div>
+        <div class="menu">
+          ${hasMatch ? `<button class="primary big" data-action="resume-match">${tr("Συνέχεια ματς", "Resume match")}</button>` : ""}
+          ${hasBracket ? `<button class="big" data-action="show-bracket">${tr("Ταμπλό τουρνουά", "Tournament bracket")}</button>` : ""}
+          <button class="big ${hasMatch ? "" : "primary"}" data-action="setup-tournament">${tr("Νέο τουρνουά", "New tournament")}</button>
+          <button class="big" data-action="setup-match">${tr("Ένα ματς", "Single match")}</button>
+          <button class="big" data-action="free-play">${tr("Ελεύθερο παιχνίδι", "Free play")}</button>
+        </div>
+        <p class="hint" style="margin-top:2rem">
+          <button class="ghost" data-action="open-settings">${tr("Ρυθμίσεις", "Settings")}</button>
+          <button class="ghost" data-action="open-help">${tr("Κανόνες και πλήκτρα", "Rules and keys")}</button>
+          <button class="ghost" data-action="fullscreen">${tr("Πλήρης οθόνη", "Full screen")}</button>
+        </p>
+        <p class="hint">${tr("Λεξικό:", "Dictionary:")} ${dictionaries[state.settings.language].words.length.toLocaleString(state.settings.language)} ${tr("λέξεις", "words")}</p>
+      </main>`;
+  }
+
+  function formatOptions(selected, includeFree) {
+    return ["short", "standard", "final"].concat(includeFree ? ["free"] : [])
+      .map((id) => {
+        const f = T.FORMATS[id];
+        const desc = f.rounds.length
+          ? f.rounds.map((r) => (r === T.LETTERS ? tr("Γ", "L") : tr("Α", "N"))).join("-")
+          : tr("ο παρουσιαστής διαλέγει κάθε γύρο", "the presenter chooses each round");
+        return `<option value="${id}" ${id === selected ? "selected" : ""}>${localFormat(f)} (${desc})</option>`;
+      })
+      .join("");
+  }
+
+  function renderSetupTournament() {
+    const saved = state.setupTeams || [tr("Ε΄ – Ομάδα 1", "Grade 5 – Team 1"), tr("Ε΄ – Ομάδα 2", "Grade 5 – Team 2"), tr("Στ΄ – Ομάδα 1", "Grade 6 – Team 1"), tr("Στ΄ – Ομάδα 2", "Grade 6 – Team 2")];
+    const savedHs = state.setupHeadStarts || [];
+    const described = state.setupError ? ' aria-describedby="setup-error"' : "";
+    const rows = [];
+    for (let i = 0; i < T.MAX_TEAMS; i += 1) {
+      rows.push(`<div class="team-row"><input name="team"${described} maxlength="40" value="${esc(saved[i] || "")}" placeholder="${tr("Ομάδα", "Team")} ${i + 1}" aria-label="${tr("Ομάδα", "Team")} ${i + 1}">
+        <input name="headStart"${described} type="number" min="0" max="50" value="${Number(savedHs[i]) || 0}" aria-label="${tr("Αβάντζ ομάδας", "Team head start")} ${i + 1}" title="${tr("Αβάντζ (πόντοι εκκίνησης)", "Head start (starting points)")}"></div>`);
+    }
+    return `
+      <main class="setup">
+        <h1>${tr("Νέο τουρνουά (νοκ-άουτ)", "New knockout tournament")}</h1>
+        <p class="hint"> ${tr(`Γράψτε 2–${T.MAX_TEAMS} ομάδες. Αν χρειάζονται απευθείας προκρίσεις, τις παίρνουν οι πρώτες ομάδες.
+          Οι υπόλοιπες παίζουν σε ζευγάρια με τη σειρά που γράφτηκαν.
+          Ο αριθμός δίπλα σε κάθε ομάδα είναι το <strong>αβάντζ</strong>: πόντοι με τους οποίους ξεκινά κάθε ματς της,
+          όταν μικρότερη τάξη παίζει με μεγαλύτερη (π.χ. Γ΄–Δ΄ με Ε΄–Στ΄). Αφήστε 0 όταν παίζουν ίδιες τάξεις.`,
+          `Enter 2–${T.MAX_TEAMS} teams. If byes are needed, the first teams receive them.
+          Other teams play in pairs in the entered order. The number beside each team is its <strong>head start</strong>:
+          starting points for each match when a younger grade plays an older one. Leave 0 for equal grades.`)}</p>
+        <form id="tournament-form">
+          <div class="team-list">${rows.join("")}</div>
+          <div class="field"><label for="matchFormat">${tr("Ματς πριν τον τελικό", "Matches before the final")}</label>
+            <select id="matchFormat" name="matchFormat">${formatOptions(state.setupMatchFormat || "standard")}</select></div>
+          <div class="field"><label for="finalFormat">${tr("Τελικός", "Final")}</label>
+            <select id="finalFormat" name="finalFormat">${formatOptions(state.setupFinalFormat || "final")}</select></div>
+          ${state.setupError ? `<p id="setup-error" class="error-text">${esc(state.setupError)}</p>` : ""}
+          <div class="actions">
+            <button type="button" data-action="go-home">${tr("Πίσω", "Back")}</button>
+            <button type="submit" class="primary"${described}>${tr("Δημιουργία ταμπλό", "Create bracket")}</button>
+          </div>
+        </form>
+      </main>`;
+  }
+
+  function renderSetupMatch() {
+    return `
+      <main class="setup">
+        <h1>${tr("Ένα ματς", "Single match")}</h1>
+        <form id="match-form">
+          <div class="team-list">
+            <div class="team-row"><input name="team" maxlength="40" value="${tr("Ομάδα Α", "Team A")}" aria-label="${tr("Πρώτη ομάδα", "First team")}">
+              <input name="headStart" type="number" min="0" max="50" value="0" aria-label="${tr("Αβάντζ πρώτης ομάδας", "First team head start")}" title="${tr("Αβάντζ (πόντοι εκκίνησης)", "Head start (starting points)")}"></div>
+            <div class="team-row"><input name="team" maxlength="40" value="${tr("Ομάδα Β", "Team B")}" aria-label="${tr("Δεύτερη ομάδα", "Second team")}">
+              <input name="headStart" type="number" min="0" max="50" value="0" aria-label="${tr("Αβάντζ δεύτερης ομάδας", "Second team head start")}" title="${tr("Αβάντζ (πόντοι εκκίνησης)", "Head start (starting points)")}"></div>
+          </div>
+          <p class="hint">${tr("Αβάντζ: πόντοι εκκίνησης για μικρότερη τάξη που παίζει με μεγαλύτερη· 0 για ίδιες τάξεις.", "Head start: starting points for a younger grade playing an older grade; 0 for equal grades.")}</p>
+          <div class="field"><label for="format">${tr("Μορφή", "Format")}</label>
+            <select id="format" name="format">${formatOptions("standard", true)}</select></div>
+          <p class="hint">${tr("Γ = γύρος γραμμάτων, Α = γύρος αριθμών. Το «Ελεύθερο» ταιριάζει για ζέσταμα ή σκυταλοδρομία ομάδων.", "L = letters, N = numbers. Free play is useful for warm-ups and team relays.")}</p>
+          <div class="actions">
+            <button type="button" data-action="go-home">${tr("Πίσω", "Back")}</button>
+            <button type="submit" class="primary">${tr("Έναρξη", "Start")}</button>
+          </div>
+        </form>
+      </main>`;
+  }
+
+  function bracketName(name) {
+    return `<span class="bracket-name">${esc(name)}</span>`;
+  }
+
+  /**
+   * In the 16-team bracket a row has the height of one normal line. Shrink each
+   * name until all of it, wrapped as needed, fits that height.
+   */
+  function fitBracketNames() {
+    let tooBig = Array.from(app.querySelectorAll?.(".bracket-large .bracket-name") || [], (el) =>
+      ({ el, height: 1.25 * parseFloat(getComputedStyle(el.parentElement).fontSize) }));
+    // Write every size before measuring, so each step needs a single layout.
+    for (const size of [1, 0.85, 0.7, 0.6, 0.55, 0.5, 0.45, 0.4]) {
+      for (const { el } of tooBig) el.style.fontSize = `${size}em`;
+      tooBig = tooBig.filter(({ el, height }) => el.offsetHeight > height || el.scrollWidth > el.clientWidth + 1);
+    }
+  }
+
+  function renderBracket() {
+    const b = state.bracket;
+    if (!b) return renderHome();
+    const champion = T.championOf(b);
+    const columns = b.rounds
+      .map((round, r) => {
+        const matches = round
+          .map((match, m) => {
+            if (match.slots[1] === T.BYE) {
+              return `<div class="bracket-match"><div class="bracket-team winner">${bracketName(b.teams[match.slots[0]])}</div>
+                <div class="bracket-team pending">${tr("απευθείας πρόκριση", "bye")}</div></div>`;
+            }
+            const teamsHtml = match.slots
+              .map((slot) => {
+                if (typeof slot !== "number") return `<div class="bracket-team pending"><span aria-hidden="true">—</span><span class="screen-reader-only">${tr("Εκκρεμεί ομάδα", "Team pending")}</span></div>`;
+                const cls = match.winner === null ? "" : match.winner === slot ? "winner" : "loser";
+                const correct = cls === "loser"
+                  ? `<button class="correct-winner" data-action="correct-winner" data-round="${r}" data-match="${m}" title="${tr("Διόρθωση νικητή", "Correct winner")}" aria-label="${tr("Διόρθωση: νικητής είναι", "Correct: the winner is")} ${esc(b.teams[slot])}">⇄</button>`
+                  : "";
+                return `<div class="bracket-team ${cls}">${bracketName(b.teams[slot])}${cls === "winner" ? `<span class="screen-reader-only">(${tr("νικητής", "winner")})</span>` : ""}${correct}</div>`;
+              })
+              .join("");
+            const active = state.match && state.matchRef?.round === r && state.matchRef.match === m;
+            const playLabel = active ? tr("Συνέχεια ματς", "Resume match") : tr("Έναρξη ματς", "Start match");
+            const playable = match.winner === null && match.slots.every((x) => typeof x === "number");
+            return `<div class="bracket-match ${playable ? "playable" : ""}">${teamsHtml}
+              ${playable ? `<button class="primary" data-action="play-match" data-round="${r}" data-match="${m}" aria-label="${playLabel}: ${match.slots.map((slot) => esc(b.teams[slot])).join(" – ")}, ${localRoundName(b, r)}">${playLabel}</button>` : ""}
+            </div>`;
+          })
+          .join("");
+        return `<section class="bracket-round"><h2>${localRoundName(b, r)}</h2>${matches}</section>`;
+      })
+      .join("");
+    const banner = champion !== null
+      ? `<div class="winner-banner"><div class="trophy" aria-hidden="true">🏆</div>
+           <div class="who">${esc(b.teams[champion])}</div><div class="message">${tr("Πρωταθλητές!", "Champions!")}</div></div>${confettiHtml()}`
+      : `<div class="message">${esc(activeTitle())} · ${tr("Ταμπλό · απομένουν περίπου", "Bracket · about")} ${T.remainingRounds(b)} ${tr("γύροι", "rounds remaining")}</div>`;
+    return `
+      <div class="stage-area bracket-stage ${champion !== null && b.rounds.length === 4 ? "bracket-stage--champion-large" : ""}">${banner}</div>
+      <main class="bracket ${b.rounds.length === 4 ? "bracket-large" : ""}"><h1 class="screen-reader-only">${tr("Ταμπλό", "Bracket")}</h1>${columns}</main>
+      ${footerHtml()}`;
+  }
+
+  function scoreboardHtml() {
+    const match = state.match;
+    const names = teamNames();
+    const chooser = state.round && state.view === "match" ? T.chooserOf(match, state.round.recorded) : -1;
+    const format = T.formatById(match.format);
+    let stage = "";
+    if (state.bracket && state.matchRef) stage = localRoundName(state.bracket, state.matchRef.round);
+    else stage = format.id === "free" ? tr("Ελεύθερο παιχνίδι", "Free play") : tr("Ματς", "Match");
+    const index = T.currentRoundIndex(match) + (state.round && state.round.recorded ? 0 : 1);
+    let progress = state.round ? ` · ${tr("Γύρος", "Round")} ${index}` : "";
+    if (format.id !== "free") {
+      progress = T.isTiebreak(match) && !(state.round && state.round.recorded && index <= match.rounds.length)
+        ? tr(" · Γύρος ισοπαλίας", " · Tiebreak round")
+        : ` · ${tr("Γύρος", "Round")} ${Math.min(index, match.rounds.length)}/${match.rounds.length}`;
+    }
+    const kind = state.round
+      ? state.round.type === T.LETTERS
+        ? `<div class="kind letters">${tr("ΓΡΑΜΜΑΤΑ", "LETTERS")}</div>`
+        : `<div class="kind numbers">${tr("ΑΡΙΘΜΟΙ", "NUMBERS")}</div>`
+      : "";
+    return `
+      <header class="topbar">
+        <div class="team a ${chooser === 0 ? "chooser" : ""}"><span class="name">${esc(names[0])}${headStartNote(match, 0)}${chooser === 0 ? chooserNote() : ""}</span><span class="score">${match.scores[0]}</span></div>
+        <div class="round-info"><h1 class="screen-reader-only">${esc(names[0])} – ${esc(names[1])}</h1><div class="stage">${esc(stage)}${progress}</div>${kind}</div>
+        <div class="team b ${chooser === 1 ? "chooser" : ""}"><span class="name">${esc(names[1])}${headStartNote(match, 1)}${chooser === 1 ? chooserNote() : ""}</span><span class="score">${match.scores[1]}</span></div>
+      </header>`;
+  }
+
+  function chooserNote() {
+    return `<span class="chooser-note"> • ${tr("διαλέγει", "chooses")}</span>`;
+  }
+
+  function headStartNote(match, team) {
+    const hs = match.headStart ? match.headStart[team] : 0;
+    return hs > 0 ? `<span class="head-start">${tr("αβάντζ", "head start")} +${hs}</span>` : "";
+  }
+
+  function lettersTilesHtml(round) {
+    const total = roundSettings().letterCount;
+    const tiles = [];
+    for (let i = 0; i < total; i += 1) {
+      const letter = round.tiles[i];
+      tiles.push(letter
+        ? `<div class="tile ${round.justAdded === i && round.phase === "pick" ? "new" : ""}">${letter}</div>`
+        : `<div class="tile empty"></div>`);
+    }
+    const compact = round.phase === "answers" || round.phase === "reveal";
+    return `<div class="tiles ${compact ? "compact" : ""}" role="group" aria-label="${tr("Γράμματα", "Letters")}">${tiles.join("")}</div>`;
+  }
+
+  function numbersTilesHtml(round) {
+    const tiles = round.numbers.length
+      ? round.numbers.map((n) => `<div class="tile number">${n}</div>`)
+      : Array.from({ length: roundSettings().numberCount }, () => `<div class="tile number empty"></div>`);
+    const compact = round.phase === "answers" || round.phase === "reveal";
+    return `<div class="tiles ${compact ? "compact" : ""}" role="group" aria-label="${tr("Αριθμοί", "Numbers")}">${tiles.join("")}</div>`;
+  }
+
+  function letterVerdictHtml(result, override) {
+    if (!result || result.status === "empty") return `<div class="verdict">${tr("Χωρίς απάντηση", "No answer")}</div>`;
+    const eff = effectiveLetterResult(result, override);
+    const n = result.length;
+    const word = hideClassroomAnswer(result.word) ? tr("Κρυφή λέξη", "Hidden word") : result.word;
+    const messages = {
+      valid: [`✓ ${tr("ΕΓΚΥΡΗ", "VALID")} · ${word} · ${n} ${tr("γράμματα", "letters")}`, eff.classroomApproved ? tr("Κατάλληλη σημασία δεκτή από τον κριτή μόνο για τον γύρο", "Classroom-appropriate meaning accepted for this round only") : eff.ordinarySense ? tr("Κοινή σημασία δεκτή από τον κριτή", "Ordinary sense accepted by the judge") : eff.roundOnly ? tr("Δεκτή μόνο για τον γύρο", "Accepted this round only") : eff.accepted ? tr("Δεκτή από τον κριτή", "Accepted by the judge") : result.properName ? tr("Κύριο όνομα", "Proper name") : tr("Υπάρχει στο λεξικό", "Found in the dictionary")],
+      letters: [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${word}`, tr("Χρησιμοποιεί γράμματα που δεν υπάρχουν στα πλακίδια", "Uses letters not available on the tiles")],
+      dictionary: [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${word}`, tr("Δεν βρέθηκε στο λεξικό · ο κριτής μπορεί να τη δεχτεί", "Not found in the dictionary; the judge may accept it")],
+      "proper-name": [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${word}`, tr("Τα κύρια ονόματα δεν επιτρέπονται. Ο κριτής μπορεί να δεχτεί μόνο κοινή σημασία.", "Proper names are not allowed. The judge may accept an ordinary meaning only.")],
+      "not-greek": [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${word}`, roundSettings().language === "el" ? tr("Μόνο ελληνικά γράμματα", "Greek letters only") : tr("Μόνο αγγλικά γράμματα", "English letters only")],
+      inappropriate: [tr("✗ ΑΚΑΤΑΛΛΗΛΗ ΛΕΞΗ", "✗ INAPPROPRIATE WORD"), tr("Δεν βαθμολογείται με ενεργό το σχολικό φίλτρο.", "Not scored with the classroom filter enabled.")],
+      "classroom-review": [tr("Χρειάζεται κρίση εκπαιδευτικού", "Teacher ruling required"), tr("Δεχτείτε μόνο κατάλληλη σημασία, έγκυρη και σύμφωνα με τον κανόνα ονομάτων του γύρου.", "Accept only a classroom-appropriate meaning that is valid under this round’s names rule.")],
+      rejected: [`✗ ${tr("ΑΚΥΡΗ", "INVALID")} · ${word}`, override === "reject-forget"
+        ? state.round?.recorded
+          ? tr("Απορρίφθηκε και διαγράφηκε από τις αποθηκευμένες λέξεις", "Rejected and forgotten")
+          : tr("Απορρίφθηκε· διαγραφή από τις αποθηκευμένες λέξεις κατά τη βαθμολόγηση", "Rejected; forget learned word when scored")
+        : tr("Απορρίφθηκε από τον κριτή", "Rejected by the judge")],
+    };
+    const [main, detail] = messages[eff.status] || ["", ""];
+    return `<div class="verdict ${eff.status === "valid" ? "ok" : "bad"}">${esc(main)}<span class="detail">${esc(detail)}</span></div>`;
+  }
+
+  function numberVerdictHtml(result, target) {
+    if (!result) return `<div class="verdict">${tr("Χωρίς απάντηση", "No answer")}</div>`;
+    if (!result.ok) return `<div class="verdict bad">✗ ${tr("ΑΚΥΡΗ πράξη", "INVALID calculation")}<span class="detail">${esc(tr(result.messageEl || result.message, result.messageEn || "Invalid calculation."))}</span></div>`;
+    const distance = Math.abs(result.value - target);
+    const detail = distance === 0 ? tr("Ακριβώς στον στόχο!", "Exactly on target!") : `${distance} ${tr("μακριά από τον στόχο", "away from the target")}`;
+    return `<div class="verdict ${distance === 0 ? "ok" : ""}">✓ ${tr("ΕΓΚΥΡΗ", "VALID")} · = ${result.value}<span class="detail">${esc(detail)}</span></div>`;
+  }
+
+  function hideClassroomAnswer(answer) {
+    if (!roundSettings().classroomFilter) return false;
+    const content = letters.classroomContent(answer, roundSettings().language);
+    // A ruling changes eligibility and points, never classroom visibility.
+    return content === "inappropriate" || content === "classroom-review";
+  }
+
+  function answerPanelsHtml(round) {
+    const names = teamNames();
+    return `<div class="answers">${[0, 1]
+      .map((i) => {
+        const result = round.results ? round.results[i] : undefined;
+        const revealed = round.phase === "reveal";
+        let input;
+        let keypad;
+        let verdict = "";
+        const masked = round.type === T.LETTERS && hideClassroomAnswer(round.answers[i]);
+        if (revealed) {
+          input = `<div class="answer-text">${masked ? tr("Κρυφή λέξη", "Hidden word") : esc(round.answers[i]) || "—"}</div>`;
+        }
+        if (round.type === T.LETTERS) {
+          input = input || `<input type="${masked ? "password" : "text"}" data-answer="${i}" value="${esc(round.answers[i])}" placeholder="${tr("Λέξη της ομάδας", "Team word")}" aria-label="${tr("Λέξη:", "Word:")} ${esc(names[i])}"
+            autocomplete="off" spellcheck="false" ${revealed ? "disabled" : ""} ${i === 0 && !round.results ? "data-autofocus" : ""}>`;
+          keypad = revealed ? "" : `<div class="mini-tiles" role="group" aria-label="${tr("Πληκτρολόγιο:", "Keypad:")} ${esc(names[i])}">${round.tiles
+            .map((t) => `<button data-action="type" data-team="${i}" data-text="${t}" aria-label="${t}: ${esc(names[i])}">${t}</button>`)
+            .join("")}<button class="op" data-action="backspace" data-team="${i}" aria-label="${tr("Σβήσιμο", "Delete")}: ${esc(names[i])}">⌫</button></div>`;
+          if (result !== undefined) {
+            verdict = letterVerdictHtml(result, round.overrides[i]);
+            if (!revealed && result && result.status !== "empty" && result.status !== "letters" && result.status !== "not-greek" && result.status !== "inappropriate") {
+              const rulingButton = (value, label) => {
+                const pressed = round.overrides[i] === value;
+                return `<button data-action="override" data-team="${i}" data-value="${value}" aria-pressed="${pressed}" aria-label="${esc(label)}: ${esc(names[i])}">${pressed ? "✓ " : ""}${label}</button>`;
+              };
+              verdict += `<div class="controls">
+                ${result.status === "dictionary" ? rulingButton("accept", tr("Δεκτή και αποθήκευση", "Accept and remember")) : ""}
+                ${result.status === "dictionary" ? rulingButton("accept-once", tr("Δεκτή μόνο για τον γύρο", "Accept this round only")) : ""}
+                ${result.status === "valid" && result.accepted ? rulingButton("reject-forget", tr("Απόρριψη και διαγραφή από τις αποθηκευμένες λέξεις", "Reject and forget")) : ""}
+                ${result.status === "classroom-review" ? rulingButton("accept-classroom", tr("Κατάλληλη σημασία σύμφωνα με τους κανόνες", "Classroom-appropriate meaning allowed by rules")) : ""}
+                ${result.status === "proper-name" ? rulingButton("accept-ordinary", tr("Δεκτή ως κοινή λέξη", "Accept as ordinary word")) : ""}
+                ${rulingButton("reject", tr("Απορρίπτεται", "Reject"))}
+              </div>`;
+            }
+          }
+        } else {
+          input = input || `<textarea data-answer="${i}" placeholder="${tr("π.χ. (75 + 25) × 3 − 7 ή ένα βήμα σε κάθε γραμμή", "e.g. (75 + 25) × 3 − 7 or one step per line")}" aria-label="${tr("Πράξεις:", "Calculation:")} ${esc(names[i])}"
+            spellcheck="false" ${revealed ? "disabled" : ""} ${i === 0 && !round.results ? "data-autofocus" : ""}>${esc(round.answers[i])}</textarea>`;
+          const ops = ["+", "−", "×", "÷", "(", ")", "="];
+          keypad = revealed ? "" : `<div class="mini-tiles" role="group" aria-label="${tr("Πληκτρολόγιο:", "Keypad:")} ${esc(names[i])}">${round.numbers
+            .map((n) => `<button class="num" data-action="type" data-team="${i}" data-text=" ${n} " aria-label="${n}: ${esc(names[i])}">${n}</button>`)
+            .join("")}${ops
+            .map((o) => `<button class="op" data-action="type" data-team="${i}" data-text=" ${o} " aria-label="${o}: ${esc(names[i])}">${o}</button>`)
+            .join("")}<button class="op" data-action="type" data-team="${i}" data-text="\n" aria-label="${tr("Νέο βήμα", "New step")}: ${esc(names[i])}">↵</button>
+            <button class="op" data-action="backspace" data-team="${i}" aria-label="${tr("Σβήσιμο", "Delete")}: ${esc(names[i])}">⌫</button></div>`;
+          if (result !== undefined) verdict = numberVerdictHtml(result, round.target);
+        }
+        const points = revealed ? `<span class="points">+${round.points[i]}</span>` : "";
+        return `<section class="answer ${i === 1 ? "b" : ""} ${revealed ? "revealed" : ""}"><h2>${esc(names[i])}${points}</h2>${input}${keypad}${verdict}</section>`;
+      })
+      .join("")}</div>`;
+  }
+
+  function renderLettersStage(round) {
+    const match = state.match;
+    const names = teamNames();
+    const parts = [`<p class="hint">${roundSettings().language === "el" ? tr("Ελληνικά", "Greek") : tr("Αγγλικά", "English")} · ${roundSettings().allowProperNames ? tr("Κύρια ονόματα δεκτά", "Proper names allowed") : tr("Χωρίς κύρια ονόματα", "No proper names")} · ${roundSettings().classroomFilter ? tr("Σχολικό φίλτρο ενεργό", "Classroom filter on") : tr("Σχολικό φίλτρο ανενεργό", "Classroom filter off")}</p>`, lettersTilesHtml(round)];
+    if (round.phase === "pick") {
+      const rules = lettersRules();
+      const allowed = letters.allowedKinds(round.tiles, rules);
+      parts.unshift(`<div class="message">${tr("Διαλέγει:", "Choosing:")} <strong>${esc(names[T.chooserOf(match)])}</strong> · ${tr("γράμμα", "letter")} ${round.tiles.length + 1} ${tr("από", "of")} ${rules.total}</div>`);
+      parts.push(`<div class="controls">
+        <button class="big primary" data-action="vowel" ${allowed.vowel ? "" : "disabled"}>${tr("Φωνήεν", "Vowel")}<kbd aria-hidden="true">F</kbd></button>
+        <button class="big primary" data-action="consonant" ${allowed.consonant ? "" : "disabled"}>${tr("Σύμφωνο", "Consonant")}<kbd aria-hidden="true">S</kbd></button>
+      </div>
+      <div class="hint">${tr("Τουλάχιστον", "At least")} ${rules.minVowels} ${tr("φωνήεντα και", "vowels and")} ${rules.minConsonants} ${tr("σύμφωνα", "consonants")}</div>`);
+    } else if (round.phase === "ready") {
+      parts.push(`<div class="controls"><button class="big primary" data-action="start-timer" data-autofocus>${tr("Έναρξη χρόνου", "Start timer")}<kbd aria-hidden="true">Space</kbd></button></div>`);
+    } else if (round.phase === "running") {
+      parts.push(timerHtml(roundSeconds()));
+      parts.push(`<div class="message silence">${tr("🤫 Σιωπή στην κερκίδα: γράψτε κι εσείς στο χαρτί σας!", "🤫 Quiet, audience: write your own answer on paper!")}</div>`);
+      parts.push(`<div class="controls"><button data-action="end-timer">${tr("Τέλος χρόνου", "End timer")}</button></div>`);
+    } else if (round.phase === "answers") {
+      parts.push(`<div class="message">${tr("Γράψτε τη λέξη κάθε ομάδας", "Enter each team's word")}</div>`);
+      parts.push(answerPanelsHtml(round));
+      const needsRuling = round.results?.some((res, i) => res?.status === "classroom-review" &&
+        !["accept-classroom", "reject"].includes(round.overrides[i]));
+      if (needsRuling) parts.push(`<p class="message" role="status">${tr("Απαιτείται κρίση εκπαιδευτικού πριν από τη βαθμολογία.", "A teacher ruling is required before scoring.")}</p>`);
+      parts.push(`<div class="controls">
+        <button class="big" data-action="check">${tr("Έλεγχος", "Check")}</button>
+        <button class="big primary" data-action="reveal" ${needsRuling ? "disabled" : ""}>${tr("Βαθμολογία και λύση", "Score and solution")}<kbd aria-hidden="true">Enter</kbd></button></div>`);
+    } else if (round.phase === "reveal") {
+      parts.push(answerPanelsHtml(round));
+      const entries = suggestions[roundSettings().language](round.tiles, roundSettings().bestWords);
+      parts.push(entries.length
+        ? `<section class="reveal"><h2 class="message">${tr("Προτάσεις λέξεων", "Word suggestions")}</h2>
+           <ul class="word-suggestions">${entries.map(({ word, length, explanation }) =>
+             `<li>${esc(word)}<span class="len">${length}<span class="screen-reader-only"> ${tr("γράμματα", "letters")}</span></span>
+               ${explanation ? `<span class="word-explanation">${esc(explanation)}</span>` : ""}</li>`
+           ).join("")}</ul></section>`
+        : `<p class="message">${tr("Δεν υπάρχει πρόταση για αυτά τα γράμματα.", "No suggestions for these letters.")}</p>`);
+      parts.push(nextControlsHtml());
+    }
+    return parts.join("");
+  }
+
+  function drawError(round) {
+    return round.error ? tr(round.error, round.errorEn || "No reachable target found. Try another draw.") : "";
+  }
+
+  function renderNumbersStage(round) {
+    const match = state.match;
+    const names = teamNames();
+    const parts = [];
+    if (round.phase === "choose" || round.phase === "working") {
+      parts.push(`<div class="message">${tr("Διαλέγει:", "Choosing:")} <strong>${esc(names[T.chooserOf(match)])}</strong> · ${tr("πόσοι μεγάλοι αριθμοί", "how many large numbers")} (25, 50, 75, 100)?</div>`);
+      const maxLarge = Math.min(numbers.LARGE.length, roundSettings().numberCount);
+      parts.push(numbersTilesHtml(round));
+      if (round.phase === "working") {
+        parts.push(`<div class="message">${tr("Ετοιμάζεται ο στόχος…", "Preparing a target…")}</div>`);
+      } else {
+        parts.push(`<div class="controls">${[0, 1, 2, 3, 4]
+          .filter((k) => k <= maxLarge)
+          .map((k) => `<button class="big primary" data-action="large" data-count="${k}" aria-label="${k} ${k === 1 ? tr("μεγάλος αριθμός", "large number") : tr("μεγάλοι αριθμοί", "large numbers")}"${round.error ? ' aria-describedby="draw-error"' : ""}>${k}<kbd aria-hidden="true">${k}</kbd></button>`)
+          .join("")}</div>`);
+        if (round.error) parts.push(`<p id="draw-error" class="error-text">${esc(drawError(round))}</p>`);
+      }
+      return parts.join("");
+    }
+    const compactTarget = round.phase === "answers" || round.phase === "reveal";
+    parts.push(`<div class="target-label">${tr("Στόχος", "Target")}</div><div class="target ${compactTarget ? "compact" : ""}">${round.target}</div>`);
+    // While answers are typed, the numbers appear on each team's keypad.
+    if (round.phase !== "answers") parts.push(numbersTilesHtml(round));
+    if (round.phase === "ready") {
+      parts.push(`<div class="controls"><button class="big primary" data-action="start-timer" data-autofocus>${tr("Έναρξη χρόνου", "Start timer")}<kbd aria-hidden="true">Space</kbd></button></div>`);
+    } else if (round.phase === "running") {
+      parts.push(timerHtml(roundSeconds()));
+      parts.push(`<div class="message silence">${tr("🤫 Σιωπή στην κερκίδα: γράψτε κι εσείς στο χαρτί σας!", "🤫 Quiet, audience: write your own answer on paper!")}</div>`);
+      parts.push(`<div class="controls"><button data-action="end-timer">${tr("Τέλος χρόνου", "End timer")}</button></div>`);
+    } else if (round.phase === "answers") {
+      parts.push(answerPanelsHtml(round));
+      parts.push(`<div class="controls">
+        <button class="big" data-action="check">${tr("Έλεγχος", "Check")}</button>
+        <button class="big primary" data-action="reveal">${tr("Βαθμολογία και λύση", "Score and solution")}<kbd aria-hidden="true">Enter</kbd></button></div>`);
+    } else if (round.phase === "reveal") {
+      parts.push(answerPanelsHtml(round));
+      const steps = round.solution ? round.solution.steps : [];
+      parts.push(`<section class="reveal"><div class="message">${tr("Μια λύση", "A solution")}</div>
+        <div class="solution"${steps.length ? ' role="list"' : ""}>${steps.length
+          ? steps.map((s) => `<span role="listitem">${s.a} ${opSymbol(s.op)} ${s.b} = ${s.result}</span>`).join("")
+          : round.numbers.includes(round.target)
+            ? tr("Ο στόχος είναι ένας από τους αριθμούς!", "The target is one of the numbers!")
+            : tr("Δεν υπάρχει αποθηκευμένη λύση.", "No saved solution is available.")}</div></section>`);
+      parts.push(nextControlsHtml());
+    }
+    return parts.join("");
+  }
+
+  function nextControlsHtml() {
+    const match = state.match;
+    if (T.isOpenEnded(match)) {
+      return `<div class="controls">
+        <button class="big primary" data-action="next-letters">${tr("Γύρος γραμμάτων", "Letters round")}</button>
+        <button class="big primary" data-action="next-numbers">${tr("Γύρος αριθμών", "Numbers round")}</button></div>`;
+    }
+    if (T.winnerOf(match) !== null) {
+      return `<div class="controls"><button class="big primary" data-action="next" data-autofocus>${tr("Αποτέλεσμα ματς", "Match result")}<kbd aria-hidden="true">Enter</kbd></button></div>`;
+    }
+    const tiebreak = T.isTiebreak(match);
+    return `<div class="controls">
+      ${tiebreak ? `<div class="message big">${tr("Ισοπαλία! Ένας γύρος αριθμών ακόμη: κερδίζει όποιος πλησιάσει περισσότερο.", "Tie! One more numbers round: closest answer wins.")}</div>` : ""}
+      <button class="big primary" data-action="next" data-autofocus>${tr("Επόμενος γύρος", "Next round")}<kbd aria-hidden="true">Enter</kbd></button></div>`;
+  }
+
+  function renderMatch() {
+    if (!state.match) return renderHome();
+    const round = state.round;
+    const stage = !round ? nextControlsHtml() : round.type === T.LETTERS ? renderLettersStage(round) : renderNumbersStage(round);
+    return `${scoreboardHtml()}${audioNoticeHtml()}<main class="stage-area match-stage match-stage--${round?.phase || "choose"}">${stage}</main>${footerHtml()}`;
+  }
+
+  function confettiHtml() {
+    const colors = ["var(--accent)", "var(--accent-2)", "var(--ok)", "var(--team-a)", "var(--tile)"];
+    let pieces = "";
+    for (let i = 0; i < 70; i += 1) {
+      const left = (i * 37) % 100;
+      const delay = ((i * 13) % 30) / 10;
+      const duration = 3 + ((i * 7) % 20) / 10;
+      pieces += `<i style="left:${left}vw;background:${colors[i % colors.length]};animation-duration:${duration}s;animation-delay:${delay}s"></i>`;
+    }
+    return `<div class="confetti" aria-hidden="true">${pieces}</div>`;
+  }
+
+  function renderResult() {
+    const match = state.match;
+    if (!match) return renderHome();
+    const winner = T.winnerOf(match);
+    if (winner === null) return renderMatch();
+    const names = match.teams;
+    return `${scoreboardHtml()}
+      <main class="stage-area">
+        <div class="winner-banner">
+          <div class="trophy" aria-hidden="true">🏆</div>
+          <div class="message">${tr("Νικητής", "Winner")}</div>
+          <div class="who">${esc(names[winner])}</div>
+          <div class="message">${match.scores[winner]} – ${match.scores[1 - winner]}</div>
+        </div>
+        <div class="controls"><button class="big primary" data-action="finish-match" data-autofocus>${state.bracket && state.matchRef ? tr("Στο ταμπλό", "To bracket") : tr("Αρχική", "Home")}<kbd aria-hidden="true">Enter</kbd></button></div>
+      </main>${confettiHtml()}`;
+  }
+
+  function footerHtml() {
+    const inMatch = state.view === "match" && state.match;
+    return `
+      <footer class="footer">
+        <div class="left">
+          <button data-action="go-home">${tr("Αρχική", "Home")}</button>
+          ${state.bracket ? `<button data-action="show-bracket">${tr("Ταμπλό", "Bracket")}</button>` : ""}
+          <button data-action="open-settings">${tr("Ρυθμίσεις", "Settings")}</button>
+          <button data-action="open-help">${tr("Κανόνες", "Rules")}</button>
+          <button data-action="fullscreen">${tr("Πλήρης οθόνη", "Full screen")}</button>
+        </div>
+        <div class="right">
+          ${inMatch ? `
+            <span>${tr("Διόρθωση σκορ:", "Adjust score:")}</span>
+            <button data-action="adjust" data-team="0" data-delta="-1" aria-label="${tr("Α −1: μείον 1 στην πρώτη ομάδα", "A −1: subtract 1 from first team")}">${tr("Α", "A")} −1</button>
+            <button data-action="adjust" data-team="0" data-delta="1" aria-label="${tr("Α +1: συν 1 στην πρώτη ομάδα", "A +1: add 1 to first team")}">${tr("Α", "A")} +1</button>
+            <button data-action="adjust" data-team="1" data-delta="-1" aria-label="${tr("Β −1: μείον 1 στη δεύτερη ομάδα", "B −1: subtract 1 from second team")}">${tr("Β", "B")} −1</button>
+            <button data-action="adjust" data-team="1" data-delta="1" aria-label="${tr("Β +1: συν 1 στη δεύτερη ομάδα", "B +1: add 1 to second team")}">${tr("Β", "B")} +1</button>
+            <button data-action="undo">${tr("Αναίρεση γύρου", "Undo round")}</button>` : ""}
+        </div>
+      </footer>`;
+  }
+
+  function renderModal() {
+    if (state.modal === "settings") return renderSettings();
+    if (state.modal === "help") return renderHelp();
+    return "";
+  }
+
+  function renderSettings() {
+    const s = settingsDraft;
+    const num = (name, label, value, help) => {
+      const [min, max] = NUMBER_SETTINGS_RANGES[name];
+      return `
+      <div class="field"><label for="${name}">${label}</label>
+        <input type="number" id="${name}" name="${name}" value="${esc(value)}" min="${min}" max="${max}" required ${help ? `aria-describedby="${name}-help"` : ""}>
+        ${help ? `<small id="${name}-help">${help}</small>` : ""}</div>`;
+    };
+    return `
+      <div class="modal-backdrop">
+        <form class="modal" id="settings-form" role="dialog" aria-modal="true" aria-labelledby="settings-heading" tabindex="-1">
+          <h2 id="settings-heading">${tr("Ρυθμίσεις", "Settings")}</h2>
+          <div class="field"><span>${tr("Έτοιμο επίπεδο", "Difficulty preset")}</span>
+            <div class="controls" style="justify-content:flex-start">${Object.keys(PRESETS)
+              .map((key) => `<button type="button" data-action="preset" data-preset="${key}">${state.settings.language === "en" ? ({g:"Grade 3", d:"Grade 4", es:"Grades 5–6", final:"Final", practice:"Practice"})[key] : PRESETS[key].label}</button>`)
+              .join("")}</div>
+            <small>${tr("Αλλάζει γράμματα, χρόνους και δυσκολία αριθμών. Γύρος που έχει αρχίσει κρατά τις ρυθμίσεις του.", "Changes letters, timers and numbers difficulty. A started round retains its settings.")}</small></div>
+          <div class="field"><label for="title">${tr("Τίτλος", "Title")}</label><input id="title" name="title" data-autofocus value="${esc(s.title)}" maxlength="60"></div>
+          <div class="settings-fields">
+          <div class="field"><label for="language">${tr("Γλώσσα / Language", "Language / Γλώσσα")}</label>
+            <select id="language" name="language" aria-describedby="language-help"><option value="el" ${s.language === "el" ? "selected" : ""}>Ελληνικά</option>
+              <option value="en" ${s.language === "en" ? "selected" : ""}>English</option></select>
+            <small id="language-help">${tr("Η γλώσσα του γύρου αλλάζει από τον επόμενο γύρο.", "The next round uses the new game language.")}</small></div>
+          <div class="field"><label for="allowProperNames">${tr("Να επιτρέπονται κύρια ονόματα", "Allow proper names")}</label>
+            <input type="checkbox" id="allowProperNames" name="allowProperNames" aria-describedby="allowProperNames-help" ${s.allowProperNames ? "checked" : ""}>
+            <small id="allowProperNames-help">${tr("Πρόσωπα, πόλεις, βουνά, χώρες κ.λπ.", "People, cities, mountains, countries and other names.")}</small></div>
+          <div class="field"><label for="classroomFilter">${tr("Φίλτρο σχολικής καταλληλότητας", "Classroom word filter")}</label>
+            <input type="checkbox" id="classroomFilter" name="classroomFilter" aria-describedby="classroomFilter-help" ${s.classroomFilter ? "checked" : ""}>
+            <small id="classroomFilter-help">${tr("Αποκλεισμός γνωστών ακατάλληλων λέξεων· κρίση εκπαιδευτικού για αμφίσημες.", "Blocks known unsuitable forms; ambiguous ones need a teacher ruling.")}</small></div>
+          ${num("letterCount", tr("Γράμματα ανά γύρο", "Letters per round"), s.letterCount)}
+          ${num("minVowels", tr("Ελάχιστα φωνήεντα", "Minimum vowels"), s.minVowels)}
+          ${num("minConsonants", tr("Ελάχιστα σύμφωνα", "Minimum consonants"), s.minConsonants)}
+          ${num("numberCount", tr("Αριθμοί ανά γύρο", "Numbers per round"), s.numberCount, tr("Κανονικά 6· για Γ΄ προτείνονται 5", "Normally 6; 5 recommended for grade 3"))}
+          ${num("secondsLetters", tr("Χρόνος για λέξεις (δευτ.)", "Letters time (sec)"), s.secondsLetters)}
+          ${num("secondsNumbers", tr("Χρόνος για αριθμούς (δευτ.)", "Numbers time (sec)"), s.secondsNumbers)}
+          ${num("targetMin", tr("Στόχος αριθμών από", "Number target from"), s.targetMin)}
+          ${num("targetMax", tr("Στόχος αριθμών έως", "Number target to"), s.targetMax)}
+          ${num("maxOperations", tr("Το πολύ πράξεις για τον στόχο", "Maximum operations for the target"), s.maxOperations, tr("Αν δεν βρεθεί στόχος με αυτές τις ρυθμίσεις, δοκιμάστε άλλη κλήρωση ή αλλάξτε τις ρυθμίσεις.", "If no target is found, try another draw or change settings."))}
+          <div class="field"><label for="scoring">${tr("Βαθμολογία", "Scoring")}</label>
+            <select id="scoring" name="scoring">
+              <option value="own" ${s.scoring !== "classic" ? "selected" : ""}>${tr("Κάθε ομάδα παίρνει τους πόντους της σωστής απάντησής της", "Each team scores its own valid answer")}</option>
+              <option value="classic" ${s.scoring === "classic" ? "selected" : ""}>${tr("Κλασική: πόντους παίρνει μόνο η καλύτερη απάντηση", "Classic: only the best answer scores")}</option>
+            </select></div>
+          ${num("bestWords", tr("Μέγιστες προτάσεις λέξεων", "Maximum word suggestions"), s.bestWords)}
+          <div class="field"><label for="sound">${tr("Ήχοι", "Sounds")}</label>
+            <input type="checkbox" id="sound" name="sound" ${s.sound ? "checked" : ""}></div>
+          </div>
+          ${state.settingsError ? `<p id="settings-error" class="error-text" tabindex="-1">${esc(state.settingsError)}</p>` : ""}
+          <div class="actions">
+            <button type="button" data-action="reset-settings">${tr("Προεπιλογές", "Defaults")}</button>
+            <button type="button" data-action="close-modal">${tr("Άκυρο", "Cancel")}</button>
+            <button type="submit" class="primary" ${state.settingsError ? 'aria-describedby="settings-error"' : ""}>${tr("Αποθήκευση", "Save")}</button>
+          </div>
+        </form>
+      </div>`;
+  }
+
+  function renderHelp() {
+    const frozen = state.round?.settings;
+    const letter = state.round?.type === T.LETTERS && frozen ? roundSettings() : state.settings;
+    const number = state.round?.type === T.NUMBERS && frozen ? roundSettings() : state.settings;
+    return `
+      <div class="modal-backdrop">
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="help-heading" tabindex="-1">
+          <h2 id="help-heading">${tr("Κανόνες και πλήκτρα", "Rules and keys")}</h2>
+          ${frozen ? `<p class="hint">${tr("Για το ενεργό είδος γύρου εμφανίζονται οι ήδη ορισμένοι κανόνες του. Για το άλλο είδος εμφανίζονται οι ρυθμίσεις του επόμενου γύρου.", "The active round type shows its frozen rules. The other type shows the settings for the next round.")}</p>` : ""}
+          <p>${tr(`<strong>Γράμματα:</strong> η ομάδα διαλέγει φωνήεντα ή σύμφωνα μέχρι να γίνουν ${letter.letterCount} γράμματα
+          (τουλάχιστον ${letter.minVowels} φωνήεντα και ${letter.minConsonants} σύμφωνα). Σε ${letter.secondsLetters}″ κάθε ομάδα γράφει τη μεγαλύτερη λέξη που βρίσκει.`,
+          `<strong>Letters:</strong> the team chooses vowels or consonants until there are ${letter.letterCount} letters (at least ${letter.minVowels} vowels and ${letter.minConsonants} consonants). Each team has ${letter.secondsLetters} seconds to find the longest word.`)}
+          ${letter.language === "en" ? tr("Λεξικό: Αγγλικά.", "Dictionary: English.") : tr("Λεξικό: Ελληνικά.", "Dictionary: Greek.")}
+          ${tr("Μετράνε οι λέξεις του λεξικού σε όλες τις καταχωρημένες μορφές τους. Οι τόνοι δεν μετράνε στα ελληνικά.", "Words in the dictionary count in all listed forms. Greek accents do not count.")}
+          ${letter.allowProperNames ? tr("Επιτρέπονται κύρια ονόματα.", "Proper names are allowed.") : tr("Δεν επιτρέπονται κύρια ονόματα.", "Proper names are not allowed.")}
+          ${letter.classroomFilter ? tr("Το σχολικό φίλτρο αποκλείει γνωστές ακατάλληλες λέξεις και απαιτεί κρίση για αμφίσημες.", "The classroom filter blocks known unsuitable words and requires a ruling for ambiguous forms.") : tr("Το σχολικό φίλτρο απενεργοποιήθηκε.", "The classroom filter is off.")}
+          ${letter.scoring === "classic" ? tr("Πόντους παίρνει μόνο η μεγαλύτερη σωστή λέξη. Αν έχουν το ίδιο μήκος, παίρνουν και οι δύο.", "Only the longest valid word scores; equal lengths both score.")
+            : tr("Κάθε σωστή λέξη παίρνει έναν πόντο ανά γράμμα.", "Every valid word gets one point per letter.")}
+          ${tr("Λέξη με όλα τα γράμματα παίρνει διπλούς πόντους.", "Using all letters doubles the points.")}</p>
+          <p>${tr(`<strong>Αριθμοί:</strong> διαλέξτε 0–4 μεγάλους αριθμούς (25, 50, 75, 100). Οι υπόλοιποι είναι μικροί (1–10).
+          Σε ${number.secondsNumbers}″ πλησιάζετε τον στόχο με + − × ÷. Κάθε αριθμός χρησιμοποιείται το πολύ μία φορά και κάθε αποτέλεσμα είναι θετικός ακέραιος.`,
+          `<strong>Numbers:</strong> choose 0–4 large numbers (25, 50, 75, 100). The remaining numbers are small (1–10).
+          In ${number.secondsNumbers} seconds approach the target using + − × ÷. Use each number at most once and keep every result a positive integer.`)}
+          ${tr("Σε κανονικό γύρο:", "In a regular round:")} ${number.scoring === "classic" ? tr("Πόντους παίρνει μόνο όποιος είναι πιο κοντά:", "Only the closest answer scores:")
+            : tr("Κάθε σωστή πράξη παίρνει πόντους ανάλογα με την απόσταση από τον στόχο:", "Each valid calculation scores according to its distance from the target:")}
+          ${tr("ακριβώς 10, έως 5 μακριά 7, έως 10 μακριά 5.", "exactly 10, within 5 gets 7, within 10 gets 5.")}</p>
+          <p>${tr("<strong>Ισοπαλία:</strong> η ομάδα με τη μοναδική πιο κοντινή έγκυρη απάντηση κερδίζει με έναν πόντο. Αν δεν υπάρχει, παίζεται άλλος γύρος αριθμών.",
+            "<strong>Tiebreak:</strong> the team with the uniquely closest valid answer wins by one point. If no team wins, play another numbers round.")}</p>
+          <h2>${tr("Πλήκτρα", "Keys")}</h2>
+          <p>${tr("<kbd>F</kbd> φωνήεν · <kbd>S</kbd> σύμφωνο · <kbd>0</kbd>–<kbd>4</kbd> μεγάλοι αριθμοί · <kbd>Space</kbd> έναρξη χρόνου · <kbd>Enter</kbd> επόμενο βήμα (σε ελεύθερο παιχνίδι επιλέξτε είδος γύρου· εκτός πεδίων κειμένου). Στους ελληνικούς γύρους μετατρέπονται τα αντίστοιχα λατινικά πλήκτρα σε ελληνικά γράμματα. Το Q δεν αντιστοιχεί σε ελληνικό γράμμα.",
+            "<kbd>F</kbd> vowel · <kbd>S</kbd> consonant · <kbd>0</kbd>–<kbd>4</kbd> large numbers · <kbd>Space</kbd> starts timer · <kbd>Enter</kbd> next step (in free play choose the round type; outside text fields). In Greek rounds, Latin keys with Greek-letter equivalents are converted. Q has no Greek-letter equivalent.")}</p>
+          <div class="actions"><button class="primary" data-action="close-modal" data-autofocus>${tr("Κλείσιμο", "Close")}</button></div>
+        </div>
+      </div>`;
+  }
+
+  // ------------------------------------------------------------------
+  // Events
+  // ------------------------------------------------------------------
+
+  function changeAnswer(team, value) {
+    const round = state.round;
+    if (round.answers[team] === value) return false;
+    const hadResults = Boolean(round.results);
+    round.answers[team] = value;
+    round.results = null;
+    if (round.overrides) {
+      round.overrides[team] = null;
+      // A checked letter answer retains the other team's visible ruling.
+      if (hadResults) checkLetterAnswers(round);
+    }
+    return true;
+  }
+
+  function backspace(team) {
+    const value = state.round.answers[team];
+    const shortened = value.replace(/\s*\S\s*$/, "").replace(/\s+$/, (space) => space.includes("\n") ? "" : space);
+    update(() => changeAnswer(team, shortened));
+  }
+
+  function resumeMatch() {
+    update((s) => { s.view = "match"; });
+    startTimer();
+  }
+
+  function confirmReplacement({ discardBracket = false } = {}) {
+    if (discardBracket && state.bracket) {
+      if (state.match && !state.matchRef) {
+        return window.confirm(tr("Υπάρχουν αποθηκευμένο τουρνουά και ξεχωριστός ενεργός αγώνας. Να αντικατασταθούν; Θα χαθούν το ταμπλό του τουρνουά και το σκορ και ο γύρος του ξεχωριστού αγώνα.", "Replace the saved tournament and separate active match? Their bracket, score and round will be lost."));
+      }
+      return window.confirm(tr("Υπάρχει αποθηκευμένο τουρνουά. Να αντικατασταθεί; Το ταμπλό και η πρόοδός του θα χαθούν.", "Replace the saved tournament? Its bracket and progress will be lost."));
+    }
+    return !state.match || window.confirm(tr("Υπάρχει ενεργός αγώνας. Να αντικατασταθεί; Το σκορ και ο γύρος του θα χαθούν.", "Replace the active match? Its score and round will be lost."));
+  }
+
+  const actions = {
+    "recover-save": recoverSave,
+    "download-save": downloadOriginalSave,
+    "enable-audio": activateAudio,
+    "go-home": () => { stopTimer(); update((s) => { s.view = "home"; s.modal = null; }); },
+    "resume-match": resumeMatch,
+    "show-bracket": () => { stopTimer(); update((s) => { s.view = "bracket"; }); },
+    "setup-tournament": () => update((s) => { s.view = "setup-tournament"; s.setupError = null; }),
+    "setup-match": () => update((s) => { s.view = "setup-match"; }),
+    "free-play": () => {
+      if (confirmReplacement()) startMatch([tr("Ομάδα Α", "Team A"), tr("Ομάδα Β", "Team B")], "free");
+    },
+    "open-settings": (el) => {
+      modalOpener = controlKey(el);
+      settingsDraft = { ...state.settings, title: activeTitle() };
+      update((s) => { s.modal = "settings"; s.settingsError = null; });
+    },
+    "open-help": (el) => {
+      modalOpener = controlKey(el);
+      update((s) => { s.modal = "help"; });
+    },
+    "close-modal": () => update((s) => { s.modal = null; }),
+    "reset-settings": () => update((s) => {
+      settingsDraft = { ...DEFAULT_SETTINGS };
+      s.settingsError = null;
+    }),
+    preset: (el) => update((s) => {
+      const { label, ...preset } = PRESETS[el.dataset.preset];
+      Object.assign(settingsDraft, preset);
+      s.settingsError = null;
+    }),
+    fullscreen: () => {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+    },
+    "play-match": (el) => {
+      const r = Number(el.dataset.round);
+      const m = Number(el.dataset.match);
+      const b = state.bracket;
+      const candidate = b?.rounds[r]?.[m];
+      if (!candidate || candidate.winner !== null || !candidate.slots.every(Number.isInteger)) return;
+      if (state.match && state.matchRef?.round === r && state.matchRef.match === m) {
+        resumeMatch();
+        return;
+      }
+      if (!confirmReplacement()) return;
+      const slots = candidate.slots;
+      startMatch([b.teams[slots[0]], b.teams[slots[1]]], T.formatForRound(b, r), { round: r, match: m, teams: slots.slice() }, T.headStartFor(b, slots));
+    },
+    "correct-winner": (el) => correctWinner(Number(el.dataset.round), Number(el.dataset.match)),
+    vowel: () => pickLetter("vowel"),
+    consonant: () => pickLetter("consonant"),
+    large: (el) => chooseLarge(Number(el.dataset.count)),
+    "start-timer": beginThinking,
+    "end-timer": endThinking,
+    check: checkAnswers,
+    reveal,
+    override: (el) => setOverride(Number(el.dataset.team), el.dataset.value),
+    next: nextStep,
+    "next-letters": () => startRound(T.LETTERS),
+    "next-numbers": () => startRound(T.NUMBERS),
+    "finish-match": finishMatch,
+    undo: undoLastRound,
+    adjust: (el) => update((s) => { s.match = T.adjustScore(s.match, Number(el.dataset.team), Number(el.dataset.delta)); }),
+    type: (el) => {
+      const team = Number(el.dataset.team);
+      update((s) => changeAnswer(team, s.round.answers[team] + el.dataset.text));
+    },
+    backspace: (el) => backspace(Number(el.dataset.team)),
+  };
+
+  app.addEventListener("click", (event) => {
+    const el = event.target.closest("[data-action]");
+    if (!el || el.disabled || (state.modal && !el.closest(".modal"))) return;
+    const action = actions[el.dataset.action];
+    if (action) {
+      event.preventDefault();
+      if (event.isTrusted && el.dataset.action !== "enable-audio") activateAudio();
+      action(el);
+    }
+  });
+
+  app.addEventListener("input", (event) => {
+    const el = event.target;
+    if (el.form?.id === "settings-form") {
+      settingsDraft[el.name] = el.type === "checkbox" ? el.checked : el.value;
+      return;
+    }
+    if (!el.dataset || el.dataset.answer === undefined || !state.round) return;
+    const team = Number(el.dataset.answer);
+    if (state.round.type === T.LETTERS) {
+      const converted = roundSettings().language === "el" ? toGreekLetters(el.value) : el.value.replace(/[a-z]/g, (c) => c.toUpperCase());
+      if (converted !== el.value) {
+        const pos = el.selectionStart;
+        el.value = converted;
+        el.setSelectionRange(pos, pos);
+      }
+    }
+    const hadResults = state.round.results;
+    const changed = changeAnswer(team, el.value);
+    if (state.round.type === T.LETTERS) {
+      el.type = hideClassroomAnswer(el.value) ? "password" : "text";
+    }
+    saveState();
+    if (hadResults && changed) {
+      const start = el.selectionStart, end = el.selectionEnd;
+      render();
+      const again = app.querySelector(`[data-answer="${team}"]`);
+      if (again) {
+        again.focus();
+        again.setSelectionRange(start, end);
+      }
+    }
+  });
+
+  let bracketFitPending = false;
+  window.addEventListener?.("resize", () => {
+    if (bracketFitPending || state.view !== "bracket") return;
+    bracketFitPending = true;
+    window.requestAnimationFrame(() => {
+      bracketFitPending = false;
+      if (state.view === "bracket") fitBracketNames();
+    });
+  });
+
+  app.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const form = event.target;
+    const data = new FormData(form);
+    if (form.id === "tournament-form") {
+      const rawNames = data.getAll("team").map((n) => String(n).trim());
+      const rawHs = data.getAll("headStart").map((n) => Number(n) || 0);
+      const matchFormat = data.get("matchFormat");
+      const finalFormat = data.get("finalFormat");
+      try {
+        const bracket = T.createBracket(rawNames, {
+          matchFormat,
+          finalFormat,
+          headStarts: rawHs,
+        });
+        if (!confirmReplacement({ discardBracket: true })) return;
+        update((s) => {
+          s.bracket = bracket;
+          s.setupTeams = rawNames;
+          s.setupHeadStarts = rawHs;
+          s.setupMatchFormat = matchFormat;
+          s.setupFinalFormat = finalFormat;
+          s.view = "bracket";
+          s.matchRef = null;
+          s.match = null;
+          s.round = null;
+          s.setupError = null;
+        });
+      } catch (err) {
+        update((s) => {
+          s.setupTeams = rawNames;
+          s.setupHeadStarts = rawHs;
+          s.setupMatchFormat = matchFormat;
+          s.setupFinalFormat = finalFormat;
+          s.setupError = state.settings.language === "en"
+            ? (rawNames.filter(Boolean).length < 2 ? "At least two teams are required." : "Check the number of teams and settings.")
+            : err.message;
+        });
+      }
+    } else if (form.id === "match-form") {
+      const names = data.getAll("team").map((n) => String(n).trim() || tr("Ομάδα", "Team"));
+      const headStart = data.getAll("headStart").map((n) => Number(n) || 0);
+      if (!confirmReplacement({ discardBracket: true })) return;
+      startMatch(names, data.get("format"), null, headStart, { clearBracket: true });
+    } else if (form.id === "settings-form") {
+      const language = data.get("language") === "en" ? "en" : data.get("language") === "el" ? "el" : state.settings.language;
+      const title = String(data.get("title") || "").trim() || defaultTitle(language);
+      const next = {
+        language,
+        allowProperNames: data.get("allowProperNames") === "on",
+        classroomFilter: data.get("classroomFilter") === "on",
+        title,
+        titleIsCustom: ![defaultTitle("el"), defaultTitle("en")].includes(title),
+        sound: data.get("sound") === "on",
+        scoring: data.get("scoring") === "classic" ? "classic" : "own",
+      };
+      for (const key of ["letterCount", "numberCount", "minVowels", "minConsonants", "secondsLetters", "secondsNumbers", "targetMin", "targetMax", "maxOperations", "bestWords"]) {
+        next[key] = Number(data.get(key));
+      }
+      let error = null;
+      if (Object.keys(NUMBER_SETTINGS_RANGES).some((key) => !validNumberSetting(key, next[key]))) {
+        error = tr("Ελέγξτε τα επιτρεπόμενα όρια των αριθμητικών ρυθμίσεων.", "Check the allowed ranges of the numeric settings.");
+      }
+      if (next.minVowels + next.minConsonants > next.letterCount) error = tr("Τα ελάχιστα φωνήεντα και σύμφωνα ξεπερνούν τα γράμματα του γύρου.", "Minimum vowels and consonants exceed the round's total letters.");
+      if (next.targetMin >= next.targetMax) error = tr("Το «από» του στόχου πρέπει να είναι μικρότερο από το «έως».", "The lower target must be less than the upper target.");
+      update((s) => {
+        if (error) {
+          s.settingsError = error;
+        } else {
+          s.settings = Object.assign({}, s.settings, next);
+          if (s.round?.type === T.LETTERS && s.round.phase === "pick" && !s.round.tiles.length) {
+            letterSource = letters.createLetterSource({ language: s.settings.language });
+            delete s.round.settings;
+          }
+          s.modal = null;
+          s.settingsError = null;
+        }
+      });
+      // A repeated identical error may not trigger a live-region change.
+      // Focus the visible error inside the modal, including on repeated saves.
+      if (error) app.querySelector("#settings-error")?.focus();
+      else if (!state.settings.sound) cancelTones();
+      else if (event.isTrusted) activateAudio();
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.isTrusted && !event.repeat) activateAudio();
+    const tag = (event.target.tagName || "").toLowerCase();
+    const typing = tag === "input" || tag === "textarea" || tag === "select";
+    if (state.modal) {
+      const modal = app.querySelector(".modal");
+      if (event.key === "Escape") {
+        event.preventDefault();
+        actions["close-modal"]();
+      } else if (event.key === "Tab" && modal) {
+        const controls = Array.from(modal.querySelectorAll(FOCUSABLE));
+        const first = controls[0], last = controls.at(-1), active = document.activeElement;
+        if (!first || !controls.includes(active) || (event.shiftKey ? active === first : active === last)) {
+          event.preventDefault();
+          ((event.shiftKey ? last : first) || modal).focus();
+        }
+      } else if (modal && !modal.contains(event.target) && ["Enter", " "].includes(event.key)) {
+        event.preventDefault();
+      }
+      return;
+    }
+    if (typing || event.ctrlKey || event.metaKey || event.altKey ||
+        (tag === "button" && ["Enter", " "].includes(event.key))) return;
+    const round = state.view === "match" ? state.round : null;
+    if (state.view === "result" && event.key === "Enter") {
+      event.preventDefault();
+      finishMatch();
+      return;
+    }
+    if (!round) return;
+    if (round.phase === "pick" && event.code === "KeyF") pickLetter("vowel");
+    else if (round.phase === "pick" && event.code === "KeyS") pickLetter("consonant");
+    else if (round.phase === "choose" && /^Digit[0-4]$/.test(event.code)) chooseLarge(Number(event.code.slice(5)));
+    else if (round.phase === "ready" && event.code === "Space") {
+      event.preventDefault();
+      beginThinking();
+    } else if (round.phase === "answers" && event.key === "Enter") {
+      event.preventDefault();
+      reveal();
+    } else if (round.phase === "reveal" && event.key === "Enter" && !T.isOpenEnded(state.match)) {
+      event.preventDefault();
+      nextStep();
+    }
+  });
+
+  render();
+  if (state.view === "match") startTimer();
+})();

@@ -1,0 +1,8 @@
+id: letters-numbers-game-continuous-integration
+version: "0.1.0"
+owner: human:ktogias
+extends:
+  - ../.knowledge-kit/core/continuous-integration.yaml
+
+# No stricter overrides. Provider configuration lives in
+# .github/workflows/verification.yml.

@@ -1,0 +1,29 @@
+#!/bin/sh
+# Separate, required provider browser check: exact Chrome-for-Testing archive,
+# normal offline app entry point, isolated profile. No application dependency.
+set -eu
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+version=159.0.8154.112
+sha=6b10f4a9d82f26bff4c2ad4884f3ff955245de7cd8c9ec0745eee485fdd2f4eb
+tmp=
+cleanup() { if [ -n "$tmp" ]; then rm -rf -- "$tmp"; fi; }
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+if [ -z "${LNG_CHROME_BIN:-}" ]; then
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/lng-chrome.XXXXXXXX")
+  curl --proto '=https' --tlsv1.2 --fail --location --silent --show-error \
+    --retry 2 --max-time 180 \
+    "https://storage.googleapis.com/chrome-for-testing-public/${version}/linux64/chrome-linux64.zip" \
+    -o "$tmp/chrome.zip"
+  printf '%s  %s\n' "$sha" "$tmp/chrome.zip" | sha256sum --check
+  unzip -q "$tmp/chrome.zip" -d "$tmp"
+  LNG_CHROME_BIN="$tmp/chrome-linux64/chrome"
+fi
+export LNG_CHROME_BIN
+actual=$("$LNG_CHROME_BIN" --version)
+printf '%s\n' "$actual"
+actual_version=$(printf '%s\n' "$actual" | awk 'NF { print $NF }')
+[ "$actual_version" = "$version" ] || { echo "Unexpected Chrome version; expected $version" >&2; exit 1; }
+node --version
+timeout --kill-after=5s 110s node "$root/tests/browser/projector-smoke.cjs"

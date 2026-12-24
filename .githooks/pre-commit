@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+if command -v gtimeout >/dev/null 2>&1 && gtimeout --help 2>&1 | grep -q -- "--kill-after"; then limiter=gtimeout
+elif command -v timeout >/dev/null 2>&1 && timeout --help 2>&1 | grep -q -- "--kill-after"; then limiter=timeout
+else echo "ERROR: GNU timeout (or gtimeout) is required for bounded local verification" >&2; exit 127
+fi
+status=0
+"$limiter" --kill-after=2s 28s bash .githooks/verify-snapshot commit || status=$?
+case "$status" in 124|137) echo "ERROR: local verification stopped with exit $status (30-second maximum budget)" >&2 ;; esac
+exit "$status"

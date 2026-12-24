@@ -1,0 +1,58 @@
+---
+type: Requirement
+title: Matches and tournament
+description: Two teams play a match of a chosen format (short Γ-Α, standard Γ-Γ-Α, final Γ-Γ-Α-Γ-Γ-Α, or free play), optionally with a head start for a younger team; ties go to an extra numbers round; a knockout bracket for 2–16 teams with byes advances winners and survives page reloads.
+status: draft
+generated:
+  by: claude/claude-opus-5-5
+  at: "2026-11-26T22:00:00Z"
+x-project-knowledge:
+  id: lng.requirement.matches-and-tournament
+  owners:
+    - human:ktogias
+  relations:
+    - kind: references
+      target: /requirements/event-and-audience.md
+---
+
+# Matches and tournament
+
+## Required behaviour
+
+1. Match formats: short (letters, numbers), standard (letters, letters,
+   numbers), final (standard twice), and free play where the presenter picks every round and nobody wins.
+2. A match tied after its regular rounds continues with numbers rounds. The
+   uniquely closest valid answer earns one point and wins. Equal distances or
+   two invalid or missing answers lead to another round. The relay in
+   [event and audience](event-and-audience.md) deliberately leaves a tied
+   final before this round and decides on combined totals.
+3. The presenter can undo the last round and correct a score by ±1. Undo
+   reverses that round’s recorded learned-word additions or removals, if
+   available; it does not guess about older rounds without that metadata.
+   Undo replays the undone round's type. If a later unscored round is open,
+   confirmation explicitly warns that its draw, answers and timer are discarded;
+   cancelling preserves the current round.
+   A score never drops below zero through correction or undo.
+4. Each team may get a head start ("αβάντζ", starting points) for a match or
+   for all its bracket matches; it is shown next to the team name and is not
+   removed by undo.
+5. Knockout bracket for 2–16 teams. Byes go to the first teams and are spread
+   so that a team with a bye meets a first-round winner when possible.
+   Remaining teams are paired in entry order, so organisers who want a draw
+   enter the teams in the drawn order. The last round uses the selected
+   final format. The operator can give an already played match to its other
+   team. After a confirmation that names both teams, the app clears every later
+   result that depended on the old winner, including a dependent active match.
+6. With browser storage available, settings, bracket, current match and round,
+   active countdown deadline and judge-accepted words survive a reload. Validate
+   bracket topology, winner fields and active match references before restoring.
+   If a snapshot is invalid, keep its original bytes and show a warning; do not
+   overwrite it through normal navigation. Explicit new saving requires
+   confirmation and a separate verified backup, and fails closed if backup
+   storage is unavailable or a newer snapshot is detected.
+
+## Evidence
+
+[Tournament unit tests](../../tests/unit/tournament.test.js),
+[projector regression tests](../../tests/regression/projector-reveal.test.js) (restore, saved deadlines, recovery and learning undo),
+and [browser smoke](../../tests/browser/projector-smoke.cjs) (reload and countdown in real Chrome).

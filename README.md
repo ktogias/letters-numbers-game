@@ -1,0 +1,145 @@
+# Letters & Numbers (Γράμματα & Αριθμοί)
+
+English | [Ελληνικά](README.el.md)
+
+An offline **letters and numbers** team game for primary-school children,
+for classroom practice or school events. An adult operates one computer
+connected to a projector. The screen shows letters, numbers, the target,
+timer, scores, bracket and winner. Children work together on paper.
+
+## Getting started
+
+1. Download the repository (or copy the whole folder to a USB drive).
+2. Open `index.html` in Chrome, Firefox or Edge. No install or internet required.
+3. Choose Full screen on the projector.
+
+The browser saves the bracket, score, settings and current round if local
+storage is available. Reloading retains the original countdown deadline. If the
+browser blocks audio after reload, use **Enable sound**; the visual timer never
+pauses and missed cues are not replayed.
+Use one browser tab: an older tab stops saving when it detects a newer saved
+snapshot and must be reloaded. If a save fails, write down the scores. An invalid
+stored game is preserved, rather than silently replaced. Download the original
+save if needed; **Start a new save** requires confirmation and first creates and
+verifies a separate local backup. If that backup cannot be written, the original
+save is not overwritten.
+
+## How to play
+
+The numbers below are the defaults. Grade presets change the tiles, times and
+targets. With classic scoring only the best answer scores (both, if tied).
+
+- **Letters:** the choosing team requests a vowel or a consonant until nine
+  tiles are drawn (at least four of each by default). In 60 seconds each team
+  writes its longest word in the chosen language. Dictionary inflections
+  count; accents are unnecessary in Greek. Proper names are excluded by
+  default. Each valid letter earns one point; using all the tiles doubles the
+  score. After scoring, suggested words are shown in the round's language,
+  with familiar words preferred.
+- **Numbers:** choose 0–4 large numbers (25, 50, 75, 100); the rest are small
+  (1–10). In 90 seconds, reach the target using + − × ÷. Use each drawn
+  number at most once and keep intermediate results positive integers.
+  The target is never one of the drawn numbers. Exact answer: 10 points; within five: 7; within ten: 5. Displayed targets
+  have at least one exact solution.
+- **Tiebreak:** play another numbers round; the team with the uniquely closest
+  valid answer wins one point. If there is no such answer, repeat the round.
+- Match formats: short (L–N), standard (L–L–N), final (L–L–N–L–L–N), and
+  free play. Knockout tournaments support 2–16 teams; short
+  team names are easiest to read on the bracket. If a wrong result
+  reached the bracket, press **⇄** beside the losing team to make it the
+  winner; later results that depended on the match are cleared after
+  confirmation.
+
+### Language and names
+
+Open **Settings (Ρυθμίσεις)**, choose **Greek (Ελληνικά)** or **English**
+under Language (Γλώσσα), then press **Save (Αποθήκευση)**. The interface
+changes when the settings are saved; the selected alphabet, dictionary and
+suggested words apply to new letter rounds. You can also allow proper
+names, such as people, cities, countries and mountains. The supplemental name
+list is not exhaustive: the judge can confirm eligible unlisted names when
+this option is enabled. Word-list filtering is heuristic; identical spellings
+used as both common words and proper names need human judgement. If a form
+found only in the name list is used as an ordinary word, the judge may accept
+it as an ordinary word for that round, without learning it for later rounds.
+All answers, including names, must respect the drawn tiles. Spaces and the
+ASCII hyphen (`-`) are ignored in both languages and do not consume tiles;
+other punctuation is invalid. English uses unaccented A–Z letters.
+
+For a formable word absent from the lists, the judge can choose **Accept
+this round only** or **Accept and remember**. Only **Accept and remember**
+adds an approval to the saved list when the round is scored. Round-only and
+ordinary-sense approvals are never added to it. Remembered approvals are
+separate by language and name mode: neither mode inherits the other's
+approvals. **Reject** affects only the current answer. For an entry
+remembered in the current language and name mode, **Reject and forget**
+also removes that approval when the round is scored.
+
+The **Classroom word filter** is enabled by default in Settings. Known unsuitable
+forms cannot score while enabled; an ambiguous flagged spelling needs the
+teacher to explicitly accept a valid, classroom-appropriate meaning or reject
+it before scoring. A contextual acceptance is never remembered. Disable the
+filter to use ordinary dictionary adjudication; changing it affects only
+rounds not yet drawn. Automatic suggestions remain curated in either mode.
+This is a non-exhaustive exact-form filter, not a guarantee of safe language.
+Screen paper answers before typing into the shared projected editor.
+
+Undoing the last round reverses that round’s recorded changes to remembered approvals as well as
+its points. Older saved rounds without a record of these changes cannot
+undo them. Old saved games without language information are Greek.
+
+Saving settings does not change the language or word rules once the first
+letter tile is drawn or numbers are selected. An empty round uses the new settings. Settings also control the number of tiles, countdowns, target range,
+difficulty, scoring and title. Presets cover grades 3, 4, 5–6, final and practice.
+
+Prefer matches between teams of the same grade, using their grade's preset.
+For mixed-grade matches, organisers can give younger teams a head start (initial
+points) in the match or tournament settings. See the [classroom guide](docs/classroom.md)
+for rehearsal, team organisation and scoring. Background research remains in
+`reports/` and `research_notes/`.
+
+### Operator shortcuts
+
+| Key | Action |
+|---|---|
+| `F` / `S` | vowel / consonant |
+| `0`–`4` | number of large numbers |
+| `Space` | start the timer |
+| `Enter` | score and reveal / next round in fixed-format matches; choose the next type in free play. Works when no input field has focus: click outside the field or use the on-screen button |
+
+In Greek word fields a Latin keyboard is mapped to Greek letters (A→Α, F→Φ,
+V→Ω…). Q has no Greek-letter equivalent and remains invalid in Greek word fields. Use Latin letters in English mode or select the on-screen tiles.
+
+## For maintainers
+
+- Code: `src/` (classic scripts; no build). Greek dictionary `data/words-el.js`
+  is generated by `tools/build-wordlist.py`; English dictionary `data/words-en.js` is generated by
+  `tools/build-wordlist-en.py`. Separate projector and optional name lists
+  are bundled locally in `data/`.
+- Greek projector suggestions: [curated entries and explanations](data/projector-words-el.js).
+- Verification: `./ci/verify fast` and `./ci/verify regression` (Docker required).
+  `./ci/browser-smoke` runs the real offline entry point with the pinned
+  Chrome-for-Testing archive; it is required in the central regression job.
+  It uses Node 22, GNU timeout, curl and unzip on Linux; an existing matching
+  browser may be supplied via `LNG_CHROME_BIN`.
+- For Gnostoa checks in a fresh clone initialise the toolkit with
+  `git submodule update --init`. Optional Git hooks use
+  `git config --local core.hooksPath .githooks` and require the locally available
+  project image and GNU `timeout`.
+- The [canonical project knowledge](knowledge/index.md) contains requirements,
+  decisions and sources and is validated using [gnostoa](https://github.com/ktogias/gnostoa)
+  (`.knowledge-kit`, v0.2.0). See [AGENTS.md](AGENTS.md) for change workflow.
+
+## Licences
+
+- The original application code and its associated application documentation
+  are licensed under the [MIT License](LICENSE). Third-party materials and
+  separately licensed datasets retain their own terms.
+- The Greek dictionary (`data/words-el.js`) derives from Hunspell el_GR 0.9
+  (elspell), with a choice of MPL 1.1, GPL 2.0 or later, or LGPL 2.1 or later.
+  See [data/LICENSE-words-el.txt](data/LICENSE-words-el.txt).
+- The English dictionary derives from SCOWL via Fedora’s Hunspell US English
+  dictionary (`hunspell-en-US-0.20260225-3.fc45`); see
+  [data/LICENSE-words-en.txt](data/LICENSE-words-en.txt).
+- Other datasets retain their own provenance and licence notices in `data/`.
+  The Gnostoa submodule retains its own licence.

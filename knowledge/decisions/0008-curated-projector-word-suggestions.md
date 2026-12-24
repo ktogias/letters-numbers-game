@@ -1,0 +1,87 @@
+---
+type: Decision
+title: Curated projector word suggestions
+description: Use an approved vocabulary for automatic suggestions after a letters round, prioritising familiar forms and explaining less familiar ones.
+status: draft
+generated:
+  by: codex/gpt-6
+  at: "2026-12-15T19:04:38Z"
+x-project-knowledge:
+  id: lng.decision.0008-curated-projector-word-suggestions
+  owners:
+    - human:ktogias
+  scope:
+    - letters round
+    - projector
+  relations:
+    - kind: governs
+      target: /requirements/letters-round.md
+    - kind: depends-on
+      target: /decisions/0003-greek-word-list-from-hunspell.md
+---
+
+# Curated projector word suggestions
+
+## Context
+
+In the playtest, the draw Υ Υ Ρ Ο Ο Ω Δ Φ Π produced five automatic
+suggestions headed by ΦΡΟΥΔΟΥ. The list included ΠΟΡΔΟΥ and ΦΟΥΡΟΥ, and
+excluded familiar answers such as ΔΩΡΟΥ. The project imports el_GR 0.9 as a
+list of accented spellings and removes accents for play. Different source
+forms can share a normalised spelling. The display used length and a list
+of blocked prefixes, so any other form in the source could appear.
+
+The Greek television rules published in *Ραδιοτηλεόραση* admit nouns,
+adjectives and pronouns in any case or number, and verbs in all persons.
+They exclude proper names, including people and cities. The game's
+dictionary and presenter rulings implement eligibility for player answers.
+[Reproduced television rules](https://musiccorner.gr/wp-content/uploads/2017/07/grammata_kai_arithmoi_2017_07_001.jpg)
+
+## Research
+
+- HelexKids measures children's exposure to written Greek by school grade
+  and across textbooks. Its corpus retains inflected forms and proper nouns,
+  and a substantial share of forms occur only once. The measurements can
+  inform future vocabulary review. Suitability for an automatic school
+  display requires an editorial judgement for each suggested form.
+  [HelexKids study](https://doi.org/10.3758/s13428-015-0698-5)
+- HelexKids 2.0 adds linguistic annotation, including noun case and number,
+  part of speech and stress. These features help review unusual inflections
+  or homographs when expanding the list.
+  [HelexKids 2.0 study](https://doi.org/10.3758/s13428-026-03179-7)
+- The official Greek explanatory spelling dictionary for grades Δ΄–Στ΄ is a
+  reference for school-level meanings. Vocabulary instruction guidance
+  recommends defining unfamiliar words in language children already know
+  and giving a brief example where it helps.
+  [Greek school dictionary](https://ebooks.edu.gr/ebooks/handle/8547/210)
+  [Iowa Reading Research Center](https://irrc.education.uiowa.edu/blog/2017/10/attributes-effective-explicit-vocabulary-instruction)
+
+## Decision
+
+- Use the independently written and annotated
+  [projector list](../../data/projector-words-el.js) as the sole source of
+  automatic suggestions. Each exact spelling must match a playable
+  dictionary form and be buildable from the drawn tiles. Keep accents on
+  screen so children can read the form.
+- Rank familiar vocabulary ahead of the less familiar entries. Order each
+  group by length, with a Greek alphabetical tie-breaker. Give each less
+  familiar entry a short, original explanation in Greek.
+
+The English-language extension preserves this principle with its own curated
+list; see [Decision 0009](0009-bilingual-primary-school-game.md).
+
+## Consequences
+
+- Leave space empty when eligible entries run out. Derive proposals from the
+  current list when opening a saved result, so restored matches receive
+  later vocabulary corrections.
+- Review changes to the list for age suitability, the meaning visible in
+  isolation, spelling and the clarity of any explanation. The list is
+  editorial and stays bundled with the offline application.
+
+## Verification
+
+[Word-list regression tests](../../tests/regression/wordlist.test.js)
+check exact dictionary membership, unique normalised forms and the reported
+draw. The [offline reveal regression](../../tests/regression/projector-reveal.test.js)
+covers scoring, explanations, an empty result and a saved legacy reveal.

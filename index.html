@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="el">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Γράμματα &amp; Αριθμοί</title>
+    <link rel="stylesheet" href="src/style.css" />
+  </head>
+  <body>
+    <p id="save-notice" class="save-notice error-text" role="alert" hidden></p>
+    <div id="app">
+      <div class="loading">Φόρτωση λεξικού…</div>
+    </div>
+    <div id="settings-status" class="screen-reader-only" role="alert" aria-atomic="true"></div>
+    <div id="setup-status" class="screen-reader-only" role="alert" aria-atomic="true"></div>
+    <div id="draw-status" class="screen-reader-only" role="alert" aria-atomic="true"></div>
+    <div id="answer-status" class="screen-reader-only" role="status" aria-atomic="true"></div>
+    <noscript>Το παιχνίδι χρειάζεται JavaScript.</noscript>
+    <!-- Classic scripts (not modules) so the page also works from file:// -->
+    <script src="src/random.js"></script>
+    <script src="src/greek.js"></script>
+    <script src="src/classroom.js"></script>
+    <script src="src/letters.js"></script>
+    <script src="src/numbers.js"></script>
+    <script src="src/dictionary.js"></script>
+    <script src="src/tournament.js"></script>
+    <script src="data/words-el.js"></script>
+    <script src="data/projector-words-el.js"></script>
+    <script src="data/words-en.js"></script>
+    <script src="data/projector-words-en.js"></script>
+    <script src="data/proper-names-el.js"></script>
+    <script src="data/proper-names-en.js"></script>
+    <script src="src/app.js"></script>
+  </body>
+</html>

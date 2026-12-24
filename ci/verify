@@ -1,0 +1,175 @@
+#!/bin/sh
+# Project verification adapter (gnostoa `ci/verify` contract).
+#
+#   ./ci/verify {fast|regression|integration|smoke|extended|release}
+#
+# By default the suite runs inside the pinned project runtime declared in
+# .knowledge/verification.yaml (runtime.image), entered with Docker. Setting
+# LNG_VERIFY_IN_RUNTIME=1 locally runs the suite with the host Node.js for quick
+# feedback. The local Git hooks use LNG_VERIFY_USE_CACHED_IMAGE=1 to avoid pulls.
+#
+# When gnostoa `adoption-check` invokes this adapter it sets
+# GNOSTOA_ADOPTION_OBSERVATION_PATH and GNOSTOA_ADOPTION_INVOCATION_BINDING;
+# the adapter then also writes a gnostoa-project-runtime-observation/v1
+# sidecar describing the container it entered. Without those variables the
+# behaviour is unchanged.
+set -eu
+
+suite="${1:-}"
+root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
+
+usage() {
+  echo "usage: ./ci/verify {fast|regression|integration|smoke|extended|release}" >&2
+  exit 2
+}
+
+[ "$#" -eq 1 ] || usage
+case "${suite}" in
+  fast|regression) ;;
+  integration|smoke|extended|release)
+    echo "SKIP: ${suite} capability is not declared"
+    exit 0
+    ;;
+  *) usage ;;
+esac
+
+run_in_runtime() {
+  cd "${root}"
+  case "${suite}" in
+    fast)
+      exec node --test "tests/unit/**/*.test.js"
+      ;;
+    regression)
+      exec node --test "tests/unit/**/*.test.js" "tests/regression/**/*.test.js"
+      ;;
+  esac
+}
+
+if [ -n "${GNOSTOA_ADOPTION_OBSERVATION_PATH:-}" ] || [ -n "${GNOSTOA_ADOPTION_INVOCATION_BINDING:-}" ]; then
+  if [ -z "${GNOSTOA_ADOPTION_OBSERVATION_PATH:-}" ] || [ -z "${GNOSTOA_ADOPTION_INVOCATION_BINDING:-}" ]; then
+    echo "ERROR: incomplete adoption runtime observation request" >&2
+    exit 2
+  fi
+elif [ "${LNG_VERIFY_IN_RUNTIME:-}" = "1" ]; then
+  run_in_runtime
+fi
+
+# --- Enter the pinned project runtime -------------------------------------
+
+image=$(sed -n 's/^  image:[[:space:]]*\([^[:space:]#]*\).*/\1/p' "${root}/.knowledge/verification.yaml" | head -n 1)
+case "${image}" in
+  *@sha256:*) ;;
+  *)
+    echo "ERROR: runtime.image in .knowledge/verification.yaml is not pinned by digest" >&2
+    exit 2
+    ;;
+esac
+
+if ! command -v docker >/dev/null 2>&1; then
+  echo "ERROR: docker is required to enter the project runtime ${image}" >&2
+  echo "       (LNG_VERIFY_IN_RUNTIME=1 runs with the host Node.js instead)" >&2
+  exit 127
+fi
+
+pull_policy=missing
+if [ "${LNG_VERIFY_USE_CACHED_IMAGE:-}" = "1" ]; then pull_policy=never; fi
+
+container=$(docker create \
+  --pull "${pull_policy}" \
+  --platform linux/amd64 \
+  --env LNG_VERIFY_IN_RUNTIME=1 \
+  --network none \
+  --init \
+  --read-only \
+  --tmpfs /tmp \
+  --user "$(id -u):$(id -g)" \
+  --mount "type=bind,source=${root},target=/workspace,readonly" \
+  --workdir /workspace \
+  "${image}" ./ci/verify "${suite}")
+
+cleanup() {
+  docker rm --force "${container}" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
+status=0
+docker start --attach "${container}" || status=$?
+
+# --- Runtime observation for gnostoa adoption-check ------------------------
+
+write_observation() {
+  configuration=$(docker container inspect --format '{{.Image}}' "${container}") || return
+  platform=$(docker image inspect --format '{{.Os}}/{{.Architecture}}' "${configuration}") || return
+  docker buildx imagetools inspect --raw "${image}" | python3 -c '
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+
+suite, container, expected_digest, configuration, platform = sys.argv[1:]
+raw = sys.stdin.buffer.read()
+manifest_digest = "sha256:" + hashlib.sha256(raw).hexdigest()
+if manifest_digest != expected_digest:
+    sys.exit("ERROR: registry manifest bytes do not match the project image digest")
+manifest = json.loads(raw)
+media_type = manifest.get("mediaType")
+if media_type not in {
+    "application/vnd.oci.image.manifest.v1+json",
+    "application/vnd.docker.distribution.manifest.v2+json",
+} or manifest.get("config", {}).get("digest") != configuration:
+    sys.exit("ERROR: platform manifest does not bind the entered configuration")
+
+platform_os, platform_arch = platform.split("/")
+observation = {
+  "schema": "gnostoa-project-runtime-observation/v1",
+  "suite": suite,
+  "invocation_binding": os.environ["GNOSTOA_ADOPTION_INVOCATION_BINDING"],
+  "route_kind": "container",
+  "runtime_identity": [
+    {
+      "kind": "oci-platform-manifest",
+      "role": "suite-runtime",
+      "subject": f"docker-container:{container}",
+      "value": {
+        "manifest_digest": manifest_digest,
+        "manifest_media_type": media_type,
+        "configuration_digest": configuration,
+        "platform": {"os": platform_os, "architecture": platform_arch},
+      },
+      "measurement": {"method": "entered-container-platform-manifest-config-v1"},
+    }
+  ],
+  "origin": {"kind": "project-adapter", "entry": "./ci/verify"},
+}
+path = Path(os.environ["GNOSTOA_ADOPTION_OBSERVATION_PATH"])
+with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent) as output:
+    json.dump(observation, output)
+    output.flush()
+    os.link(output.name, path)
+' "${suite}" "${container}" "${image##*@}" "${configuration}" "${platform}"
+}
+
+if [ -n "${GNOSTOA_ADOPTION_OBSERVATION_PATH:-}" ] && [ -n "${GNOSTOA_ADOPTION_INVOCATION_BINDING:-}" ]; then
+  observation_failed() {
+    echo "$1" >&2
+    if [ "${status}" -eq 0 ]; then status=1; fi
+  }
+  if ! started_at=$(docker container inspect --format '{{.State.StartedAt}}' "${container}"); then
+    observation_failed "ERROR: project suite container start could not be inspected"
+  else
+    case "${started_at}" in
+      ""|0001-*) observation_failed "ERROR: project suite container was not observed started" ;;
+      *) if ! write_observation; then
+           observation_failed "ERROR: project runtime observation could not be written"
+         fi ;;
+    esac
+  fi
+fi
+
+cleanup
+trap - EXIT
+exit "${status}"
