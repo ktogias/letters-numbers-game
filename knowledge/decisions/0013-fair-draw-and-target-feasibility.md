@@ -101,6 +101,8 @@ bundled word types. The owner requested implementation following the
   checks that the current generated English list remains better matched by
   the calibrated bags than by the legacy ones.
 
+## Consequences
+
 The owner may refine grade presets after a real classroom rehearsal. The
 calibration is fixed to keep runtime dictionary loading independent of draws;
 recalibrate in a new change if the lexicon changes substantially.
