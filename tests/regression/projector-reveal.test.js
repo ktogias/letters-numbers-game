@@ -2064,9 +2064,11 @@ test("semantic validator rejects forged format, score, reveal linkage and numeri
     {view:"match",match:tournament.createMatch(["A","B"],"free"),round:hugeNumbers},
     {...validLetterSave,round:{...readyLetters,tiles:[..."APPLEOXXT"]}},
     {...validLetterSave,round:{...readyLetters,settings:{...readyLetters.settings,minVowels:4}}},
+    {...validLetterSave,round:{...readyLetters,settings:{language:"en",minVowels:6}}},
     {...validLetterSave,round:{...readyLetters,points:[6,0]}},
     {...validLetterSave,match:{...scored,history:[{type:"numbers",points:[5,0]}]}},
     {...validLetterSave,match:{...scored,adjustments:null}},
+    {...validLetterSave,match:{...scored,headStart:null}},
     {...validLetterSave,match:{...scored,adjustments:[1,0]}},
     {...validNumberSave,match},
     {...validNumberSave,round:{...validNumberRound,numbers:[1,1,1,4,5,6]}},
@@ -2087,4 +2089,18 @@ test("semantic validator rejects forged format, score, reveal linkage and numeri
     assert.match(setupBrowser(bad,{storage:badStorage}).app.innerHTML,/data-action="recover-save"/);
     assert.equal(badStorage.value,badRaw);
   }
+});
+
+test("explicit recovery preserves original overbound data and saves only compatible fields", () => {
+  const snapshot={view:"home",settings:{language:"en",title:"X".repeat(257),titleIsCustom:true},
+    acceptedNamesEn:["X".repeat(65),"XON"],acceptedWords:[false,"ΜΕΛΙ"]};
+  const raw=JSON.stringify(snapshot),storage={value:raw};
+  const game=setupBrowser(snapshot,{storage,confirm:()=>true});
+  assert.equal(game.notice.hidden,false);
+  game.click("recover-save");
+  assert.ok(Object.values(storage.backups).includes(raw));
+  assert.equal(game.state().settings.title,"Letters & Numbers");
+  assert.deepEqual(game.state().acceptedNamesEn,["XON"]);
+  assert.deepEqual(game.state().acceptedWords,["ΜΕΛΙ"]);
+  assert.equal(setupBrowser(game.state()).notice.hidden,true);
 });

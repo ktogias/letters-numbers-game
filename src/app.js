@@ -221,7 +221,7 @@
         !Array.isArray(match.rounds) || !Array.isArray(match.history) || !pair(match.scores, safePoints)) return false;
     const planned = T.FORMATS[match.format].rounds;
     if (match.rounds.length !== planned.length || !match.rounds.every((type, i) => type === planned[i])) return false;
-    const headStart = match.headStart ?? [0, 0];
+    const headStart = Object.hasOwn(match,"headStart") ? match.headStart : [0, 0];
     const corrections = Object.hasOwn(match, "adjustments") ? match.adjustments : [0, 0];
     if (!pair(headStart, (v) => safePoints(v) && v <= 50) || !pair(corrections, Number.isSafeInteger)) return false;
     if (match.firstChooser != null && ![0, 1].includes(match.firstChooser)) return false;
@@ -409,6 +409,11 @@
     if (round.phase !== "choose" && !(round.phase === "pick" && round.tiles.length === 0) &&
         !validImportedSettings(round.settings)) return false;
     const settings = savedRoundSettings(round, saved.settings);
+    // Missing historical rule fields can inherit deterministic values, but
+    // explicitly saved frozen choices must not be silently changed by normalization.
+    if (round.phase !== "choose" && !(round.phase === "pick" && round.tiles.length === 0) &&
+        Object.keys(NUMBER_SETTINGS_RANGES).some((key) => round.settings && Object.hasOwn(round.settings,key) &&
+          round.settings[key] !== settings[key])) return false;
     const deadline = round.endsAt;
     const seconds = isLetters ? settings.secondsLetters : settings.secondsNumbers;
     if (round.phase === "running" ? !Number.isSafeInteger(deadline) || deadline <= 0 || deadline > Date.now() + seconds * 1000 + 1000 : deadline != null) return false;
@@ -429,7 +434,7 @@
       if (!isObject(saved)) { restoreProblem = true; return s; }
       s.settings = normaliseSettings(saved.settings);
       for (const key of ["acceptedWords", "acceptedWordsEn", "acceptedNamesEl", "acceptedNamesEn"]) {
-        if (Array.isArray(saved[key])) s[key] = saved[key].filter(string);
+        if (Array.isArray(saved[key])) s[key] = saved[key].filter((word) => string(word) && word.length <= 64);
       }
       // Older versions could leave the previous match reference on a new bracket.
       if (saved.match == null && saved.round == null) saved.matchRef = null;
@@ -496,6 +501,7 @@
       // A rejected snapshot remains byte-for-byte intact until explicit recovery.
       if (restoreProblem && !recover) return;
       const snapshot = JSON.stringify(currentSnapshot());
+      if (recover && !validSavedGame(JSON.parse(snapshot))) throw Error("Incompatible replacement game");
       localStorage.setItem(STORAGE_KEY, snapshot);
       lastSavedSnapshot = snapshot;
       restoreProblem = false;
@@ -595,8 +601,8 @@
 
   function recoverSave() {
     if (!restoreProblem || lastSavedSnapshot === null || staleSnapshot) return;
-    askConfirmation(tr("Να αποθηκευτεί η τρέχουσα κατάσταση; Πρώτα θα διατηρηθεί ξεχωριστό αντίγραφο της αρχικής αποθήκευσης.",
-      "Save the current game? A separate backup of the original save will be preserved first."), commitRecovery);
+    askConfirmation(tr("Να αποθηκευτεί η τρέχουσα κατάσταση; Τα ασύμβατα πεδία θα παραλειφθούν. Πρώτα θα διατηρηθεί ξεχωριστό αντίγραφο της αρχικής αποθήκευσης.",
+      "Save the current game? Incompatible fields will be omitted. A separate backup of the original save will be preserved first."), commitRecovery);
   }
 
   function commitRecovery() {
@@ -605,6 +611,14 @@
       if (!sameStoredSnapshot()) return;
       backupSnapshot(lastSavedSnapshot);
       if (!sameStoredSnapshot()) return;
+      // Preserve the full rejected bytes in the verified backup; only then
+      // replace an overlong title with the language default in the new save.
+      for (const settings of [state.settings, state.round?.settings]) {
+        if (settings?.title.length > 256) {
+          settings.title = settings.language === "en" ? "Letters & Numbers" : DEFAULT_SETTINGS.title;
+          settings.titleIsCustom = false;
+        }
+      }
       saveState({ recover: true });
     } catch (err) {
       saveFailed = true;
