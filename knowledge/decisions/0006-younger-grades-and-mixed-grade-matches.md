@@ -57,8 +57,8 @@ In order of preference:
 
 ## Consequences
 
-- In the optional one-hour event example from the setup report, four grades
-  could play about eight or nine short duels, subject to a rehearsal and
+- Extending the setup report's optional one-hour event example to four grades,
+  this decision estimates about eight or nine short duels, subject to a rehearsal and
   allowance for opening, awards and buffer time. The estimate is not a
   product requirement. For stage formats, if not every volunteer can play,
   provide class practice and audience play-along sheets.

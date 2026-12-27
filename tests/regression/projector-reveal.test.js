@@ -2134,3 +2134,53 @@ test("save validation bounds unrecognised data without imposing arbitrary long-g
   assert.equal(game.reloads(),1,"coherent long practice history remains importable within resource bounds");
   assert.equal(setupBrowser(game.state()).notice.hidden,true);
 });
+
+
+test("unreleased saves with missing ruling or deadline require explicit recovery", async () => {
+  const prior={view:"home",settings:{language:"en"}};
+  const game=setupBrowser(judgeRound(["XON",""]));
+  game.click("check");
+  assert.equal(game.state().round.results[0].status,"dictionary");
+  game.click("reveal");
+  assert.equal(game.state().round.phase,"answers","live scoring also requires the ruling");
+  game.click("override",{team:"0",value:"reject"});
+  game.click("reveal");
+  const scored=game.state();
+  assert.equal(setupBrowser(scored).notice.hidden,true);
+  const noRuling={...scored,round:{...scored.round,overrides:[null,null]}};
+  const nameRound=judgeRound(["CHILE",""]);
+  nameRound.round.tiles=[..."CHILEONABX"];
+  nameRound.round.settings={...nameRound.round.settings,letterCount:10};
+  const nameGame=setupBrowser(nameRound);
+  nameGame.click("check");
+  assert.equal(nameGame.state().round.results[0].status,"proper-name");
+  nameGame.click("override",{team:"0",value:"reject"});nameGame.click("reveal");
+  const nameScored=nameGame.state();
+  assert.equal(setupBrowser(nameScored).notice.hidden,true);
+  const noNameRuling={...nameScored,round:{...nameScored.round,overrides:[null,null]}};
+  const noDeadline=judgeRound(["",""]);
+  noDeadline.view="home";
+  noDeadline.round.phase="running";
+  const validDeadline={...noDeadline,round:{...noDeadline.round,endsAt:Date.now()+10000}};
+  assert.equal(setupBrowser(validDeadline).notice.hidden,true);
+  for(const snapshot of [noRuling,noNameRuling,noDeadline]) {
+    const raw=JSON.stringify(snapshot),storage={value:raw};
+    const restored=setupBrowser(snapshot,{storage});
+    assert.match(restored.app.innerHTML,/data-action="recover-save"/);
+    assert.equal(storage.value,raw);
+    const importer=setupBrowser(prior,{confirm:()=>true});
+    importer.click("open-data");await importer.importFile(raw);
+    assert.equal(importer.reloads(),0);
+    assert.deepEqual(importer.state(),prior);
+  }
+});
+
+test("recovery from a malformed snapshot without title uses a safe default", () => {
+  const snapshot={view:"match",match:{teams:{}},settings:{language:"en"}};
+  const raw=JSON.stringify(snapshot),storage={value:raw};
+  const game=setupBrowser(snapshot,{storage,confirm:()=>true});
+  game.click("recover-save");
+  assert.ok(Object.values(storage.backups).includes(raw));
+  assert.equal(typeof game.state().settings.title,"string");
+  assert.equal(setupBrowser(game.state()).notice.hidden,true);
+});

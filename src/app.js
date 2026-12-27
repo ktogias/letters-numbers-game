@@ -622,7 +622,7 @@
       // Preserve the full rejected bytes in the verified backup; only then
       // replace an overlong title with the language default in the new save.
       for (const settings of [state.settings, state.round?.settings]) {
-        if (settings?.title.length > 256) {
+        if (settings?.title?.length > 256) {
           settings.title = settings.language === "en" ? "Letters & Numbers" : DEFAULT_SETTINGS.title;
           settings.titleIsCustom = false;
         }
