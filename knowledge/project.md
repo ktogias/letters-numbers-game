@@ -84,4 +84,4 @@ third-party materials retain their own terms.
 
 ## Open questions
 
-- Who besides the owner will maintain the repository after the event?
+- Who besides the owner will maintain the reusable game over time?

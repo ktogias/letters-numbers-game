@@ -1,7 +1,7 @@
 ---
 type: Requirement
 title: Event and audience
-description: The game supports primary-school classroom play and school events, including a one-hour team tournament, with one laptop and projector.
+description: The game supports primary-school vocabulary and numeracy practice, matches and tournaments, with shared-screen or projector operation.
 status: draft
 generated:
   by: claude/claude-opus-5-5
@@ -17,42 +17,45 @@ x-project-knowledge:
 
 # Event and audience
 
-Example event format, based on the 2026-11-26 design research; general-purpose classroom and school-event scope confirmed 2026-12-22:
-
-- An optional school event of about **1 hour** in total.
-- Teams can be formed from participating primary grades, with presets for
-  **Γ΄, Δ΄, Ε΄–Στ΄** (grades 3–6).
-- On stage: **2 school desks**; each team sits around one desk with sheets of
-  paper and pencils.
-- At the side: a **laptop connected to a projector** showing what is needed:
-  questions, scores, timers, round, winner.
-- The other pupils and the parents sit in the audience and watch.
-- One supported format is **pairs, knockout, up to a final**.
+The game is a reusable educational activity, independent of a particular
+school, organiser or event. It supports free practice, matches and knockout
+tournaments. The general-purpose classroom and school-event scope was
+confirmed on 2026-12-22. Primary grades **Γ΄, Δ΄, Ε΄–Στ΄** (grades 3–6)
+have preset settings; educators can adapt the settings to other pupils.
 
 ## Required behaviour
 
-1. The organisers choose a running order that fits opening, matches, final
-   and awards in 60 minutes. The app supports larger brackets for other
-   schedules. The event timetable needs a rehearsal.
-2. Teams answer on paper; an operator types the answers. Nothing requires the
-   children to touch the laptop.
-3. Rules and parameters suit the participating primary grades and can be
-   changed per event.
-4. The audience can follow every step on the projector and play along.
+1. The activity's duration and format are chosen by the organiser; no fixed
+   event schedule is required. The organiser rehearses timing before a live
+   competition.
+2. In shared-screen play, teams can answer on paper while an adult operates
+   one computer. Children need not touch the laptop.
+3. Rules and parameters suit the participating pupils and can be adapted
+   per session.
+4. The display shows the questions, scores, timer, round and winner clearly
+   so participants and an optional audience can follow and play along.
 
-## Recommendations adopted as defaults (to be confirmed by the owner)
+## Optional teaching and organisation suggestions
 
-From the [setup research report](../sources/setup-research-report.md):
+These suggestions draw on the [setup research report](../sources/setup-research-report.md).
+They are not application defaults or constraints on the organiser.
 
-- No official rule sets a minimum or maximum team size (all TV versions are
-  one against one); teams of **4** per desk, 3 or 5 to absorb odd numbers.
-- The stage is voluntary, the game is for everyone: a practice lesson in class
-  the week before, play-along sheets in the audience.
+- Teams of **4** per desk are one possible arrangement (3 or 5 for odd
+  numbers). Team size is chosen by the organiser.
+- If using a stage, participation is voluntary; provide an appropriate
+  practice session and play-along sheets for others.
 - Prefer matches between teams of the **same grade**, using that grade's
   preset. See
   [decision 0006](../decisions/0006-younger-grades-and-mixed-grade-matches.md)
   for what to do when same-grade pairs cannot be formed.
-- Recommended shape: a **relay of two mixed houses** (each class split in
+
+## Optional example: one-hour event
+
+The original 2026-11-26 research considered two desks, a computer and
+projector, and an audience. The following time-limited example preserves
+that useful scenario, without prescribing a celebration or season.
+
+- Example format: a **relay of two mixed houses** (each class split in
   two); each duel is one round between same-grade teams, points go to the
   house; 6 duels plus a house final (Ε΄+Στ΄) or 9 duels (with Δ΄). In the app:
   free play with the houses as teams, then a standard match for the final.
@@ -64,13 +67,15 @@ From the [setup research report](../sources/setup-research-report.md):
   If the combined totals tie, play a separate numbers round before awarding
   the cup. The judge adds one point to the house with the uniquely closest
   valid answer, or repeats the round if there is no such answer.
-- Fallback: one standard match per grade (two teams of 4 per class).
-- At least 5 adults: presenter, computer operator, words judge, numbers judge,
-  stage manager.
+- Simpler alternative: one standard match per grade (two teams per class).
+- Rehearse the running order, leaving time for opening, changes of teams
+  and awards. The report proposed five adult roles (presenter, computer
+  operator, words judge, numbers judge and stage manager) for this stage
+  scenario. Roles can be combined or adapted for a classroom or smaller
+  event.
 
 ## Open questions
 
-- The owner and teachers choose between the relay and the per-grade finals.
 - The report suggested a "familiar word" next to the best word. The current
   independent, curated suggestions implement the familiarity-first goal; see
   [decision 0008](../decisions/0008-curated-projector-word-suggestions.md).

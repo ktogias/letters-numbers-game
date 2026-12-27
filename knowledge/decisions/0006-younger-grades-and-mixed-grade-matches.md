@@ -57,8 +57,9 @@ In order of preference:
 
 ## Consequences
 
-- With four grades budget about eight or nine short duels in total,
-  allocating fewer to some grades if needed to leave time for opening, awards
-  and buffer; not every volunteer reaches the stage, so the class practice and the
-  audience play-along sheets matter more.
+- In the optional one-hour event example from the setup report, four grades
+  could play about eight or nine short duels, subject to a rehearsal and
+  allowance for opening, awards and buffer time. The estimate is not a
+  product requirement. For stage formats, if not every volunteer can play,
+  provide class practice and audience play-along sheets.
 - A head start is visible on the scoreboard, so the audience understands it.

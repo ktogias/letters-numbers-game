@@ -7,7 +7,7 @@ numbers. It is not an official edition of any show. The title implies no
 affiliation or endorsement.
 Keep this clarification with the title on announcements and slides.
 Avoid TV show logos, music, images and graphics. The [README](../README.md)
-explains the research behind the rules.
+explains the game's purpose and rules.
 
 See the [conditions of use, privacy and accessibility guide](use-and-care.md)
 for responsible use, local data management and inclusive play.
@@ -57,10 +57,14 @@ for responsible use, local data management and inclusive play.
   screen, or blank the projector during entry. Known flagged forms are masked
   after exact detection, not a guarantee that every offensive expression or
   partial input is hidden. Curated suggestions are always used.
-- A one-hour event can include six one-round relay duels in free play and a standard house final, but rehearse
-  the timing. Larger tournaments need more time. One standard match per grade
-  is a simpler alternative. Assign operator, presenter and judges as needed.
-- If using a relay and a separate house final, record the relay totals on
+- Use free play for short practice sessions, individual matches for two
+  teams, or a tournament for more teams. Choose a duration and staffing
+  arrangement that fit your own session.
+- For example, an optional one-hour event could include six one-round relay
+  duels in free play and a standard house final, subject to rehearsal.
+  Larger tournaments need more time. One standard match per grade is a
+  simpler alternative. Assign operator, presenter and judges as needed.
+- If using that relay and a separate house final, record the relay totals on
   paper before starting the final. Configure both head starts to zero for that
   separate final; otherwise a new match starts with its configured head starts. Add
   only the final’s regulation scores to the relay totals. If the final itself

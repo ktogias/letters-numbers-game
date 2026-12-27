@@ -11,13 +11,9 @@ An independent classroom game inspired by TV game shows about words and
 numbers. It is not an official edition of any show. The title implies no
 affiliation or endorsement.
 
-Research began with the [Greek Wikipedia entry](https://el.wikipedia.org/w/index.php?oldid=10875888)
-on the ERT show *Γράμματα και αριθμοί*. It also drew on recollections on
-Retromaniax and the rules of other TV game shows. Recollections may differ
-on historical details. Teams, grade presets and tournaments were designed
-for classroom use. Names and references imply no affiliation with,
-sponsorship by or endorsement from broadcasters, producers, publishers
-of similarly named games or the sources themselves.
+The first design grew out of planning an educational activity for a
+primary-school Christmas celebration. The game is now intended for regular
+classroom practice and events of any kind, regardless of school or organiser.
 
 ## Getting started
 
@@ -145,6 +141,14 @@ Dictionaries load locally on demand when a letters round needs its language; a n
 <!-- repository-only -->
 ## For maintainers
 
+- Historical background: the initial design research began with the
+  [Greek Wikipedia entry](https://el.wikipedia.org/w/index.php?oldid=10875888)
+  on the ERT show *Γράμματα και αριθμοί*, then drew on recollections on
+  Retromaniax and comparison with other television game shows. Recollections
+  may differ on historical details. See the [archived research and provenance](knowledge/sources/setup-research-report.md).
+  The initial scenario is not a requirement of the reusable game; the sources
+  are not evidence of endorsement, sponsorship or permission to use a name
+  or format.
 - Run `python3 tools/build-school-package.py school.zip` from a reviewed
   checkout. Share only the resulting ZIP with schools. Test packaging with
   `python3 tests/school-package.py`.
