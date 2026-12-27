@@ -98,7 +98,7 @@ test("the offline reveal scores answers and filters suggestions on new and resto
 });
 
 function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.stringify(initial) },
-    dictionaryUpdate = {}, drawFailure = false } = {}) {
+    dictionaryUpdate = {}, drawFailure = false, autoConfirm = true } = {}) {
   const handlers = {};
   const frames = [];
   let bracketFitCount = 0;
@@ -152,6 +152,16 @@ function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.
     }
     script.runInContext(context);
   }
+  function dispatchClick(action, attributes = {}, insideModal = true) {
+    const element = { dataset: { action, ...attributes }, closest(selector) {
+      return selector === "[data-action]" || (selector === ".modal" && insideModal) ? element : null;
+    } };
+    handlers.click({ target: element, preventDefault() {} });
+  }
+  function answerConfirmation() {
+    const prompt = app.innerHTML.match(/<p id="confirm-question">(.*?)<\/p>/s);
+    if (autoConfirm && prompt) dispatchClick(confirm(prompt[1]) ? "confirm-action" : "close-modal");
+  }
   return {
     app,
     notice,
@@ -160,7 +170,12 @@ function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.
     bracketFitCount: () => bracketFitCount,
     flushFrames() { while (frames.length) frames.shift()(); },
     flushCallbacks() { while (callbacks.length) callbacks.shift()(); },
-    key(key) { handlers.keydown({ key, target: { tagName: "BODY" }, preventDefault() {} }); },
+    key(key, options = {}) {
+      let prevented = false;
+      handlers.keydown({ key, target: { tagName: "BODY" }, ...options, preventDefault() { prevented = true; } });
+      answerConfirmation();
+      return prevented;
+    },
     document: globals.document,
     state: () => JSON.parse(storage.value),
     enterAnswer(team, value) {
@@ -169,15 +184,11 @@ function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.
     },
     submit(id, values) {
       handlers.submit({ target: { id, values }, preventDefault() {} });
+      answerConfirmation();
     },
     click(action, attributes = {}, { insideModal = true } = {}) {
-      const element = { dataset: { action, ...attributes }, closest(selector) {
-        return selector === "[data-action]" || (selector === ".modal" && insideModal) ? element : null;
-      } };
-      handlers.click({
-        target: element,
-        preventDefault() {},
-      });
+      dispatchClick(action, attributes, insideModal);
+      answerConfirmation();
     },
   };
 }
@@ -372,7 +383,7 @@ test("a failed winner save is visible until the in-memory bracket is saved succe
   const bracket = tournament.createBracket(["Α", "Β", "Γ", "Δ"]);
   const before = { view: "result", bracket, match, matchRef: { round: 0, match: 0, teams: [0, 1] } };
   const storage = { value: JSON.stringify(before), error: new Error("QuotaExceeded") };
-  const game = setupBrowser(before, { storage });
+  const game = setupBrowser(before, { storage, confirm: () => true });
   game.click("finish-match");
   assert.equal(game.state().bracket.rounds[0][0].winner, null);
   assert.equal(game.notice.hidden, false);
@@ -402,6 +413,7 @@ test("a saved legacy letter round keeps Greek rules while English UI and next ro
   assert.equal(checked.round.settings.allowProperNames, false);
   assert.equal(checked.round.results[0].status, "valid");
   assert.equal(checked.round.results[1].status, "proper-name");
+  game.click("override", { team:"1", value:"reject" });
   game.click("reveal");
   assert.deepEqual(game.state().match.scores, [4, 0]);
   game.click("next-letters");
@@ -447,6 +459,7 @@ test("English names mode, judge acceptance, reload and mode switch do not leak i
   assert.equal(plain.state().round.results[0].status, "dictionary");
   assert.match(plain.app.innerHTML, /Not found in the dictionary; the judge may accept it/);
   assert.equal(plain.state().round.results[1].status, "valid");
+  plain.click("override", { team:"0", value:"reject" });
   plain.click("reveal");
   assert.deepEqual(plain.state().match.scores, [6, 6]);
   const reconsidered = setupBrowser(next);
@@ -488,6 +501,9 @@ test("ordinary-sense ruling on a name-only spelling applies to that round across
   const enabled = setupBrowser({...next, settings:{...next.settings, allowProperNames:true},
     round:{...next.round, settings:{...next.round.settings,allowProperNames:true},
       results:[{status:"valid",word:"CHILE",length:5},{status:"valid",word:"XON",length:3}]}});
+  enabled.click("reveal");
+  assert.equal(enabled.state().round.phase, "answers");
+  enabled.click("override", {team:"1",value:"reject"});
   enabled.click("reveal");
   assert.deepEqual(enabled.state().match.scores, [10, 3]);
   assert.equal(enabled.state().round.results[1].status, "dictionary");
@@ -653,7 +669,7 @@ test("restored tied result resumes the tournament and Enter leads to a tiebreak"
   assert.equal(game.state().bracket.rounds[0][0].winner,null);
   assert.equal(game.state().round.type,"numbers");
   assert.equal(game.state().round.phase,"choose");
-  const decided = setupBrowser({view:"result",match:{...match,scores:[9,8]},round,bracket,matchRef});
+  const decided = setupBrowser({view:"result",match:{...match,scores:[9,8]},round,bracket,matchRef}, {confirm:()=>true});
   decided.key("Enter");
   assert.equal(decided.state().bracket.rounds[0][0].winner,0);
   assert.equal(decided.state().match,null);
@@ -668,6 +684,7 @@ test("editing one checked word keeps the other ruling visible and rechecks the e
   assert.deepEqual(game.state().round.overrides,["accept",null]);
   assert.equal(game.state().round.results[1].word,"XE");
   assert.match(game.app.innerHTML,/✓ Accept and remember/);
+  if (game.state().round.results[1].status === "dictionary") game.click("override",{team:"1",value:"reject"});
   game.click("reveal");
   assert.deepEqual(game.state().acceptedWordsEn,["XON"]);
 });
@@ -727,6 +744,9 @@ test("legacy hidden rulings are made visible before scoring on reload", () => {
   initial.round.overrides=["accept",null];
   const game=setupBrowser(initial);
   assert.match(game.app.innerHTML,/✓ Accept and remember/);
+  game.click("reveal");
+  assert.equal(game.state().round.phase, "answers");
+  game.click("override", {team:"1",value:"reject"});
   game.click("reveal");
   assert.deepEqual(game.state().acceptedWordsEn,["XON"]);
 });
@@ -1337,4 +1357,113 @@ test("undo warns before discarding a later unscored round and cancellation prese
     assert.equal(accepted.state().round.type, "numbers", "replay undone type in free play");
     assert.equal(accepted.state().round.phase, "choose");
   }
+});
+
+test("revealing unchecked unknown and proper-name answers waits for explicit decisions", () => {
+  const game = setupBrowser(judgeRound(["XON", "XEN"]));
+  game.click("reveal");
+  assert.equal(game.state().round.phase, "answers");
+  assert.deepEqual(game.state().match.scores, [0, 0]);
+  assert.match(game.app.innerHTML, /data-action="reveal" disabled/);
+  game.click("override", {team:"0",value:"accept-once"});
+  game.key("Enter");
+  assert.equal(game.state().round.phase, "answers");
+  game.click("override", {team:"1",value:"reject"});
+  game.key("Enter");
+  assert.deepEqual(game.state().match.scores, [3,0]);
+});
+
+
+test("native button activation repeats and shortcut repeats are suppressed, typing repeats are allowed", () => {
+  const snapshot = judgeRound(["",""]);
+  snapshot.round = {type:"letters",phase:"pick",tiles:[],answers:["",""]};
+  const game = setupBrowser(snapshot);
+  game.key("f",{code:"KeyF"});
+  assert.equal(game.state().round.tiles.length,1);
+  assert.equal(game.key("f",{code:"KeyF",repeat:true}),true);
+  assert.equal(game.state().round.tiles.length,1);
+  for (const [key,code] of [["Enter","Enter"],[" ","Space"]])
+    assert.equal(game.key(key,{code,repeat:true,target:{tagName:"BUTTON"}}),true);
+  assert.equal(game.key("f",{code:"KeyF",repeat:true,target:{tagName:"INPUT"}}),false);
+  assert.equal(game.key(" ",{code:"Space",repeat:true,target:{tagName:"TEXTAREA"}}),false);
+});
+
+test("in-page confirmation is not persisted and cancelling preserves the save exactly", () => {
+  const initial = {view:"home",settings:{language:"en"},match:tournament.createMatch(["A","B"],"free")};
+  const storage = {value:JSON.stringify(initial)};
+  const game = setupBrowser(initial,{storage,autoConfirm:false});
+  game.click("free-play");
+  assert.match(game.app.innerHTML,/role="alertdialog"/);
+  assert.match(game.app.innerHTML,/data-action="close-modal" data-autofocus/);
+  assert.equal(storage.value,JSON.stringify(initial));
+  game.key("Escape");
+  assert.doesNotMatch(game.app.innerHTML,/role="alertdialog"/);
+  assert.equal(storage.value,JSON.stringify(initial));
+  game.click("free-play");
+  game.click("confirm-action");
+  assert.equal(game.state().match.format,"free");
+  assert.deepEqual(game.state().match.teams,["Team A","Team B"]);
+});
+
+test("numeric keypad accepts intermediate digits and deletes a whole numeric token", () => {
+  const initial = {view:"match",settings:{language:"en"},match:tournament.createMatch(["A","B"],"free"),
+    round:{type:"numbers",phase:"answers",settings:{numberCount:4},numbers:[25,75,3,5],target:100,answers:["",""]}};
+  const game = setupBrowser(initial);
+  assert.match(game.app.innerHTML,/aria-label="Digit 1: A"/);
+  game.click("type",{team:"0",text:"1"});
+  game.click("type",{team:"0",text:"0"});
+  game.click("type",{team:"0",text:"0"});
+  assert.equal(game.state().round.answers[0],"100");
+  game.click("backspace",{team:"0"});
+  assert.equal(game.state().round.answers[0],"");
+  game.enterAnswer(0,"25+75 = 100");
+  game.click("backspace",{team:"0"});
+  assert.equal(game.state().round.answers[0],"25+75 =");
+});
+
+test("new team labels must be distinct but previous saves are not renamed", () => {
+  const game = setupBrowser({view:"setup-match",settings:{language:"en"}});
+  game.submit("match-form",{team:["Blue"," blue "],format:"short"});
+  assert.match(game.app.innerHTML,/Each team needs a distinct name/);
+  assert.match(game.app.innerHTML,/value="Blue"/);
+  assert.equal(game.state().match,undefined);
+  const old = {view:"home",settings:{language:"en"},match:tournament.createMatch(["Blue","Blue"],"free")};
+  const restored = setupBrowser(old);
+  restored.click("resume-match");
+  assert.deepEqual(restored.state().match.teams,["Blue","Blue"]);
+});
+
+test("rescoring the recorded draw reverses the prior learning and retains answers and tiles", () => {
+  const game = setupBrowser(judgeRound(["XON","XEN"]), {confirm:()=>true});
+  game.click("check");
+  game.click("override",{team:"0",value:"accept"});
+  game.click("override",{team:"1",value:"reject"});
+  game.click("reveal");
+  const scored = game.state();
+  assert.deepEqual(scored.match.scores,[3,0]);
+  assert.match(game.app.innerHTML,/data-action="rescore"/);
+  game.click("rescore");
+  const reopened = game.state();
+  assert.deepEqual(reopened.match.scores,[0,0]);
+  assert.equal(reopened.match.history.length,0);
+  assert.deepEqual(reopened.acceptedWordsEn,[]);
+  assert.deepEqual(reopened.round.tiles,scored.round.tiles);
+  assert.deepEqual(reopened.round.answers,scored.round.answers);
+  assert.equal(reopened.round.phase,"answers");
+  game.click("override",{team:"0",value:"reject"});
+  game.click("override",{team:"1",value:"accept-once"});
+  game.click("reveal");
+  assert.deepEqual(game.state().match.scores,[0,3]);
+  assert.equal(game.state().match.history.length,1);
+});
+
+test("an oversized proposed answer does not silently replace the accepted input, including a legacy oversized save", () => {
+  const initial = judgeRound(["XON",""]);
+  const game = setupBrowser(initial);
+  game.enterAnswer(0,"X".repeat(65));
+  assert.equal(game.state().round.answers[0],"XON");
+  const legacy = judgeRound(["X".repeat(65),""]);
+  const restored = setupBrowser(legacy);
+  restored.click("backspace",{team:"0"});
+  assert.equal(restored.state().round.answers[0],"X".repeat(64));
 });

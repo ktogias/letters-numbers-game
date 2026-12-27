@@ -18,7 +18,7 @@ const browser = spawn(process.env.LNG_CHROME_BIN || "google-chrome", [
   ...(process.env.LNG_CHROME_NO_SANDBOX === "1" ? ["--no-sandbox"] : []),
   "about:blank",
 ], { stdio: "ignore", detached: true });
-let ws, id = 0, expectedDialog = false, launchError;
+let ws, id = 0, launchError;
 const pending = new Map(), exceptions = [], requests = [];
 browser.on("error", (e) => { launchError = e; });
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -124,10 +124,8 @@ async function openOfflineGame() {
       exceptions.push(message.params.exceptionDetails.exception?.description || message.params.exceptionDetails.text);
     } else if (message.method === "Network.requestWillBeSent") requests.push(message.params.request.url);
     else if (message.method === "Page.javascriptDialogOpening") {
-      const accept = expectedDialog;
-      expectedDialog = false;
-      if (!accept) exceptions.push("Unexpected browser dialog: " + message.params.message);
-      command("Page.handleJavaScriptDialog", { accept }).catch((e) => exceptions.push(e.message));
+      exceptions.push("Unexpected browser dialog: " + message.params.message);
+      command("Page.handleJavaScriptDialog", { accept: false }).catch((e) => exceptions.push(e.message));
     }
   });
   await command("Page.enable");
@@ -207,8 +205,8 @@ async function checkLazyDictionaries() {
   await until(() => evaluate('typeof LNG.wordsEn === "string" && !document.querySelector("[data-dictionary-status=loading]")'), "historical dictionary");
   assert.deepEqual((await read()).match.scores, [3,0]);
   assert.deepEqual((await read()).acceptedWordsEn, ["ZTEST", "XON"]);
-  expectedDialog = true;
   await click('[data-action="undo"]');
+  await click('[data-action="confirm-action"]');
   await until(async () => (await read()).match.history.length === 0, "confirmed historical undo");
   assert.deepEqual((await read()).acceptedWordsEn, ["ZTEST"]);
   assert.deepEqual((await read()).acceptedWords, history.acceptedWords);
@@ -281,6 +279,7 @@ async function checkFreePlay() {
   assert.match(await evaluate('document.querySelector(".modal").textContent'), /Λεξικό: Αγγλικά/);
   await click('[data-action="close-modal"]');
   await click('[data-action="end-timer"]');
+  await click('[data-action="confirm-action"]');
   await enterAnswer(0, state.round.tiles.join(""));
   await click('[data-action="check"]');
   if ((await read()).round.results[0].status === "dictionary")
@@ -303,6 +302,7 @@ async function checkFreePlay() {
   state = await read();
   assert.ok(Math.abs(state.round.endsAt - numberStarted - 30000) < 1000);
   await click('[data-action="end-timer"]');
+  await click('[data-action="confirm-action"]');
   const solution = state.round.solution.steps.map((s) => s.a + s.op + s.b + "=" + s.result).join("\n") ||
     String(state.round.target);
   await enterAnswer(0, solution);
@@ -359,8 +359,8 @@ async function checkTournament() {
   await seed({view:"bracket",bracket:completed,settings:{language:"en",sound:false}});
   assertFit(await geometry(),"16-team champion bracket");
   assert.equal(await evaluate('document.querySelectorAll("[data-action=correct-winner]").length'), 15);
-  expectedDialog = true;
   await click('[data-action="correct-winner"][data-round="0"][data-match="0"]', true);
+  await click('[data-action="confirm-action"]');
   await until(async () => (await read()).bracket.rounds[0][0].winner === 1, "corrected bracket winner");
   const corrected = (await read()).bracket;
   assert.deepEqual(corrected.rounds.map((round) => round[0].winner), [1, null, null, null]);
@@ -439,7 +439,13 @@ async function checkProjectorAndNarrowLayouts(match) {
 
 async function checkCalculationInput(match, numbers) {
   await seed({ view:"match", match, round:numbers, settings:{language:"en",sound:false} });
-  await enterAnswer(0, "(".repeat(20000) + "1" + ")".repeat(20000));
+  const oversized = "(".repeat(20000) + "1" + ")".repeat(20000);
+  await enterAnswer(0, oversized);
+  assert.equal(await evaluate('document.querySelector("#answer-size-warning").hidden'), false);
+  assert.equal((await read()).round.answers[0], "");
+  // Older saves can still contain oversized input. Preserve it until edited;
+  // the parser rejects it rather than silently truncating any expression.
+  await seed({ view:"match", match, round:{...numbers, answers:[oversized,""]}, settings:{language:"en",sound:false} });
   await click('[data-action="check"]');
   assert.equal((await read()).round.results[0].code, "too-complex");
   await enterAnswer(0, "5*4+1");
@@ -457,8 +463,8 @@ async function checkRecovery(match, numbers) {
   assert.equal(await evaluate('document.querySelector("#save-notice").hidden'), false);
   await click('[data-action="open-settings"]'); await click('[data-action="close-modal"]');
   assert.deepEqual(await read(), corrupt);
-  expectedDialog = true;
   await click('[data-action="recover-save"]', true);
+  await click('[data-action="confirm-action"]');
   await until(async () => (await read()).match === null, "explicit recovery backup");
   const savedBackup = await evaluate(`Object.keys(localStorage).filter(k=>k.startsWith("lng-state-v1-recovery"))
     .map(k=>localStorage.getItem(k))`);
@@ -490,6 +496,72 @@ async function checkRestoredTimer(match, numbers) {
   console.log("PASS restored countdown, explicit audio gesture, no queued stale cues");
 }
 
+async function checkOperatorSafety(match, numbers) {
+  const keys = async (key, code, windowsVirtualKeyCode) => {
+    const press = { type:"keyDown", key, code, windowsVirtualKeyCode, nativeVirtualKeyCode:windowsVirtualKeyCode,
+      ...(key === "Enter" ? {text:"\r",unmodifiedText:"\r"} : {}) };
+    await command("Input.dispatchKeyEvent", press);
+    for (let i=0; i<4; i++) await command("Input.dispatchKeyEvent", {...press, autoRepeat:true});
+    await command("Input.dispatchKeyEvent", {type:"keyUp", key, code, windowsVirtualKeyCode });
+  };
+  const settings = { language:"en", sound:false, letterCount:9 };
+  await seed({view:"match",match,settings,
+    round:{type:"letters",phase:"pick",tiles:[],answers:["",""],overrides:[null,null],recorded:false}});
+  await keys("f","KeyF",70);
+  assert.equal((await read()).round.tiles.length,1,"one vowel per press");
+  const round = {type:"letters",phase:"answers",settings,tiles:[..."XONXENABC"],answers:["XON","XEN"],
+    results:null,overrides:[null,null],recorded:false};
+  await seed({view:"match",match,settings,round});
+  await click('[data-action="reveal"]');
+  assert.equal((await read()).round.phase,"answers","cannot score without decisions");
+  assert.equal(await evaluate('document.querySelector("[data-action=reveal]").disabled'),true);
+  await click('[data-action="override"][data-team="0"][data-value="accept"]');
+  await click('[data-action="override"][data-team="1"][data-value="reject"]');
+  await evaluate('document.querySelector("[data-action=reveal]").focus()');
+  await keys("Enter","Enter",13);
+  assert.equal((await read()).round.phase,"reveal","held focused Enter cannot skip the result");
+  assert.deepEqual((await read()).match.scores,[3,0]);
+  // Reopen the current score without redrawing or retaining accidental learning.
+  await click('[data-action="rescore"]');
+  await click('[data-action="confirm-action"]');
+  assert.deepEqual((await read()).round.answers,["XON","XEN"]);
+  assert.deepEqual((await read()).round.tiles,round.tiles);
+  assert.deepEqual((await read()).match.scores,[0,0]);
+  assert.ok(!(await read()).acceptedWordsEn.includes("XON"));
+  await click('[data-action="override"][data-team="0"][data-value="reject"]');
+  await click('[data-action="override"][data-team="1"][data-value="accept-once"]');
+  await click('[data-action="reveal"]');
+  assert.deepEqual((await read()).match.scores,[0,3]);
+
+  await seed({view:"match",match,settings,
+    round:{type:"numbers",phase:"choose",numbers:[],target:null,answers:["",""]}});
+  await keys("2","Numpad2",98);
+  await until(async ()=>(await read()).round.phase==="ready","numpad chooses large numbers");
+  assert.equal((await read()).round.numbers.filter(n=>n>=25).length,2);
+
+  const countdown = {...numbers,phase:"running",endsAt:Date.now()+6500};
+  await seed({view:"match",match,settings,round:countdown});
+  await click('[data-action="fullscreen"]',true);
+  await until(()=>evaluate("Boolean(document.fullscreenElement)"),"fullscreen");
+  await click('[data-action="end-timer"]',true);
+  assert.equal(await evaluate('document.activeElement.dataset.action'),"close-modal");
+  assert.equal(await evaluate("Boolean(document.fullscreenElement)"),true);
+  assert.equal((await read()).round.endsAt,countdown.endsAt);
+  await click('[data-action="close-modal"]');
+  assert.equal((await read()).round.phase,"running");
+  await click('[data-action="open-help"]');
+  assert.match(await evaluate('document.querySelector(".modal-clock").textContent'),/Timer continues/);
+  const remaining = await evaluate('Number(document.querySelector("#modal-timer-seconds").textContent)');
+  await until(()=>evaluate(`Number(document.querySelector("#modal-timer-seconds")?.textContent)<${remaining}`),"visible modal countdown",3000);
+  await until(async ()=>(await read()).round.phase==="answers","natural expiry during dialog",10000);
+  assert.match(await evaluate('document.querySelector(".modal-clock").textContent'),/Time ended/);
+  assert.equal(await evaluate("Boolean(document.fullscreenElement)"),true);
+  await click('[data-action="close-modal"]');
+  await click('[data-action="fullscreen"]',true);
+  await until(()=>evaluate("!document.fullscreenElement"),"exit fullscreen");
+  console.log("PASS held shortcut suppression, explicit rulings, same-draw rescore, numpad and live fullscreen confirmation");
+}
+
 async function main() {
   await openOfflineGame();
   await checkLazyDictionaries();
@@ -503,6 +575,7 @@ async function main() {
     solution: { steps: [{ a:5,op:"*",b:4,result:20 },{ a:20,op:"+",b:1,result:21 }] },
     answers: ["",""], results: null, recorded: false, settings: { language:"en", secondsNumbers:30 } };
   await checkCalculationInput(match, numbers);
+  await checkOperatorSafety(match, numbers);
   await checkRecovery(match, numbers);
   await checkRestoredTimer(match, numbers);
   assert.deepEqual(exceptions, []);

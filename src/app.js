@@ -98,6 +98,13 @@
   let settingsDraft = null;
   let renderedView = null;
   let modalOpener = null;
+  let pendingConfirmation = null;
+  let modalTimerRound = null;
+  let setupDraft = null;
+  const MAX_LETTER_INPUT = 64;
+  const MAX_CALC_INPUT = 1024;
+  const MAX_TEAM_INPUT = 40;
+  const MAX_TITLE_INPUT = 60;
 
   const FOCUSABLE = "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href]";
   const CONTROL_KEYS = ["id", "name", "data-action", "data-team", "data-answer", "data-round", "data-match",
@@ -392,10 +399,41 @@
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
+  // Confirmation is local UI state, never serialized into a saved game.
+  // Keep the dialog inside the fullscreen document and default to Cancel.
+  function askConfirmation(question, onConfirm) {
+    if (pendingConfirmation) return;
+    pendingConfirmation = { question, onConfirm, previousModal: state.modal };
+    if (!state.modal) modalOpener = controlKey(document.activeElement);
+    if (state.view === "match" && state.round?.phase === "running") modalTimerRound = state.round;
+    state.modal = "confirm";
+    render();
+  }
+
+  function dismissModal(approved = false) {
+    if (pendingConfirmation) {
+      const request = pendingConfirmation;
+      pendingConfirmation = null;
+      state.modal = approved ? null : request.previousModal;
+      if (!state.modal) modalTimerRound = null;
+      if (approved) {
+        request.onConfirm();
+        render(); // also covers a no-op callback after state changed
+      } else render();
+      return;
+    }
+    modalTimerRound = null;
+    update((s) => { s.modal = null; });
+  }
+
   function recoverSave() {
     if (!restoreProblem || lastSavedSnapshot === null || staleSnapshot) return;
-    if (!window.confirm(tr("Να αποθηκευτεί η τρέχουσα κατάσταση; Πρώτα θα διατηρηθεί ξεχωριστό αντίγραφο της αρχικής αποθήκευσης.",
-      "Save the current game? A separate backup of the original save will be preserved first."))) return;
+    askConfirmation(tr("Να αποθηκευτεί η τρέχουσα κατάσταση; Πρώτα θα διατηρηθεί ξεχωριστό αντίγραφο της αρχικής αποθήκευσης.",
+      "Save the current game? A separate backup of the original save will be preserved first."), commitRecovery);
+  }
+
+  function commitRecovery() {
+    if (!restoreProblem || lastSavedSnapshot === null || staleSnapshot) return;
     try {
       if (localStorage.getItem(STORAGE_KEY) !== lastSavedSnapshot) {
         staleSnapshot = true;
@@ -653,6 +691,8 @@
   }
 
   function updateTimerDom(left, duration) {
+    const modalClock = document.getElementById("modal-timer-seconds");
+    if (modalClock) modalClock.textContent = String(Math.ceil(left / 1000));
     const el = document.getElementById("timer");
     if (!el) return;
     const fraction = duration > 0 ? left / duration : 0;
@@ -791,6 +831,14 @@
     startTimer();
   }
 
+  function requestEndThinking() {
+    const round = state.round;
+    if (round?.phase !== "running") return;
+    askConfirmation(tr("Να λήξει ο χρόνος τώρα;", "End the timer now?"), () => {
+      if (state.round === round && round.phase === "running") endThinking();
+    });
+  }
+
   function endThinking() {
     stopTimer();
     if (state.round?.phase !== "running") return;
@@ -827,6 +875,12 @@
         : value === "accept-ordinary" ? status === "proper-name" && !allowProperNames
           : value === "reject-forget" ? status === "valid" && result.accepted === true
             : value === "reject" && ["valid", "dictionary", "proper-name", "classroom-review"].includes(status);
+  }
+
+  function requiresRuling(round) {
+    return Boolean(round.results?.some((result, i) =>
+      ["dictionary", "proper-name", "classroom-review"].includes(result?.status) &&
+      !canOverride(result, round.overrides?.[i], roundSettings().allowProperNames)));
   }
 
   function checkLetterAnswers(round) {
@@ -939,10 +993,9 @@
     if (!round || round.recorded || round.phase !== "answers" ||
         (round.type === T.LETTERS && !loadedDictionary(roundSettings().language))) return;
     if (!round.results) checkAnswers();
-    // A contextual school ruling must be deliberate. Enter and direct reveal
-    // requests follow the same guard, including restored pending rounds.
-    if (round.type === T.LETTERS && round.results.some((res, i) =>
-      res?.status === "classroom-review" && !["accept-classroom", "reject"].includes(round.overrides[i]))) return;
+    // Enter and direct reveal both require an explicit ruling where the
+    // dictionary or the classroom/name policy cannot decide the meaning.
+    if (round.type === T.LETTERS && requiresRuling(round)) return;
     update((s) => {
       const r = s.round;
       let points;
@@ -985,16 +1038,20 @@
       update((s) => { s.view = "match"; });
       return;
     }
-    update((s) => {
-      if (s.bracket && s.matchRef) {
-        s.bracket = T.setWinner(s.bracket, s.matchRef.round, s.matchRef.match, s.matchRef.teams[winnerSlot]);
-        s.view = "bracket";
-      } else {
-        s.view = "home";
-      }
-      s.match = null;
-      s.matchRef = null;
-      s.round = null;
+    const match = state.match;
+    askConfirmation(tr("Να οριστικοποιηθεί το αποτέλεσμα του αγώνα;", "Finalize the match result?"), () => {
+      if (state.match !== match || T.winnerOf(match) !== winnerSlot) return;
+      update((s) => {
+        if (s.bracket && s.matchRef) {
+          s.bracket = T.setWinner(s.bracket, s.matchRef.round, s.matchRef.match, s.matchRef.teams[winnerSlot]);
+          s.view = "bracket";
+        } else {
+          s.view = "home";
+        }
+        s.match = null;
+        s.matchRef = null;
+        s.round = null;
+      });
     });
   }
 
@@ -1013,14 +1070,16 @@
         ` This also clears ${cleared} later result(s) that depend on it.`) : "") +
       (dropsMatch ? tr(" Ο ενεργός αγώνας εξαρτάται από αυτό και θα χαθεί μαζί με το σκορ του.",
         " The active match depends on it and will be lost with its score.") : "");
-    if (!window.confirm(question)) return;
-    update((s) => {
-      s.bracket = T.correctWinner(b, r, m);
-      if (dropsMatch) {
-        s.match = null;
-        s.matchRef = null;
-        s.round = null;
-      }
+    askConfirmation(question, () => {
+      if (state.bracket !== b) return;
+      update((s) => {
+        s.bracket = T.correctWinner(b, r, m);
+        if (dropsMatch) {
+          s.match = null;
+          s.matchRef = null;
+          s.round = null;
+        }
+      });
     });
   }
 
@@ -1048,14 +1107,65 @@
       question += tr(" Ο τρέχων μη βαθμολογημένος γύρος θα χαθεί μαζί με τυχόν κλήρωση, απαντήσεις και χρόνο.",
         " The current unscored round will be discarded, including any draw, answers and timer.");
     }
-    if (!window.confirm(question)) return;
-    stopTimer();
-    update((s) => {
-      undoLearning(plan);
-      s.match = T.undoRound(s.match);
-      s.view = "match";
-      const type = T.nextRoundType(s.match) || entry.type;
-      s.round = makeRound(type);
+    const match = state.match;
+    askConfirmation(question, () => {
+      if (state.match !== match) return;
+      stopTimer();
+      update((s) => {
+        undoLearning(plan);
+        s.match = T.undoRound(s.match);
+        s.view = "match";
+        const type = T.nextRoundType(s.match) || entry.type;
+        s.round = makeRound(type);
+      });
+    });
+  }
+
+  // Repair a just-scored round without drawing again. Only offer this when
+  // its evidence agrees with history and learning can be reversed safely.
+  function rescorePlan() {
+    const { round, match } = state;
+    const entry = match?.history.at(-1);
+    if (!round?.recorded || round.phase !== "reveal" || !entry || entry.type !== round.type ||
+        !pair(round.points, Number.isFinite) || !pair(entry.points, Number.isFinite) ||
+        round.points.some((p, i) => p !== entry.points[i] || match.scores[i] < p)) return null;
+    if (round.type === T.LETTERS) {
+      if (!loadedDictionary(roundSettings().language)) return null;
+      if (entry.detail?.tiles !== round.tiles.join("") || !pair(round.results, (v) => v == null || isObject(v)) ||
+          !pair(entry.detail?.words, string) || entry.detail.words.some((word, i) =>
+            word !== (effectiveLetterResult(round.results[i], round.overrides?.[i])?.word || "")) ||
+          entry.detail.learning?.language !== roundSettings().language ||
+          entry.detail.learning?.allowProperNames !== roundSettings().allowProperNames) return null;
+      const learning = learningUndoPlan(entry);
+      if (!learning) return null;
+      return { learning };
+    }
+    if (!Array.isArray(entry.detail?.numbers) || entry.detail.numbers.length !== round.numbers.length ||
+        entry.detail.numbers.some((n, i) => n !== round.numbers[i]) || entry.detail.target !== round.target ||
+        !pair(round.results, (v) => v == null || isObject(v)) ||
+        !pair(entry.detail?.values, (v) => v === null || Number.isFinite(v)) ||
+        entry.detail.values.some((value, i) => value !== (round.results[i]?.ok ? round.results[i].value : null))) return null;
+    return {};
+  }
+
+  function rescoreRound() {
+    const round = state.round;
+    const match = state.match;
+    const plan = rescorePlan();
+    if (!plan) return;
+    askConfirmation(tr("Να διορθωθεί η τελευταία βαθμολογία; Οι πόντοι και η εκμάθηση αυτού του γύρου αναιρούνται, αλλά η κλήρωση και οι απαντήσεις παραμένουν.",
+      "Correct the last round score? Its points and learning are undone, but the draw and answers are retained."), () => {
+      if (state.round !== round || state.match !== match) return;
+      update((s) => {
+        undoLearning(plan.learning);
+        s.match = T.undoRound(match);
+        round.phase = "answers";
+        round.recorded = false;
+        round.points = null;
+        round.results = null;
+        if (round.type === T.LETTERS) checkLetterAnswers(round);
+        else checkNumberAnswers(round);
+      });
     });
   }
 
@@ -1086,7 +1196,9 @@
     const inScope = (oldModal || app).contains?.(active);
     const previousKey = inScope ? controlKey(active) : null;
     if (state.modal && !hadModal) modalOpener ||= previousKey;
-    const nextView = [state.view, state.round?.type, state.round?.phase, state.modal].join(":");
+    const gateStatus = state.round?.type === T.LETTERS && ["ready", "answers"].includes(state.round.phase)
+      ? lexicons.get(roundSettings().language)?.status : "";
+    const nextView = [state.view, state.round?.type, state.round?.phase, state.modal, gateStatus].join(":");
     const viewChanged = renderedView !== nextView;
     renderedView = nextView;
     const views = {
@@ -1125,7 +1237,7 @@
       const error = state.modal === "settings" ? state.settingsError || "" : "";
       if (settingsStatus.textContent !== error) settingsStatus.textContent = error;
     }
-    for (const [id, message] of [["setup-status", !modal && state.view === "setup-tournament" ? state.setupError || "" : ""],
+    for (const [id, message] of [["setup-status", !modal && ["setup-tournament", "setup-match"].includes(state.view) ? state.setupError || "" : ""],
       ["draw-status", !modal && state.view === "match" && state.round?.type === T.NUMBERS && state.round.phase === "choose"
         ? drawError(state.round) : ""]]) {
       const region = document.getElementById(id);
@@ -1207,8 +1319,9 @@
   }
 
   function renderSetupTournament() {
-    const saved = state.setupTeams || [tr("Ε΄ – Ομάδα 1", "Grade 5 – Team 1"), tr("Ε΄ – Ομάδα 2", "Grade 5 – Team 2"), tr("Στ΄ – Ομάδα 1", "Grade 6 – Team 1"), tr("Στ΄ – Ομάδα 2", "Grade 6 – Team 2")];
-    const savedHs = state.setupHeadStarts || [];
+    const draft = setupDraft?.view === "setup-tournament" ? setupDraft : null;
+    const saved = draft?.names || state.setupTeams || [tr("Ε΄ – Ομάδα 1", "Grade 5 – Team 1"), tr("Ε΄ – Ομάδα 2", "Grade 5 – Team 2"), tr("Στ΄ – Ομάδα 1", "Grade 6 – Team 1"), tr("Στ΄ – Ομάδα 2", "Grade 6 – Team 2")];
+    const savedHs = draft?.headStarts || state.setupHeadStarts || [];
     const described = state.setupError ? ' aria-describedby="setup-error"' : "";
     const rows = [];
     for (let i = 0; i < T.MAX_TEAMS; i += 1) {
@@ -1229,9 +1342,9 @@
         <form id="tournament-form">
           <div class="team-list">${rows.join("")}</div>
           <div class="field"><label for="matchFormat">${tr("Ματς πριν τον τελικό", "Matches before the final")}</label>
-            <select id="matchFormat" name="matchFormat">${formatOptions(state.setupMatchFormat || "standard")}</select></div>
+            <select id="matchFormat" name="matchFormat">${formatOptions(draft?.format || state.setupMatchFormat || "standard")}</select></div>
           <div class="field"><label for="finalFormat">${tr("Τελικός", "Final")}</label>
-            <select id="finalFormat" name="finalFormat">${formatOptions(state.setupFinalFormat || "final")}</select></div>
+            <select id="finalFormat" name="finalFormat">${formatOptions(draft?.finalFormat || state.setupFinalFormat || "final")}</select></div>
           ${state.setupError ? `<p id="setup-error" class="error-text">${esc(state.setupError)}</p>` : ""}
           <div class="actions">
             <button type="button" data-action="go-home">${tr("Πίσω", "Back")}</button>
@@ -1242,20 +1355,24 @@
   }
 
   function renderSetupMatch() {
+    const draft = setupDraft?.view === "setup-match" ? setupDraft : null;
+    const defaults = [tr("Ομάδα Α", "Team A"), tr("Ομάδα Β", "Team B")];
+    const described = state.setupError ? ' aria-describedby="setup-error"' : "";
     return `
       <main class="setup">
         <h1>${tr("Ένα ματς", "Single match")}</h1>
         <p class="hint">${teamPrivacyHint()}</p>
         <form id="match-form">
           <div class="team-list">
-            <div class="team-row"><input name="team" maxlength="40" value="${tr("Ομάδα Α", "Team A")}" aria-label="${tr("Πρώτη ομάδα", "First team")}">
-              <input name="headStart" type="number" min="0" max="50" value="0" aria-label="${tr("Αβάντζ πρώτης ομάδας", "First team head start")}" title="${tr("Αβάντζ (πόντοι εκκίνησης)", "Head start (starting points)")}"></div>
-            <div class="team-row"><input name="team" maxlength="40" value="${tr("Ομάδα Β", "Team B")}" aria-label="${tr("Δεύτερη ομάδα", "Second team")}">
-              <input name="headStart" type="number" min="0" max="50" value="0" aria-label="${tr("Αβάντζ δεύτερης ομάδας", "Second team head start")}" title="${tr("Αβάντζ (πόντοι εκκίνησης)", "Head start (starting points)")}"></div>
+            <div class="team-row"><input name="team"${described} maxlength="40" value="${esc(draft?.names[0] ?? defaults[0])}" aria-label="${tr("Πρώτη ομάδα", "First team")}">
+              <input name="headStart" type="number" min="0" max="50" value="${esc(draft?.headStarts[0] ?? 0)}" aria-label="${tr("Αβάντζ πρώτης ομάδας", "First team head start")}" title="${tr("Αβάντζ (πόντοι εκκίνησης)", "Head start (starting points)")}"></div>
+            <div class="team-row"><input name="team"${described} maxlength="40" value="${esc(draft?.names[1] ?? defaults[1])}" aria-label="${tr("Δεύτερη ομάδα", "Second team")}">
+              <input name="headStart" type="number" min="0" max="50" value="${esc(draft?.headStarts[1] ?? 0)}" aria-label="${tr("Αβάντζ δεύτερης ομάδας", "Second team head start")}" title="${tr("Αβάντζ (πόντοι εκκίνησης)", "Head start (starting points)")}"></div>
           </div>
           <p class="hint">${tr("Αβάντζ: πόντοι εκκίνησης για μικρότερη τάξη που παίζει με μεγαλύτερη· 0 για ίδιες τάξεις.", "Head start: starting points for a younger grade playing an older grade; 0 for equal grades.")}</p>
           <div class="field"><label for="format">${tr("Μορφή", "Format")}</label>
-            <select id="format" name="format">${formatOptions("standard", true)}</select></div>
+            <select id="format" name="format">${formatOptions(draft?.format || "standard", true)}</select></div>
+          ${state.setupError ? `<p id="setup-error" class="error-text">${esc(state.setupError)}</p>` : ""}
           <p class="hint">${tr("Γ = γύρος γραμμάτων, Α = γύρος αριθμών. Το «Ελεύθερο» ταιριάζει για ζέσταμα ή σκυταλοδρομία ομάδων.", "L = letters, N = numbers. Free play is useful for warm-ups and team relays.")}</p>
           <div class="actions">
             <button type="button" data-action="go-home">${tr("Πίσω", "Back")}</button>
@@ -1466,7 +1583,8 @@
             .map((n) => `<button class="num" data-action="type" data-team="${i}" data-text=" ${n} " aria-label="${n}: ${esc(names[i])}">${n}</button>`)
             .join("")}${ops
             .map((o) => `<button class="op" data-action="type" data-team="${i}" data-text=" ${o} " aria-label="${o}: ${esc(names[i])}">${o}</button>`)
-            .join("")}<button class="op" data-action="type" data-team="${i}" data-text="\n" aria-label="${tr("Νέο βήμα", "New step")}: ${esc(names[i])}">↵</button>
+            .join("")}${Array.from({ length: 10 }, (_, digit) =>
+              `<button class="op digit" data-action="type" data-team="${i}" data-text="${digit}" aria-label="${tr("Ψηφίο", "Digit")} ${digit}: ${esc(names[i])}">${digit}</button>`).join("")}<button class="op" data-action="type" data-team="${i}" data-text="\n" aria-label="${tr("Νέο βήμα", "New step")}: ${esc(names[i])}">↵</button>
             <button class="op" data-action="backspace" data-team="${i}" aria-label="${tr("Σβήσιμο", "Delete")}: ${esc(names[i])}">⌫</button></div>`;
           if (result !== undefined) verdict = numberVerdictHtml(result, round.target);
         }
@@ -1504,8 +1622,7 @@
     } else if (round.phase === "answers") {
       parts.push(`<div class="message">${tr("Γράψτε τη λέξη κάθε ομάδας", "Enter each team's word")}</div>`);
       parts.push(answerPanelsHtml(round));
-      const needsRuling = round.results?.some((res, i) => res?.status === "classroom-review" &&
-        !["accept-classroom", "reject"].includes(round.overrides[i]));
+      const needsRuling = requiresRuling(round);
       if (needsRuling) parts.push(`<p class="message" role="status">${tr("Απαιτείται κρίση εκπαιδευτικού πριν από τη βαθμολογία.", "A teacher ruling is required before scoring.")}</p>`);
       parts.push(`<div class="controls">
         <button class="big" data-action="check">${tr("Έλεγχος", "Check")}</button>
@@ -1604,7 +1721,8 @@
         : (round?.type === T.LETTERS && roundSettings().language === undoLanguage
           ? "" : dictionaryStatusHtml(undoLanguage))
       : "";
-    return `${scoreboardHtml()}${audioNoticeHtml()}<main class="stage-area match-stage match-stage--${round?.phase || "choose"}">${stage}${undoStatus}</main>${footerHtml()}`;
+    const inputWarning = round?.phase === "answers" ? `<p id="answer-size-warning" role="alert" class="error-text" hidden>${tr("Η απάντηση ξεπερνά το όριο μεγέθους. Δεν άλλαξε.", "The answer exceeds the size limit. It was not changed.")}</p>` : "";
+    return `${scoreboardHtml()}${audioNoticeHtml()}<main class="stage-area match-stage match-stage--${round?.phase || "choose"}">${stage}${undoStatus}${inputWarning}</main>${footerHtml()}`;
   }
 
   function confettiHtml() {
@@ -1655,15 +1773,34 @@
             <button data-action="adjust" data-team="0" data-delta="1" aria-label="${tr("Α +1: συν 1 στην πρώτη ομάδα", "A +1: add 1 to first team")}">${tr("Α", "A")} +1</button>
             <button data-action="adjust" data-team="1" data-delta="-1" aria-label="${tr("Β −1: μείον 1 στη δεύτερη ομάδα", "B −1: subtract 1 from second team")}">${tr("Β", "B")} −1</button>
             <button data-action="adjust" data-team="1" data-delta="1" aria-label="${tr("Β +1: συν 1 στη δεύτερη ομάδα", "B +1: add 1 to second team")}">${tr("Β", "B")} +1</button>
+            ${rescorePlan() ? `<button data-action="rescore">${tr("Διόρθωση γύρου", "Correct round")}</button>` : ""}
             <button data-action="undo">${tr("Αναίρεση γύρου", "Undo round")}</button>` : ""}
         </div>
       </footer>`;
   }
 
   function renderModal() {
-    if (state.modal === "settings") return renderSettings();
-    if (state.modal === "help") return renderHelp();
-    return "";
+    let html = "";
+    if (state.modal === "settings") html = renderSettings();
+    else if (state.modal === "help") html = renderHelp();
+    else if (state.modal === "confirm" && pendingConfirmation) {
+      html = `<div class="modal-backdrop"><section class="modal confirmation" role="alertdialog" aria-modal="true"
+        aria-labelledby="confirm-heading" aria-describedby="confirm-question" tabindex="-1">
+        <h2 id="confirm-heading">${tr("Επιβεβαίωση", "Confirm")}</h2>
+        <p id="confirm-question">${esc(pendingConfirmation.question)}</p>
+        <div class="actions">
+          <button type="button" data-action="close-modal" data-autofocus>${tr("Άκυρο", "Cancel")}</button>
+          <button type="button" data-action="confirm-action" class="primary">${tr("Επιβεβαίωση", "Confirm")}</button>
+        </div></section></div>`;
+    }
+    if (modalTimerRound && modalTimerRound === state.round) {
+      const running = state.round.phase === "running";
+      const notice = running
+        ? `${tr("Ο χρόνος συνεχίζει", "Timer continues")}: <span id="modal-timer-seconds" role="timer">${Math.ceil(Math.max(0, state.round.endsAt - Date.now()) / 1000)}</span>″`
+        : tr("Ο χρόνος έληξε.", "Time ended.");
+      html = html.replace("</h2>", `</h2><p class="modal-clock">${notice}</p>`);
+    }
+    return html;
   }
 
   function renderSettings() {
@@ -1768,9 +1905,21 @@
   // Events
   // ------------------------------------------------------------------
 
+  function showAnswerLimit(visible) {
+    const warning = document.getElementById("answer-size-warning");
+    if (warning) warning.hidden = !visible;
+  }
+
+  function answerLimit(round) {
+    return round.type === T.LETTERS ? MAX_LETTER_INPUT : MAX_CALC_INPUT;
+  }
+
   function changeAnswer(team, value) {
     const round = state.round;
-    if (round.answers[team] === value) return false;
+    if (round?.phase !== "answers" || ![0, 1].includes(team) || round.answers[team] === value) return false;
+    // Do not truncate a proposed answer into a potentially valid one. Legacy
+    // oversized answers can still be edited down, one operation at a time.
+    if (value.length > answerLimit(round) && value.length >= round.answers[team].length) return false;
     const hadResults = Boolean(round.results);
     round.answers[team] = value;
     round.results = null;
@@ -1783,8 +1932,10 @@
   }
 
   function backspace(team) {
+    if (state.round?.phase !== "answers" || ![0, 1].includes(team)) return;
     const value = state.round.answers[team];
-    const shortened = value.replace(/\s*\S\s*$/, "").replace(/\s+$/, (space) => space.includes("\n") ? "" : space);
+    const token = state.round.type === T.NUMBERS ? /\s*(?:[0-9]+|\S)\s*$/ : /\s*\S\s*$/;
+    const shortened = value.replace(token, "").replace(/\s+$/, (space) => space.includes("\n") ? "" : space);
     update(() => changeAnswer(team, shortened));
   }
 
@@ -1793,14 +1944,29 @@
     startTimer();
   }
 
-  function confirmReplacement({ discardBracket = false } = {}) {
+  function replacementQuestion({ discardBracket = false } = {}) {
     if (discardBracket && state.bracket) {
       if (state.match && !state.matchRef) {
-        return window.confirm(tr("Υπάρχουν αποθηκευμένο τουρνουά και ξεχωριστός ενεργός αγώνας. Να αντικατασταθούν; Θα χαθούν το ταμπλό του τουρνουά και το σκορ και ο γύρος του ξεχωριστού αγώνα.", "Replace the saved tournament and separate active match? Their bracket, score and round will be lost."));
+        return tr("Υπάρχουν αποθηκευμένο τουρνουά και ξεχωριστός ενεργός αγώνας. Να αντικατασταθούν; Θα χαθούν το ταμπλό του τουρνουά και το σκορ και ο γύρος του ξεχωριστού αγώνα.", "Replace the saved tournament and separate active match? Their bracket, score and round will be lost.");
       }
-      return window.confirm(tr("Υπάρχει αποθηκευμένο τουρνουά. Να αντικατασταθεί; Το ταμπλό και η πρόοδός του θα χαθούν.", "Replace the saved tournament? Its bracket and progress will be lost."));
+      return tr("Υπάρχει αποθηκευμένο τουρνουά. Να αντικατασταθεί; Το ταμπλό και η πρόοδός του θα χαθούν.", "Replace the saved tournament? Its bracket and progress will be lost.");
     }
-    return !state.match || window.confirm(tr("Υπάρχει ενεργός αγώνας. Να αντικατασταθεί; Το σκορ και ο γύρος του θα χαθούν.", "Replace the active match? Its score and round will be lost."));
+    return state.match ? tr("Υπάρχει ενεργός αγώνας. Να αντικατασταθεί; Το σκορ και ο γύρος του θα χαθούν.", "Replace the active match? Its score and round will be lost.") : null;
+  }
+
+  function confirmReplacement(onConfirm, options) {
+    const question = replacementQuestion(options);
+    if (question) askConfirmation(question, onConfirm);
+    else onConfirm();
+  }
+
+  function setupNamesError(names) {
+    if (names.some((name) => name.length > MAX_TEAM_INPUT))
+      return tr("Το όνομα ομάδας δεν μπορεί να ξεπερνά τους 40 χαρακτήρες.", "Team names cannot exceed 40 characters.");
+    const keys = names.filter(Boolean).map((name) => name.normalize("NFC").toLocaleLowerCase(state.settings.language));
+    if (new Set(keys).size !== keys.length)
+      return tr("Κάθε ομάδα χρειάζεται διαφορετικό όνομα.", "Each team needs a distinct name.");
+    return null;
   }
 
   const actions = {
@@ -1817,21 +1983,22 @@
     "go-home": () => { stopTimer(); update((s) => { s.view = "home"; s.modal = null; }); },
     "resume-match": resumeMatch,
     "show-bracket": () => { stopTimer(); update((s) => { s.view = "bracket"; }); },
-    "setup-tournament": () => update((s) => { s.view = "setup-tournament"; s.setupError = null; }),
-    "setup-match": () => update((s) => { s.view = "setup-match"; }),
-    "free-play": () => {
-      if (confirmReplacement()) startMatch([tr("Ομάδα Α", "Team A"), tr("Ομάδα Β", "Team B")], "free");
-    },
+    "setup-tournament": () => { setupDraft = null; update((s) => { s.view = "setup-tournament"; s.setupError = null; }); },
+    "setup-match": () => { setupDraft = null; update((s) => { s.view = "setup-match"; s.setupError = null; }); },
+    "free-play": () => confirmReplacement(() => startMatch([tr("Ομάδα Α", "Team A"), tr("Ομάδα Β", "Team B")], "free")),
     "open-settings": (el) => {
       modalOpener = controlKey(el);
+      modalTimerRound = state.view === "match" && state.round?.phase === "running" ? state.round : null;
       settingsDraft = { ...state.settings, title: activeTitle() };
       update((s) => { s.modal = "settings"; s.settingsError = null; });
     },
     "open-help": (el) => {
       modalOpener = controlKey(el);
+      modalTimerRound = state.view === "match" && state.round?.phase === "running" ? state.round : null;
       update((s) => { s.modal = "help"; });
     },
-    "close-modal": () => update((s) => { s.modal = null; }),
+    "close-modal": () => dismissModal(),
+    "confirm-action": () => dismissModal(true),
     "reset-settings": () => update((s) => {
       settingsDraft = { ...DEFAULT_SETTINGS };
       s.settingsError = null;
@@ -1855,16 +2022,18 @@
         resumeMatch();
         return;
       }
-      if (!confirmReplacement()) return;
-      const slots = candidate.slots;
-      startMatch([b.teams[slots[0]], b.teams[slots[1]]], T.formatForRound(b, r), { round: r, match: m, teams: slots.slice() }, T.headStartFor(b, slots));
+      confirmReplacement(() => {
+        if (state.bracket !== b) return;
+        const slots = candidate.slots;
+        startMatch([b.teams[slots[0]], b.teams[slots[1]]], T.formatForRound(b, r), { round: r, match: m, teams: slots.slice() }, T.headStartFor(b, slots));
+      });
     },
     "correct-winner": (el) => correctWinner(Number(el.dataset.round), Number(el.dataset.match)),
     vowel: () => pickLetter("vowel"),
     consonant: () => pickLetter("consonant"),
     large: (el) => chooseLarge(Number(el.dataset.count)),
     "start-timer": beginThinking,
-    "end-timer": endThinking,
+    "end-timer": requestEndThinking,
     check: checkAnswers,
     reveal,
     override: (el) => setOverride(Number(el.dataset.team), el.dataset.value),
@@ -1873,10 +2042,14 @@
     "next-numbers": () => startRound(T.NUMBERS),
     "finish-match": finishMatch,
     undo: undoLastRound,
+    rescore: rescoreRound,
     adjust: (el) => update((s) => { s.match = T.adjustScore(s.match, Number(el.dataset.team), Number(el.dataset.delta)); }),
     type: (el) => {
       const team = Number(el.dataset.team);
-      update((s) => changeAnswer(team, s.round.answers[team] + el.dataset.text));
+      if (changeAnswer(team, state.round.answers[team] + el.dataset.text)) {
+        saveState();
+        render();
+      } else showAnswerLimit(true);
     },
     backspace: (el) => backspace(Number(el.dataset.team)),
   };
@@ -1909,7 +2082,14 @@
       }
     }
     const hadResults = state.round.results;
-    const changed = changeAnswer(team, el.value);
+    const proposed = el.value;
+    const changed = changeAnswer(team, proposed);
+    if (proposed !== state.round.answers[team]) {
+      el.value = state.round.answers[team];
+      showAnswerLimit(true);
+      return;
+    }
+    showAnswerLimit(false);
     if (state.round.type === T.LETTERS) {
       el.type = hideClassroomAnswer(el.value) ? "password" : "text";
     }
@@ -1938,31 +2118,41 @@
   app.addEventListener("submit", (event) => {
     event.preventDefault();
     const form = event.target;
+    if (state.modal && (state.modal !== "settings" || form.id !== "settings-form")) return;
     const data = new FormData(form);
     if (form.id === "tournament-form") {
       const rawNames = data.getAll("team").map((n) => String(n).trim());
       const rawHs = data.getAll("headStart").map((n) => Number(n) || 0);
       const matchFormat = data.get("matchFormat");
       const finalFormat = data.get("finalFormat");
+      setupDraft = { view: "setup-tournament", names: rawNames, headStarts: rawHs, format: matchFormat, finalFormat };
+      const namesError = setupNamesError(rawNames);
+      if (namesError) {
+        state.setupError = namesError;
+        render();
+        return;
+      }
       try {
         const bracket = T.createBracket(rawNames, {
           matchFormat,
           finalFormat,
           headStarts: rawHs,
         });
-        if (!confirmReplacement({ discardBracket: true })) return;
-        update((s) => {
-          s.bracket = bracket;
-          s.setupTeams = rawNames;
-          s.setupHeadStarts = rawHs;
-          s.setupMatchFormat = matchFormat;
-          s.setupFinalFormat = finalFormat;
-          s.view = "bracket";
-          s.matchRef = null;
-          s.match = null;
-          s.round = null;
-          s.setupError = null;
-        });
+        confirmReplacement(() => {
+          setupDraft = null;
+          update((s) => {
+            s.bracket = bracket;
+            s.setupTeams = rawNames;
+            s.setupHeadStarts = rawHs;
+            s.setupMatchFormat = matchFormat;
+            s.setupFinalFormat = finalFormat;
+            s.view = "bracket";
+            s.matchRef = null;
+            s.match = null;
+            s.round = null;
+            s.setupError = null;
+          });
+        }, { discardBracket: true });
       } catch (err) {
         update((s) => {
           s.setupTeams = rawNames;
@@ -1975,10 +2165,22 @@
         });
       }
     } else if (form.id === "match-form") {
-      const names = data.getAll("team").map((n) => String(n).trim() || tr("Ομάδα", "Team"));
+      const rawNames = data.getAll("team").map((n) => String(n).trim());
+      const names = rawNames.map((name, i) => name || tr(`Ομάδα ${i + 1}`, `Team ${i + 1}`));
       const headStart = data.getAll("headStart").map((n) => Number(n) || 0);
-      if (!confirmReplacement({ discardBracket: true })) return;
-      startMatch(names, data.get("format"), null, headStart, { clearBracket: true });
+      const format = data.get("format");
+      setupDraft = { view: "setup-match", names: rawNames, headStarts: headStart, format };
+      const error = setupNamesError(names);
+      if (error) {
+        state.setupError = error;
+        render();
+        return;
+      }
+      confirmReplacement(() => {
+        setupDraft = null;
+        state.setupError = null;
+        startMatch(names, format, null, headStart, { clearBracket: true });
+      }, { discardBracket: true });
     } else if (form.id === "settings-form") {
       const language = data.get("language") === "en" ? "en" : data.get("language") === "el" ? "el" : state.settings.language;
       const title = String(data.get("title") || "").trim() || defaultTitle(language);
@@ -1998,6 +2200,8 @@
       if (Object.keys(NUMBER_SETTINGS_RANGES).some((key) => !validNumberSetting(key, next[key]))) {
         error = tr("Ελέγξτε τα επιτρεπόμενα όρια των αριθμητικών ρυθμίσεων.", "Check the allowed ranges of the numeric settings.");
       }
+      if (title.length > MAX_TITLE_INPUT && title !== state.settings.title)
+        error = tr("Ο τίτλος δεν μπορεί να ξεπερνά τους 60 χαρακτήρες.", "The title cannot exceed 60 characters.");
       if (next.minVowels + next.minConsonants > next.letterCount) error = tr("Τα ελάχιστα φωνήεντα και σύμφωνα ξεπερνούν τα γράμματα του γύρου.", "Minimum vowels and consonants exceed the round's total letters.");
       if (next.targetMin >= next.targetMax) error = tr("Το «από» του στόχου πρέπει να είναι μικρότερο από το «έως».", "The lower target must be less than the upper target.");
       update((s) => {
@@ -2010,6 +2214,7 @@
             delete s.round.settings;
           }
           s.modal = null;
+          modalTimerRound = null;
           s.settingsError = null;
         }
       });
@@ -2024,7 +2229,15 @@
   document.addEventListener("keydown", (event) => {
     if (event.isTrusted && !event.repeat) activateAudio();
     const tag = (event.target.tagName || "").toLowerCase();
-    const typing = tag === "input" || tag === "textarea" || tag === "select";
+    const typing = tag === "input" || tag === "textarea" || tag === "select" || event.target.isContentEditable;
+    // Stop repeating shortcuts before native button activation as well as our
+    // own handlers. Keep editing and key repeat inside text fields intact.
+    if (event.repeat && ((!typing && (["Enter", " ", "Escape"].includes(event.key) ||
+      ["KeyF", "KeyS", "Space"].includes(event.code) || /^(?:Digit|Numpad)[0-4]$/.test(event.code))) ||
+      (tag === "input" && event.key === "Enter"))) {
+      event.preventDefault();
+      return;
+    }
     if (state.modal) {
       const modal = app.querySelector(".modal");
       if (event.key === "Escape") {
@@ -2053,7 +2266,10 @@
     if (!round) return;
     if (round.phase === "pick" && event.code === "KeyF") pickLetter("vowel");
     else if (round.phase === "pick" && event.code === "KeyS") pickLetter("consonant");
-    else if (round.phase === "choose" && /^Digit[0-4]$/.test(event.code)) chooseLarge(Number(event.code.slice(5)));
+    else if (round.phase === "choose" && /^(?:Digit|Numpad)[0-4]$/.test(event.code) && /^[0-4]$/.test(event.key)) {
+      event.preventDefault();
+      chooseLarge(Number(event.key));
+    }
     else if (round.phase === "ready" && event.code === "Space") {
       event.preventDefault();
       beginThinking();
