@@ -291,7 +291,8 @@
     // Before the answer stage, a round cannot yet have checked results or
     // applied rulings. Reject a contradictory saved game before it can
     // propagate stale verdicts into the answer-stage renderer.
-    if (!["answers", "reveal"].includes(round.phase) && round.results != null) return false;
+    if (!["answers", "reveal"].includes(round.phase) &&
+        (round.results != null || (Array.isArray(round.overrides) && round.overrides.some((v) => v !== null)))) return false;
     if (![round.error, round.errorEn].every(optionalSavedMessage)) return false;
     if (!drawMatchesPhase(round, saved.settings)) return false;
     if (round.englishBagVersion != null && ![1, 2].includes(round.englishBagVersion)) return false;

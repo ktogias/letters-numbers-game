@@ -1823,3 +1823,30 @@ test("pre-answer saved rounds cannot carry stale or malformed answer results", a
     assert.match(restored.app.innerHTML,/data-action="recover-save"/);
   }
 });
+
+
+test("pre-answer saved letter rounds cannot carry old rulings", async () => {
+  const prior = {view:"home", settings:{language:"en"}};
+  const match = tournament.createMatch(["A","B"], "free");
+  for (const phase of ["pick","ready","running"]) {
+    for (const override of ["accept", "accept-once", "accept-ordinary", "accept-classroom", "reject", "reject-forget"]) {
+      const round = {type:"letters", tiles:[...(phase === "pick" ? "ABC" : "ABCDEFGHI")],
+        settings:{language:"en"}, phase, answers:["",""], results:null,
+        overrides:[null,override], recorded:false,
+        ...(phase === "running" ? {endsAt:Date.now()+60000} : {})};
+      const bad = {view:"match",settings:{language:"en"},match,round};
+      const game = setupBrowser(prior,{confirm:()=>true});
+      game.click("open-data");
+      await game.importFile(JSON.stringify(bad));
+      assert.equal(game.reloads(),0,`${phase}: ${override}`);
+      assert.deepEqual(game.state(),prior);
+      const stored = JSON.stringify(bad);
+      const storage = {value:stored};
+      const restored = setupBrowser(bad,{storage});
+      assert.match(restored.app.innerHTML,/data-action="recover-save"/);
+      assert.equal(storage.value,stored);
+      const clean = {...bad,view:"home",round:{...round,overrides:[null,null]}};
+      assert.doesNotMatch(setupBrowser(clean).app.innerHTML,/data-action="recover-save"/);
+    }
+  }
+});

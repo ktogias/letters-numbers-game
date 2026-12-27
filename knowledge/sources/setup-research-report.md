@@ -20,7 +20,7 @@ The notes cover [format rules][format], [age and curriculum][age],
 original planning scenario for a time-limited school event, not a record
 that the proposed event took place. Its duration, staffing, audience and
 theming are historical design context, not requirements of the reusable
-game. The report and raw notes remain unchanged as provenance and are not
+game. The report and raw notes are retained as provenance and are not
 included in the school ZIP.
 
 These are model-generated background notes with cited URLs. They develop

@@ -73,8 +73,12 @@ devices.
   access to export, validated import and bounded deletion of this game's
   keys (including recovery copies); preserve earlier saved bytes on validated
   file import and explicit recovery of a rejected save, and refuse a detected
-  stale-tab overwrite. Starting a new match or tournament may overwrite the
-  active saved progress after explicit confirmation; export it first if needed.
+  stale-tab overwrite. With a valid save, starting a single match or new
+  tournament may replace existing match and bracket progress after explicit
+  confirmation. Free play retains the bracket and replaces an active match
+  only after confirmation. These ordinary replacements do not create an
+  automatic backup; export first if needed. Ordinary play cannot overwrite
+  a rejected save.
   This is conflict detection, not a cross-document locking protocol.
   Imported data and downloaded exports should be handled as potentially
   identifying data. Scope deletion to game-owned storage, never other
