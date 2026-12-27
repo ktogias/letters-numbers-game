@@ -39,7 +39,7 @@ the supplementary classroom lists. Keep the Gnostoa attribution and
 Apache terms for adapted development templates. Distribute the classroom
 files using [the package builder](../../tools/build-school-package.py)
 from a reviewed checkout. Include both generators and pinned dictionary
-inputs, including the upstream SCOWL en_US 2026.02.25 archive. Leave
+inputs, including both upstream SCOWL en_US and en_GB-ise 2026.02.25 archives. Leave
 research, version history and local state out of the classroom ZIP.
 
 ## Consequences

@@ -111,9 +111,27 @@ test("the offline dictionary sources match the pins and the Greek notice travels
   assert.equal(greekHash, "e5b9b9c2cf05bbc59e03fe302b462dae85968f822f4fc219a8ed2879d6943720");
   assert.equal(hash(source("hunspell-en_US-2026.02.25.zip")),
     "ac8e73310e951d88c52c2cf2ba54ceaca34f8486a81630ac8a75dc5f931179f9");
+  assert.equal(hash(source("hunspell-en_GB-ise-2026.02.25.zip")),
+    "d6fbb91ae7824c52fb02f74d7bc2cd9092f130faec60f42326a59437fa7247a3");
   const header = fs.readFileSync(WORDS_FILE, "utf8").split("*/", 1)[0];
   const notice = fs.readFileSync(path.join(ROOT, "data", "LICENSE-words-el.txt"), "utf8");
   assert.ok(header.includes(greekHash));
   assert.ok(header.replace(/^ \* ?/gm, "").includes(notice.trim()));
   assert.ok(fs.existsSync(path.join(ROOT, "data", "MPL-1.1.txt")));
+});
+
+
+test("modern common Greek words and calendar names retain their different policies", () => {
+  const names = createDictionary(require("../../data/proper-names-el.js"));
+  for (const word of ["ΣΕΛΦΙ", "ΤΑΜΠΛΕΤ", "ΛΑΠΤΟΠ", "ΜΠΛΟΓΚ"]) {
+    assert.ok(dict.has(word), word);
+    assert.equal(letters.checkWord(word, [...word], dict, { properNames: names }).status, "valid");
+  }
+  for (const word of ["ΙΑΝΟΥΑΡΙΟΣ", "ΦΛΕΒΑΡΗΣ", "ΜΑΡΤΙΟΣ", "ΣΕΠΤΕΜΒΡΗΣ", "ΔΕΚΕΜΒΡΙΟΣ", "ΠΑΣΧΑ", "ΘΕΟΦΑΝΕΙΑ"]) {
+    assert.ok(names.has(word), word);
+    assert.equal(dict.has(word), false, word);
+    assert.equal(letters.checkWord(word, [...word], dict, { properNames: names }).status, "proper-name");
+    assert.equal(letters.checkWord(word, [...word], dict, { properNames: names, allowProperNames: true }).status, "valid");
+  }
+  assert.equal(names.has("ΧΡΙΣΤΟΥΓΕΝΝΑ"), false); // 12 letters, impossible with supported draws
 });

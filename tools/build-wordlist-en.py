@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""Generate the English game dictionary from SCOWLv2 en_US Hunspell data.
+"""Generate the English game dictionary from SCOWLv2 en_US and en_GB-ise Hunspell data.
 
-Input: the bundled SCOWL 2026.02.25 en_US release ZIP or its extracted en_US.dic.
+Inputs: the bundled SCOWL 2026.02.25 standard en_US and en_GB-ise releases.
+An alternate pinned en_US release ZIP or extracted en_US.dic and output path
+may be passed as before; the pinned British sibling remains a default input.
 The input digests are recorded in the output. Expand the simple prefix/suffix
-rules and their permitted cross products in this pinned affix file. Keep only
+rules and their permitted cross products in each pinned affix file. Keep only
 lowercase ASCII letter forms, length 2–10, and exclude NOSUGGEST-flagged
-stems and their expansions. Remove explicitly reviewed abbreviation-only
-forms (the source lacks a dedicated abbreviation flag) and Roman numerals. Verify generated forms against Hunspell
-1.7.6. No claim is made that the resulting list excludes all adult vocabulary
+stems and their expansions from either source. Remove explicitly reviewed
+abbreviation-only forms (the sources lack a dedicated abbreviation flag) and
+Roman numerals. Verify each generated form against its source in Hunspell 1.7.6
+and take the sorted union. No claim is made that the resulting list excludes all adult vocabulary
 or contains every English word; a presenter remains the judge.
 """
 from __future__ import annotations
@@ -23,10 +26,14 @@ from pathlib import Path
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 DEFAULT = DATA / "source" / "hunspell-en_US-2026.02.25.zip"
+DEFAULT_GB = DATA / "source" / "hunspell-en_GB-ise-2026.02.25.zip"
 OUTPUT = DATA / "words-en.js"
 ZIP_SHA = "ac8e73310e951d88c52c2cf2ba54ceaca34f8486a81630ac8a75dc5f931179f9"
 DIC_SHA = "ab012ae86ce4b46b60db5b150869288de9c4a87bc747911764e582125b1b961e"
 AFF_SHA = "526e1dc32d1c0e8806dd72809c017b5546f2104b08b9424a4c47311aca526cca"
+GB_ZIP_SHA = "d6fbb91ae7824c52fb02f74d7bc2cd9092f130faec60f42326a59437fa7247a3"
+GB_DIC_SHA = "4fdb00d235ac2f0634f455f757ba15036261f1557e1b693ac264ee42dbd7c7eb"
+GB_AFF_SHA = "e5478627cc7413a2874134b518c9a3dc667a8886414c72ed47eea65185bd3a88"
 
 # Explicitly reviewed lowercase abbreviations/initialisms in the pinned source.
 # This is not exhaustive and must not remove ordinary homographs such as "id",
@@ -36,6 +43,9 @@ ABBREVIATION_ONLY = frozenset("""
     abbr abbrev abbrevs adj adv asap aka approx assn assoc avg bldg blvd
     cf dept etc excl govt incl intl kph ltd misc mph mtn natl oz pg pp
     qty resp rpm tsp tbsp univ vs wk yr yrs
+    bpm vhf ssh hdqrs kg bps cpd cpl cwt db dbl dds dpt fps ftp ftps fwd
+    hgt hrs jct kph lbw mg mfg mfr mfrs mgr mpg mtg pct pkg pkt ppm ppr pvt
+    qts rcpt rps shpt sqq std tbs tnpk twp vlf wpm
 """.split())
 
 HUNSPELL_VERSION = "1.7.6"
@@ -50,9 +60,9 @@ def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def build(dic: Path, aff: Path):
+def build(dic: Path, aff: Path, dic_sha: str, aff_sha: str):
     # This intentionally supports the pinned format, not arbitrary Hunspell grammar.
-    if sha(dic) != DIC_SHA or sha(aff) != AFF_SHA:
+    if sha(dic) != dic_sha or sha(aff) != aff_sha:
         raise ValueError("Unexpected SCOWL source; review affix semantics and update pins")
     rules = {}
     for line in aff.read_text(encoding="utf-8").splitlines():
@@ -112,28 +122,43 @@ def build(dic: Path, aff: Path):
     if check.stderr.strip():
         raise ValueError(check.stderr)
     invalid = set(check.stdout.splitlines())
-    return sorted(w.upper() for w in candidates if w not in invalid)
+    # Keep excluded forms for the cross-source safety filter: an unflagged
+    # spelling in one source must not undo the other source's NOSUGGEST flag.
+    return {w for w in candidates if w not in invalid}, excluded
+
+
+def build_source(source, name, zip_sha, dic_sha, aff_sha):
+    if source.suffix == ".zip":
+        if sha(source) != zip_sha:
+            raise ValueError(f"Unexpected SCOWL {name} release archive")
+        with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(source) as archive:
+            for ext in ("dic", "aff"):
+                filename = f"{name}.{ext}"
+                (Path(tmp) / filename).write_bytes(archive.read(filename))
+            return build(Path(tmp) / f"{name}.dic", Path(tmp) / f"{name}.aff", dic_sha, aff_sha)
+    return build(source, source.with_suffix(".aff"), dic_sha, aff_sha)
 
 
 def main():
-    dic = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT
+    us_source = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT
     output = Path(sys.argv[2]) if len(sys.argv) > 2 else OUTPUT
-    if dic.suffix == ".zip":
-        if sha(dic) != ZIP_SHA:
-            raise ValueError("Unexpected SCOWL release archive")
-        with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(dic) as archive:
-            for name in ("en_US.dic", "en_US.aff"):
-                (Path(tmp) / name).write_bytes(archive.read(name))
-            words = build(Path(tmp) / "en_US.dic", Path(tmp) / "en_US.aff")
-    else:
-        words = build(dic, dic.with_suffix(".aff"))
+    gb_source = Path(sys.argv[3]) if len(sys.argv) > 3 else DEFAULT_GB
+    us_words, us_excluded = build_source(us_source, "en_US", ZIP_SHA, DIC_SHA, AFF_SHA)
+    gb_words, gb_excluded = build_source(gb_source, "en_GB-ise", GB_ZIP_SHA, GB_DIC_SHA, GB_AFF_SHA)
+    words = sorted(w.upper() for w in (us_words | gb_words) - us_excluded - gb_excluded)
     payload = json.dumps("\n".join(words))
     output.write_text(f"""/*
  * English game word list (generated, do not edit).
- * Modified SCOWLv2 / en_US Hunspell dictionary, Copyright 2000-2026 by Kevin Atkinson.
+ * Modified SCOWLv2 / en_US and en_GB-ise Hunspell dictionaries,
+ * Copyright 2000-2026 by Kevin Atkinson.
  * Affix file Copyright 1993, Geoff Kuenning. See LICENSE-words-en.txt.
  * SCOWL en_US 2026.02.25; dic SHA-256 {DIC_SHA},
- * aff SHA-256 {AFF_SHA}. {len(words)} normalized forms; lengths 2..10.
+ * aff SHA-256 {AFF_SHA}.
+ * SCOWL en_GB-ise 2026.02.25; dic SHA-256 {GB_DIC_SHA},
+ * aff SHA-256 {GB_AFF_SHA}.
+ * Release ZIP SHA-256 en_US: {ZIP_SHA}, en_GB-ise: {GB_ZIP_SHA}.
+ * {len(words)} normalized forms; lengths 2..10.
+ * Union of validated forms; NOSUGGEST flags in either source exclude the form.
  * Explicit abbreviation-only exclusions: see ABBREVIATION_ONLY in the generator.
  * Roman numerals are excluded unless listed in NUMERAL_WORDS there.
  * Reproduce with tools/build-wordlist-en.py and the pinned inputs, Hunspell 1.7.6.

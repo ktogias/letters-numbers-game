@@ -68,7 +68,14 @@ dictionary and presenter rulings implement eligibility for player answers.
   familiar entry a short, original explanation in Greek.
 
 The English-language extension preserves this principle with its own curated
-list; see [Decision 0009](0009-bilingual-primary-school-game.md).
+list; see [Decision 0009](0009-bilingual-primary-school-game.md). The 2026-12-27
+revision expands both sets through individually selected classroom-friendly
+forms (especially English short words, common inflections and both spelling
+variants). The lists intentionally continue to prefer familiar forms over
+longest full-dictionary matches and exclude ambiguous classroom-flagged forms.
+A deterministic 200-draw regression covers English seven-letter suggestion
+availability; the target is no more than 20 empty draws for the fixed seeded
+sample, not a guarantee of any suggestion in every possible draw.
 
 ## Consequences
 

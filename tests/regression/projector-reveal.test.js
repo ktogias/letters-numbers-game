@@ -464,7 +464,17 @@ test("English names mode, judge acceptance, reload and mode switch do not leak i
   const first = game.state();
   assert.deepEqual(first.match.scores, [6, 3]);
   assert.match(game.app.innerHTML, /Word suggestions/);
-  assert.match(game.app.innerHTML, /cold<span/);
+  // An expanded curated list can change the top five. Check the educational
+  // and name-isolation contract instead of freezing an incidental word rank.
+  const approved = require("../../data/projector-words-en.js");
+  const allowed = new Set([...approved.common, ...Object.keys(approved.explained)]);
+  const shown = [...game.app.innerHTML.matchAll(/<li>([a-z]+)<span class="len">/g)].map((match) => match[1]);
+  assert.ok(shown.length > 0);
+  for (const word of shown) {
+    assert.ok(allowed.has(word), word);
+    assert.ok(require("../../src/letters.js").canForm(word.toUpperCase(), initial.round.tiles), word);
+  }
+  assert.ok(!shown.includes("london") && !shown.includes("xon"));
   const restored = setupBrowser(first);
   restored.click("open-settings");
   restored.submit("settings-form", settingsForm(restored.state().settings, {allowProperNames:false, language:"en"}));

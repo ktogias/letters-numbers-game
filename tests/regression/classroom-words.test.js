@@ -42,11 +42,10 @@ test("classroom lists are normalized, disjoint and leave innocent words and sugg
     const { blocked, review } = classroom.LISTS[language];
     for (const word of [...blocked, ...review]) assert.equal(letters.normalizeWord(word, language), word);
     assert.deepEqual([...blocked].filter((word) => review.has(word)), []);
-    // Without accents "softly" is spelled like a flagged form, so the curated
-    // entry is deliberately not suggested. No other suggestion may be lost.
+    // Without accents "softly" is spelled like a flagged form. Remove it
+    // from the curated input too; projector eligibility is still rechecked.
     const suggested = [...curated[language].common, ...Object.keys(curated[language].explained)];
-    assert.deepEqual(suggested.filter((word) => letters.classroomContent(word, language)),
-      language === "el" ? ["μαλακά"] : []);
+    assert.deepEqual(suggested.filter((word) => letters.classroomContent(word, language)), []);
   }
   for (const word of ["ΓΑΜΟΣ", "ΓΑΜΗΛΙΟΣ", "ΣΚΑΤΖΑ", "ΑΡΑΠΟΣΙΤΙ", "ΚΩΛΟΦΩΤΙΑ", "ΣΠΕΡΜΑ", "ΧΕΡΙ", "ΚΛΑΣΜΑ",
     "ΒΥΖΑΝΤΙΝΟΣ", "ΜΟΥΝΤΖΑ", "ΣΕΞΠΙΡΙΚΟΣ", "ΒΙΑΣΤΗΚΑ", "ΣΚΡΟΦΙΤΣΑ"]) {
@@ -54,6 +53,20 @@ test("classroom lists are normalized, disjoint and leave innocent words and sugg
   }
   for (const word of ["SPICE", "SPICES", "COCKPIT", "TITLE", "RAPID", "CUMIN", "MONGOL", "SNIGGER", "RAPESEED", "PIMPLE",
     "HOMONYM", "CRAPE", "GYPSUM", "SWANK", "HOE", "ERECT"]) {
+    assert.equal(letters.classroomContent(word, "en"), null, word);
+  }
+});
+
+
+test("British forms cannot bypass classroom rulings and innocent spellings are unchanged", () => {
+  for (const word of ["ARSE", "ARSED", "ARSES", "ARSING", "SODOMISE", "SODOMISED", "SODOMISES", "SODOMISING"]) {
+    assert.equal(letters.classroomContent(word, "en"), "inappropriate", word);
+  }
+  for (const word of ["PAEDOPHILE", "SEXUALISE", "SEXUALISED", "SEXUALISES", "COLOUREDS", "DYKED", "DYKING",
+      "BASTARDISE", "FAECAL", "FAECES", "FETISHISE", "FETISHISED", "FETISHISES", "GONORRHOEA", "NUMBSKULL"]) {
+    assert.equal(letters.classroomContent(word, "en"), "classroom-review", word);
+  }
+  for (const word of ["ARSENAL", "ARSENIC", "COLOUR", "COLOURED", "FAVOURITE", "CENTRE", "PSST"]) {
     assert.equal(letters.classroomContent(word, "en"), null, word);
   }
 });

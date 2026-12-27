@@ -46,6 +46,10 @@ for responsible use, local data management and inclusive play.
   recorded approval changes from the last round. Spaces and ASCII hyphens
   do not consume tiles; other punctuation is invalid. Agree the scoring mode
   and what to do if a round is interrupted before play.
+- Both common British and American spellings count in English mode. Reject
+  abbreviation-only answers; the dictionary filter is reviewed but not exhaustive.
+  Calendar names count in proper-name mode when the draw permits them; an
+  ordinary homographic meaning may still count in ordinary-word play.
 - Leave the Classroom word filter on for primary-school use (the default).
   A flagged ambiguous answer requires the teacher to confirm a valid,
   appropriate meaning under the round rules or reject it; this never remembers

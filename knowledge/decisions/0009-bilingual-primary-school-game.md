@@ -60,10 +60,13 @@ remain draft pending accountable review.
   tile. Changing Settings may change the UI immediately but must not invalidate
   the active draw, accepted answers, history or scores. Next draws use new
   settings. A legacy started round defaults to Greek and names off.
-- Preserve the Greek el_GR source and curated list. Add the separate
-  [English dictionary](../../data/words-en.js) generated from SCOWL en_US
-  Hunspell data, with pinned input hashes and licence notice; its forms use
-  American spelling, with judge discretion for omissions. Explicit known
+- Preserve the Greek el_GR source and curated list, with reviewed common
+  additions documented separately in Decision 0003. Add the separate
+  [English dictionary](../../data/words-en.js) generated as the union of
+  validated standard SCOWL en_US and en_GB-ise 2026.02.25 Hunspell data,
+  with pinned archive/member hashes and licence notice. Both dialect
+  spellings are accepted without preference; teacher discretion covers omissions.
+  NOSUGGEST flags in either source exclude the corresponding forms. Explicit known
   abbreviation exclusions, and the exclusion of Roman numerals that are not
   also words, complement the pinned source filters; these filters are not
   exhaustive. Use a separate

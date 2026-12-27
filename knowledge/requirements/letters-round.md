@@ -48,7 +48,9 @@ x-project-knowledge:
    - dictionary forms in any case or number and conjugated verbs are
      eligible. Proper names are excluded by default; enabling their option adds
      eligible names of people, cities, mountains, countries and similar
-     proper names. Acronyms and abbreviations are not automatically allowed.
+     proper names including calendar names that fit the draw. Both American
+     and British spellings of English ordinary words are eligible. Acronyms
+     and abbreviation-only forms are not automatically allowed.
      The judge resolves ambiguous entries and omissions; lists and filters
      are not exhaustive, and homographs can require contextual judgement.
 5. The judge can accept a formable word missing from the list or reject a

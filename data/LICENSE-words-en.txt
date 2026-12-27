@@ -155,19 +155,28 @@ Wordlist Command: mk-list --accents=strip en_US 60
 
 Game-derived word list
 ----------------------
-The unmodified upstream archive, including its original README, is in
-data/source/hunspell-en_US-2026.02.25.zip. Source:
+The unmodified matching standard upstream archives, each with its original
+README, are included under data/source/:
+  hunspell-en_US-2026.02.25.zip
+  hunspell-en_GB-ise-2026.02.25.zip
+Sources (SCOWL release rel-2026.02.25):
 https://github.com/en-wl/wordlist/releases/download/rel-2026.02.25/hunspell-en_US-2026.02.25.zip
+https://github.com/en-wl/wordlist/releases/download/rel-2026.02.25/hunspell-en_GB-ise-2026.02.25.zip
+British source archive SHA-256 (official GitHub release asset digest):
+d6fbb91ae7824c52fb02f74d7bc2cd9092f130faec60f42326a59437fa7247a3
+Both source README files carry the same licence and credits reproduced above.
 Run python3 tools/build-wordlist-en.py with Hunspell 1.7.6 installed.
 
-The game uses a modified word list. Its generator expands basic affix forms
-from en_US.dic and en_US.aff, filters lowercase ASCII letter forms of two to ten
-characters (excluding flagged NOSUGGEST stems and their expansions), validates
-forms with Hunspell, excludes an explicit reviewed set of abbreviation-only
-forms (ABBREVIATION_ONLY in the generator), deduplicates and uppercases them.
-The abbreviation filter is not exhaustive. Ordinary homographs are retained.
-See tools/build-wordlist-en.py
-for exact input identities and generation. This is not an official spelling
-dictionary. No general content-safety guarantee is implied. This notice covers
-the derived word list. The original application code is licensed separately
-under MIT. See LICENSE and README.md.
+The game uses a modified US/British (traditional -ise spelling) word list.
+Its generator expands basic affix forms from the two pinned source pairs,
+filters lowercase ASCII letter forms of two to ten characters, validates each
+form with its source Hunspell dictionary, excludes NOSUGGEST-flagged stems and
+their expansions from either source, excludes an explicit reviewed set of
+abbreviation-only forms (ABBREVIATION_ONLY in the generator) and Roman
+numerals without ordinary meanings, and takes the sorted, uppercased union.
+The abbreviation filter is not exhaustive; ordinary homographs are retained.
+See tools/build-wordlist-en.py for exact archive and member digests and
+generation. Neither spelling variant is preferred by the game. This is not
+an official spelling dictionary. No general content-safety guarantee is
+implied. This notice covers the derived word list. The original application
+code is licensed separately under MIT. See LICENSE and README.md.

@@ -1,7 +1,7 @@
 ---
 type: Decision
 title: Greek word list from Hunspell el_GR
-description: Words are checked against 313,699 normalised 2–10-letter entries from Hunspell el_GR 0.9. The generator filters capitalised entries and vowel-less forms, and the derived list carries the upstream licence notice.
+description: Words are checked against 313,703 normalised 2–10-letter entries from Hunspell el_GR 0.9 and independently curated common loanwords. The generator filters capitalised entries and vowel-less forms, and the derived list carries the upstream licence notice.
 status: draft
 generated:
   by: claude/claude-opus-5-5
@@ -32,6 +32,8 @@ MPL 1.1 / GPL 2.0+ / LGPL 2.1+ and available as the `hunspell-el` package.
   [data/words-el.js](../../data/words-el.js): drop entries starting with a
   capital (proper nouns, acronyms) and vowel-less abbreviations, normalise
   (upper case, no accents/diaeresis, final sigma as sigma), keep 2–10 letters.
+  Four independently curated, common indeclinable loanwords absent from the source
+  (σέλφι, τάμπλετ, λάπτοπ, μπλογκ) are listed explicitly in the generator.
 - The derived list stays a separate file with its notice and change list in
   [data/LICENSE-words-el.txt](../../data/LICENSE-words-el.txt), so the
   application code can carry its own licence.
@@ -42,17 +44,19 @@ MPL 1.1 / GPL 2.0+ / LGPL 2.1+ and available as the `hunspell-el` package.
   [decision 0008](0008-curated-projector-word-suggestions.md).
 
 For the additional English dictionary and language-specific game rules, see
-[Decision 0009](0009-bilingual-primary-school-game.md). Optional proper names
-and the isolation of judge approvals are governed by
-[Decision 0010](0010-optional-proper-names.md); neither changes the generated
-ordinary Greek word list.
+[Decision 0009](0009-bilingual-primary-school-game.md). Optional proper names, including month and festival names, and the isolation
+of judge approvals are governed by [Decision 0010](0010-optional-proper-names.md);
+neither changes the generated ordinary Greek word list.
 
 ## Consequences
 
 - Rare and learned forms are accepted; children's everyday spellings that are
   wrong (ι/η/υ, ο/ω) are rejected, which matches school spelling.
-- Common words written with a capital in el_GR (for example Χριστούγεννα) are
-  missing; the judge can accept them.
+- Calendar proper names removed by the source filter are represented by reviewed
+  name examples that fit a 2–10-letter draw (e.g. Ιανουάριος, Πάσχα). The teacher
+  may accept a formable omitted name when proper names are enabled. Longer words,
+  such as Χριστούγεννα, cannot fit supported draws. Ordinary homographs remain
+  eligible in both modes.
 - Capitalisation and vowel filtering are heuristics. The judge rules on
   ambiguous names and abbreviations.
 - The generated header records the input SHA-256 and includes the notice.

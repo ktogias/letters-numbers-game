@@ -85,7 +85,13 @@ found only in the name list is used as an ordinary word, the judge may accept
 it as an ordinary word for that round, without learning it for later rounds.
 All answers, including names, must respect the drawn tiles. Spaces and the
 ASCII hyphen (`-`) are ignored in both languages and do not consume tiles;
-other punctuation is invalid. English uses unaccented A–Z letters.
+other punctuation is invalid. English uses unaccented A–Z letters. Both US
+and British spellings are accepted (the game combines the standard en_US
+and traditional en_GB-ise lists; neither is preferred). Known abbreviation-
+only forms are excluded from automatic acceptance; ordinary words such as
+“psst” remain. The teacher decides omissions and ambiguous spellings.
+Calendar names, such as January and Easter, are eligible in proper-name mode
+if they fit the draw; the ordinary meaning of a homograph remains eligible.
 
 For a formable word absent from the lists, the judge can choose **Accept
 this round only** or **Accept and remember**. Only **Accept and remember**
@@ -163,7 +169,7 @@ V→Ω…). Q has no Greek-letter equivalent and remains invalid in Greek word f
 - The Greek el_GR 0.9 dictionary and derived word list are distributed under
   [MPL 1.1](data/MPL-1.1.txt), with GPL 2.0 or later and LGPL 2.1 or later
   available as alternatives. See the [notice and changes](data/LICENSE-words-el.txt).
-- The English dictionary derives from SCOWL en_US 2026.02.25. Retain the
+- The English dictionary derives from SCOWL en_US and en_GB-ise 2026.02.25. Retain the
   [complete notices and terms](data/LICENSE-words-en.txt).
 - The development repository includes [NOTICE](NOTICE) and
   [Apache 2.0](LICENSES/Apache-2.0.txt) for adapted Gnostoa templates.

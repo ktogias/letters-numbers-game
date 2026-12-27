@@ -26,6 +26,10 @@ test("English offline list is a substantial sorted set of normalized word forms"
   const file = fs.readFileSync(path.join(root, "data/words-en.js"), "utf8");
   const licence = fs.readFileSync(path.join(root, "data/LICENSE-words-en.txt"), "utf8");
   assert.match(file, /Copyright 2000-2026 by Kevin Atkinson/);
+  assert.match(file, /SCOWL en_GB-ise 2026\.02\.25/);
+  assert.match(file, /4fdb00d235ac2f0634f455f757ba15036261f1557e1b693ac264ee42dbd7c7eb/);
+  assert.match(file, /e5478627cc7413a2874134b518c9a3dc667a8886414c72ed47eea65185bd3a88/);
+  assert.match(licence, /hunspell-en_GB-ise-2026\.02\.25\.zip/);
   assert.match(licence, /Permission to use, copy, modify, distribute, and sell any part of SCOWLv2/);
 });
 
@@ -42,7 +46,7 @@ test("English projector suggestions are approved dictionary forms, not unexplain
 
 test("proper-name examples are separate normalized lists covering each requested category", () => {
   for (const [entries, pattern, examples] of [
-    [properEn, /^[A-Z]{2,10}$/, ["ALICE", "LONDON", "EVEREST", "GREECE"]],
+    [properEn, /^[A-Z]{2,10}$/, ["ALICE", "LONDON", "EVEREST", "GREECE", "JANUARY", "CHRISTMAS"]],
     [properEl, /^[Α-Ω]{2,10}$/, ["ΜΑΡΙΑ", "ΠΑΤΡΑ", "ΟΛΥΜΠΟΣ", "ΕΛΛΑΔΑ"]],
   ]) {
     assert.ok(entries.every((word) => pattern.test(word)));
@@ -53,10 +57,10 @@ test("proper-name examples are separate normalized lists covering each requested
 
 test("known abbreviation-only forms are excluded without removing ordinary homographs", () => {
   const dictionary = new Set(words);
-  for (const word of "ABBR ABBREV ABBREVS ADJ ADV ASAP AKA APPROX ASSN ASSOC AVG BLDG BLVD CF DEPT ETC EXCL GOVT INCL INTL KPH LTD MISC MPH MTN NATL OZ PG PP QTY RESP RPM TSP TBSP UNIV VS WK YR YRS".split(" ")) {
+  for (const word of "ABBR ABBREV ABBREVS ADJ ADV ASAP AKA APPROX ASSN ASSOC AVG BLDG BLVD CF DEPT ETC EXCL GOVT INCL INTL KPH LTD MISC MPH MTN NATL OZ PG PP QTY RESP RPM TSP TBSP UNIV VS WK YR YRS KG BPM VHF SSH HDQRS".split(" ")) {
     assert.ok(!dictionary.has(word), word);
   }
-  for (const word of ["ID", "AD", "CORPS", "FIG", "MIN", "REF", "TEMP", "AM", "US"]) {
+  for (const word of ["ID", "AD", "CORPS", "FIG", "MIN", "REF", "TEMP", "AM", "US", "PSST"]) {
     assert.ok(dictionary.has(word), word);
   }
 });
@@ -79,4 +83,41 @@ test("Roman numerals are not words, while real words made of the same letters st
   const numeral = /^M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$/;
   assert.deepEqual([...listed].filter((word) => numeral.test(word)), ["DIV", "MI", "MIX", "XI"]);
   for (const word of ["DIM", "CIVIL", "LIVID", "MILD", "VIM", "ILL"]) assert.ok(listed.has(word), word);
+});
+
+
+test("common American and British variants work in either proper-name mode", () => {
+  const { createDictionary } = require("../../src/dictionary.js");
+  const { checkWord } = require("../../src/letters.js");
+  const dictionary = createDictionary(words.join("\n"));
+  const properNames = createDictionary(properEn.join("\n"));
+  for (const allowProperNames of [false, true]) {
+    const options = { language: "en", properNames, allowProperNames };
+    for (const word of ["GRAY", "GREY", "COLOR", "COLOUR", "CENTER", "CENTRE", "FAVORITE", "FAVOURITE",
+      "NEIGHBOR", "NEIGHBOUR", "ORGANIZE", "ORGANISE", "LITER", "LITRE", "THEATER", "THEATRE"]) {
+      assert.equal(checkWord(word, [...word], dictionary, options).status, "valid", word);
+    }
+    for (const word of ["KG", "BPM", "VHF", "SSH", "HDQRS"]) {
+      assert.equal(checkWord(word, [...word], dictionary, options).status, "dictionary", word);
+    }
+    assert.equal(checkWord("PSST", [..."PSST"], dictionary, options).status, "valid");
+  }
+});
+
+test("seven-letter English draws have useful curated suggestions", () => {
+  const random = require("../../src/random.js");
+  const letters = require("../../src/letters.js");
+  const { createDictionary } = require("../../src/dictionary.js");
+  const dictionary = createDictionary(words.join("\n"));
+  const suggestions = letters.createProjectorSuggestions({ common, explained }, dictionary, { language: "en" });
+  let empty = 0;
+  const rng = random.seeded(7654321);
+  for (let i = 0; i < 200; i += 1) {
+    const source = letters.createLetterSource({ rng, language: "en" });
+    const tiles = Array.from({ length: 7 }, (_, j) => j < 3 ? source.drawVowel() : source.drawConsonant());
+    const choices = suggestions(tiles, 5);
+    if (!choices.length) empty += 1;
+    for (const choice of choices) assert.ok(letters.canForm(choice.word.toUpperCase(), tiles));
+  }
+  assert.ok(empty <= 20, `too many empty draws: ${empty}/200`);
 });
