@@ -9,6 +9,9 @@ Keep this clarification with the title on announcements and slides.
 Avoid TV show logos, music, images and graphics. The [README](../README.md)
 explains the research behind the rules.
 
+See the [conditions of use, privacy and accessibility guide](use-and-care.md)
+for responsible use, local data management and inclusive play.
+
 - Use neutral team labels such as Sun and Sea. Check the title and answers
   for personal information before projecting. Keep identifiable screenshots
   and results private.

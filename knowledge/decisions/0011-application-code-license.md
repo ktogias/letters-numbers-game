@@ -48,4 +48,8 @@ School users can use, adapt and redistribute the original application code
 under the MIT terms, including keeping the copyright and permission notice.
 Dataset distribution still requires its applicable separate terms. The
 English and Greek READMEs identify the scope and link to the licence. The
-record remains draft pending verification of the full baseline by the owner.
+[classroom conditions of use, privacy and accessibility guide](../../docs/use-and-care.md)
+([Greek version](../../docs/use-and-care.el.md)) explains practical use and
+responsible distribution without imposing restrictions beyond the licence
+notices or asserting clearance of third-party marks. The record remains draft
+pending verification of the full baseline by the owner.

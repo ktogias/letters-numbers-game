@@ -38,6 +38,9 @@ save if needed; **Start a new save** requires confirmation and first creates and
 verifies a separate local backup. If that backup cannot be written, the original
 save is not overwritten.
 
+See the [conditions of use, privacy and accessibility guide](docs/use-and-care.md)
+for local data, responsible distribution and accessible classroom operation.
+
 ## How to play
 
 The numbers below are the defaults. Grade presets change the tiles, times and

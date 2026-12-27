@@ -27,6 +27,7 @@ Canonical project knowledge for the primary-school letters-and-numbers game. Eve
   - [0010 Optional proper names and isolated judge approvals](decisions/0010-optional-proper-names.md)
   - [0011 MIT licence for original application code](decisions/0011-application-code-license.md)
   - [0012 Configurable classroom word suitability filter](decisions/0012-configurable-classroom-word-filter.md)
+  - [0014 Reliable offline operation and classroom distribution](decisions/0014-offline-operation-and-classroom-distribution.md)
 - Sources
   - [Greek Wikipedia article](sources/wikipedia-grammata-kai-arithmoi.md) - Starting point; a stub with no rules.
   - [Setup research report](sources/setup-research-report.md) - Deep research on rules, ages, event design and Greek word games.

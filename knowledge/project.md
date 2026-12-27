@@ -58,6 +58,15 @@ names or rules, official affiliation or rights clearance.
   names that do not identify children.
 - No recorded music or imagery from any television programme.
 
+## Classroom guidance
+
+The [conditions of use, privacy and accessibility guide](../docs/use-and-care.md)
+([Greek version](../docs/use-and-care.el.md)) describes the offline data
+boundary, educator judgement, responsible distribution and accessibility
+rehearsal. It is not a legal clearance determination or a claim of certified
+accessibility conformance. The development history is not part of the school ZIP;
+its wider publication and verification are owner decisions.
+
 ## Source authority
 
 Owner-confirmed constraints govern event intent. Owner-reviewed decisions and

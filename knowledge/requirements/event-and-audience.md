@@ -71,6 +71,9 @@ From the [setup research report](../sources/setup-research-report.md):
 ## Open questions
 
 - The owner and teachers choose between the relay and the per-grade finals.
-- Follow-ups suggested by the report and not yet built: a "running order"
-  screen, a "familiar word" next to the best word (needs a separately licensed
-  frequency list), and music during the thinking time.
+- The report suggested a "familiar word" next to the best word. The current
+  independent, curated suggestions implement the familiarity-first goal; see
+  [decision 0008](../decisions/0008-curated-projector-word-suggestions.md).
+  The remaining proposed follow-ups are a "running order" screen and optional
+  music during the thinking time. The existing timer cues are generated tones,
+  not recorded music.
