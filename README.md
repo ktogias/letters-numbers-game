@@ -21,7 +21,9 @@ of similarly named games or the sources themselves.
 
 ## Getting started
 
-1. Extract the school ZIP to a new folder. Keep all its files together.
+1. If you have the school ZIP, extract it to a new folder. If you downloaded
+   the source instead, extract the repository archive or use your checkout
+   directly. Keep the files together. No build is required.
 2. Open `index.html` in Chrome, Firefox or Edge. No install or internet required.
 3. Choose Full screen on the projector.
 

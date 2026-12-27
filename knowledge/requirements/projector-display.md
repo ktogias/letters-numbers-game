@@ -45,7 +45,8 @@ x-project-knowledge:
 7. Keep the independent classroom origin and TV inspiration visible below
    the home title in both languages, including with a custom title. Help
    credits the initial research without implying endorsement. Ask for
-   non-identifying team labels before a match or tournament.
+   non-identifying team labels wherever operators enter them (single match
+   and tournament setup). Free play starts directly with generic team labels.
 
 ## Evidence
 

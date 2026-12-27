@@ -17,6 +17,18 @@ Modifications made by tools/build-wordlist.py in this repository:
 See data/source/README_el_GR.txt for the upstream history and original
 licence notice. Personal email addresses have been omitted there.
 
+Basis for the attribution below
+-------------------------------
+For elspell's tri-licensed release, this distribution identifies the
+developer credited for introducing the three licences on 2006-09-15
+and releasing 0.9 on 2015-03-14. This is a downstream attribution based
+on the elspell changelog and release credits. The original notice
+does not explicitly fill in the MPL Initial Developer field. The earlier
+el_GR v.003 and other contributions retain their separate credits.
+Release history: https://www.elspell.gr/
+Copyright years for the el_GR dictionary as recorded by Debian:
+https://metadata.ftp-master.debian.org/changelogs/main/libr/libreoffice-dictionaries/libreoffice-dictionaries_25.2.3-1_copyright
+
 Source and changes
 ------------------
 2026-11-26: First game modifications, listed above.
@@ -47,10 +59,11 @@ License.
 
 The Original Code is the Greek Hunspell dictionary el_GR 0.9 (elspell).
 
-Initial Developer attribution: the upstream notice does not designate a
-single Initial Developer. The 0.9 release credits Steve Stavropoulos and
-the earlier el_GR v.003 credits Evripidis Papakostas. Copyright in the
-respective portions remains with their authors. All Rights Reserved.
+The Initial Developer of the Original Code is Steve Stavropoulos
+for the tri-licensed elspell release identified above.
+Portions created by Steve Stavropoulos are Copyright (C) 2006 Steve Stavropoulos.
+Earlier el_GR portions are Copyright (C) 2002 Evripidis Papakostas.
+All Rights Reserved.
 
 Contributor(s): the upstream README credits Γιώργος Γέγος and Nick Demou
 for the additional words and acknowledges earlier work by Mitalas and

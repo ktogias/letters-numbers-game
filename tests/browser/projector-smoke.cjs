@@ -96,7 +96,8 @@ function assertFit(g, label) {
   if (g.saveBottom !== undefined) assert.ok(g.modalScroll <= g.modalHeight + 1 && g.saveBottom <= g.vh,
     label + ": settings scroll");
 }
-async function main() {
+
+async function openOfflineGame() {
   const port = await until(() => {
     try { return fs.readFileSync(path.join(profile, "DevToolsActivePort"), "utf8").split("\n")[0]; }
     catch { return false; }
@@ -146,6 +147,9 @@ async function main() {
   console.log("Browser:", version.product, "Node:", process.version);
   await command("Page.navigate", { url: pathToFileURL(path.join(root, "index.html")).href });
   await ready();
+}
+
+async function checkFreePlay() {
   await settings({ language: "en", sound: false, secondsLetters: 45, secondsNumbers: 30, allowProperNames: true, classroomFilter: true });
   let state = await read();
   assert.equal(state.settings.secondsLetters, 45);
@@ -204,7 +208,9 @@ async function main() {
   assert.deepEqual((await read()).match.scores,[28,0]);
   assertFit(await geometry(), "numbers reveal");
   console.log("PASS numbers 30s and score");
-  const match = T.createMatch(["Team A", "Team B"], "short");
+}
+
+async function checkClassroomFilter(match) {
   const schoolSettings = {language:"en", sound:false, classroomFilter:true, allowProperNames:true, letterCount:9};
   await seed({view:"match",match,settings:schoolSettings,
     round:{type:"letters",phase:"answers",settings:schoolSettings,tiles:[..."FUCKBITCH"],
@@ -225,7 +231,9 @@ async function main() {
   assert.deepEqual(await evaluate('Array.from(document.querySelectorAll(".answer-text"), el => el.textContent)'),["Hidden word","Hidden word"]);
   assert.equal(await evaluate('document.querySelectorAll(".verdict")[1].textContent.includes("BITCH")'),false);
   console.log("PASS classroom filter default, live masking, explicit ruling across reload and scoring");
+}
 
+async function checkTournament() {
   const bracket = T.createBracket(Array.from({ length: 16 }, (_, i) => "Team " + (i + 1)));
   for (const language of ["en", "el"]) {
     await seed({ view: "home", bracket, settings: { language, sound: false } });
@@ -258,6 +266,9 @@ async function main() {
   assert.equal(await evaluate('getComputedStyle(document.querySelector(".bracket-team.loser .bracket-name")).opacity'), "1");
   assert.equal(await evaluate('document.querySelector("main.bracket h1").textContent'), "Bracket");
   console.log("PASS bracket winner correction, dependent results cleared, reload");
+}
+
+async function checkProjectorAndNarrowLayouts(match) {
   const longBracket = (steps, count = 16, name = (i) => `${i + 1} `.padEnd(40, "Ω")) => {
     let b = T.createBracket(Array.from({ length: count }, (_, i) => name(i)));
     for (let i = 0; i < steps; i += 1) {
@@ -319,9 +330,9 @@ async function main() {
   await click('[data-action="check"]');
   assertFit(await geometry(), "two checked unknown words");
   console.log("PASS 1600×900 bracket, both settings languages and checked words");
-  const numbers = { type: "numbers", phase: "answers", numbers: [1,2,3,4,5,6], target: 21,
-    solution: { steps: [{ a:5,op:"*",b:4,result:20 },{ a:20,op:"+",b:1,result:21 }] },
-    answers: ["",""], results: null, recorded: false, settings: { language:"en", secondsNumbers:30 } };
+}
+
+async function checkCalculationInput(match, numbers) {
   await seed({ view:"match", match, round:numbers, settings:{language:"en",sound:false} });
   await enterAnswer(0, "(".repeat(20000) + "1" + ")".repeat(20000));
   await click('[data-action="check"]');
@@ -331,6 +342,9 @@ async function main() {
   assert.equal((await read()).round.results[0].value, 21);
   assert.deepEqual((await read()).round.points,[10,0]);
   console.log("PASS overcomplex paste is localized; corrected calculation scores");
+}
+
+async function checkRecovery(match, numbers) {
   const corrupt = { view:"match", match:T.recordRound(match,{type:"letters",points:[5,3]}),
     bracket:T.createBracket(["Team A","Team B","Team C","Team D"]), matchRef:{round:0,match:0,teams:[0,1]},
     round:{...numbers, answers:null}, settings:{language:"en",sound:false} };
@@ -346,6 +360,9 @@ async function main() {
   assert.ok(savedBackup.includes(JSON.stringify(corrupt)));
   assert.equal(await evaluate('document.querySelector("#save-notice").hidden'), true);
   console.log("PASS rejected original preserved until explicit verified backup");
+}
+
+async function checkRestoredTimer(match, numbers) {
   // Restore a partially elapsed 30-second round without a user gesture.
   // Synthetic deadlines are short so CI doesn't wait an entire classroom round.
   const restored = (ms) => ({ view:"match", match, settings:{language:"en",sound:true,secondsNumbers:30},
@@ -366,6 +383,21 @@ async function main() {
   await until(async()=> (await read()).round.phase==="answers", "expiry with sound enabled", 15000);
   assert.deepEqual(await evaluate("__cueFrequencies.slice(-3)"), [784,659,523], "expiry cue independently verified; ticks alone cannot pass");
   console.log("PASS restored countdown, explicit audio gesture, no queued stale cues");
+}
+
+async function main() {
+  await openOfflineGame();
+  await checkFreePlay();
+  const match = T.createMatch(["Team A", "Team B"], "short");
+  await checkClassroomFilter(match);
+  await checkTournament();
+  await checkProjectorAndNarrowLayouts(match);
+  const numbers = { type: "numbers", phase: "answers", numbers: [1,2,3,4,5,6], target: 21,
+    solution: { steps: [{ a:5,op:"*",b:4,result:20 },{ a:20,op:"+",b:1,result:21 }] },
+    answers: ["",""], results: null, recorded: false, settings: { language:"en", secondsNumbers:30 } };
+  await checkCalculationInput(match, numbers);
+  await checkRecovery(match, numbers);
+  await checkRestoredTimer(match, numbers);
   assert.deepEqual(exceptions, []);
   assert.deepEqual(requests.filter((u) => /^https?:/.test(u)), []);
   console.log("PASS no page HTTP(S) requests or uncaught exceptions");

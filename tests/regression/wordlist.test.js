@@ -80,6 +80,9 @@ test("the licence notice for the derived word list is present", () => {
   assert.match(notice, /Mozilla Public License/);
   assert.match(notice, /GNU General Public License/);
   assert.match(notice, /GNU Lesser General Public License/);
+  assert.match(notice, /The Initial Developer of the Original Code is Steve Stavropoulos/);
+  assert.match(notice, /2002 Evripidis Papakostas/);
+  assert.match(notice, /2006 Steve Stavropoulos/);
 });
 
 test("40 seeded legal nine-letter draws have a valid word of at least three letters", () => {

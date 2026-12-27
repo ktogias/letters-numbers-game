@@ -346,7 +346,7 @@ Historical source: the 2016 circular cites Law 2472/1997, which predates the GDP
 - ΥΠΑΙΘ circular on mobile phones and electronic devices in primary schools (reported 15.09.2016), based on decision 14/21-04-2016 of the board of the Institute of Educational Policy (ΙΕΠ):
   - Photos are personal data (Law 2472/1997).
   - The guidance discouraged posting images and videos of pupils on school websites.
-  - It discussed guardian consent and referred schools to a sample form and internet-safety.sch.gr.
+  - The 2016 circular required guardian consent before digital storage or posting of pupil images. It referred schools to a sample form and internet-safety.sch.gr.
   - Pupils may not have mobile phones or other recording devices on school premises.
   - — [alfavita.gr](https://www.alfavita.gr/ekpaideysi/197898_prosohi-odigies-toy-yppaideias-gia-tin-hrisi-kiniton-tablet-kai-fotografion-sta)
 - A 2021 parliamentary question cites a 2018 Ministry circular: pupil photos are personal data, and posting or storing them requires guardians' consent. — [Hellenic Parliament question, 29/3/2021 (PDF)](https://www.hellenicparliament.gr/UserFiles/c0d5184d-7550-4265-8e0b-078e1bc7375a/11604784.pdf) (seen via search summary)
