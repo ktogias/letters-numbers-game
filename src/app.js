@@ -559,8 +559,16 @@
 
   function exportSave() {
     try {
-      downloadJson(JSON.stringify({ format: SAVE_FORMAT, version: SAVE_VERSION, state: currentSnapshot() }),
-        "letters-numbers-save.json");
+      const raw = JSON.stringify({ format: SAVE_FORMAT, version: SAVE_VERSION, state: currentSnapshot() });
+      downloadJson(raw, "letters-numbers-save.json");
+      // A very old/large in-memory game must remain exportable, but don't
+      // imply that a file exceeding today's import limits can be restored.
+      try {
+        if (new Blob([raw]).size > MAX_IMPORT_BYTES) throw Error("Export exceeds import limit");
+        parseImportedSnapshot(raw);
+      } catch (err) {
+        showDataError("Λήφθηκε αντίγραφο, αλλά δεν πληροί τα όρια ασφαλούς εισαγωγής. Φυλάξτε το για ανάκτηση δεδομένων.", "The file was exported but does not meet the safe import limits. Keep it for data recovery.");
+      }
     } catch (err) {
       showDataError("Δεν ήταν δυνατή η εξαγωγή.", "Could not export the current game.");
     }

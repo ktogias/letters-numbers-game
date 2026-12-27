@@ -1610,3 +1610,14 @@ test("the final result can be corrected before committing a winner", () => {
   assert.deepEqual(game.state().round.answers,["25+75", ""]);
   assert.deepEqual(game.state().match.scores,[5,0]);
 });
+
+test("an export outside import limits is still downloaded without truncation and warns", async () => {
+  const snapshot = { view:"home", settings:{language:"en", title:"X".repeat(257), titleIsCustom:true} };
+  const storage = { value:JSON.stringify(snapshot) };
+  const game = setupBrowser(snapshot,{storage});
+  game.click("open-data");
+  game.click("export-save");
+  assert.equal(JSON.parse(await game.downloads[0].text()).state.settings.title,snapshot.settings.title);
+  assert.match(game.app.innerHTML,/does not meet the safe import limits/);
+  assert.equal(storage.value,JSON.stringify(snapshot));
+});
