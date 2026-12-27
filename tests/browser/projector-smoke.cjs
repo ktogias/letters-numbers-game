@@ -8,7 +8,7 @@ const { pathToFileURL } = require("node:url");
 const { spawn } = require("node:child_process");
 const { once } = require("node:events");
 const T = require("../../src/tournament.js");
-const root = path.resolve(__dirname, "../..");
+const root = process.env.LNG_GAME_ROOT ? path.resolve(process.env.LNG_GAME_ROOT) : path.resolve(__dirname, "../..");
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), "lng-browser-"));
 const browser = spawn(process.env.LNG_CHROME_BIN || "google-chrome", [
   "--headless=new", "--disable-gpu", "--mute-audio", "--no-first-run",
@@ -47,10 +47,12 @@ async function evaluate(expression) {
 }
 async function ready(previous = null) {
   await until(() => evaluate(`performance.timeOrigin !== ${JSON.stringify(previous)} && !!window.LNG &&
-    !!document.querySelector('[data-action]')`).catch(() => false), "offline game load");
+    !!document.querySelector('[data-action]') &&
+    !document.querySelector('[data-dictionary-status="loading"]')`).catch(() => false), "offline game load");
 }
 function read() { return evaluate("JSON.parse(localStorage.getItem('lng-state-v1'))"); }
 async function click(selector, trusted = false) {
+  await until(() => evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});return Boolean(e && !e.disabled && !e.closest('[hidden]'));})()`), "enabled control " + selector);
   if (trusted) {
     const position = await evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});
       if(!e||e.disabled||e.closest('[hidden]'))throw Error("Unavailable control"); e.scrollIntoView({block:"center"});
@@ -80,6 +82,7 @@ async function settings(values) {
     }f.requestSubmit();return true;})()`);
 }
 async function enterAnswer(team, answer) {
+  await until(() => evaluate(`!!document.querySelector('[data-answer="${team}"]')`), "answer field");
   await evaluate(`(()=>{const e=document.querySelector('[data-answer="${team}"]');
     e.value=${JSON.stringify(answer)};e.dispatchEvent(new Event("input",{bubbles:true}));return true;})()`);
 }
@@ -147,6 +150,108 @@ async function openOfflineGame() {
   console.log("Browser:", version.product, "Node:", process.version);
   await command("Page.navigate", { url: pathToFileURL(path.join(root, "index.html")).href });
   await ready();
+}
+
+async function checkLazyDictionaries() {
+  assert.deepEqual(await evaluate('[typeof LNG.wordsEl, typeof LNG.wordsEn]'), ["undefined", "undefined"]);
+  const match = T.createMatch(["A", "B"], "short");
+  const history = {
+    acceptedWords: ["ΔΟΚΙΜΗ"], acceptedWordsEn: ["ZTEST"],
+    acceptedNamesEl: ["ΝΕΟΝ"], acceptedNamesEn: ["ZNAME"],
+  };
+  await seed({ ...history, view: "match", match, settings: { language: "en", sound: false },
+    round: { type: "numbers", phase: "choose", numbers: [], target: null, answers: ["", ""] } });
+  await click('[data-action="adjust"][data-team="0"][data-delta="1"]');
+  assert.deepEqual(await evaluate('[typeof LNG.wordsEl, typeof LNG.wordsEn]'), ["undefined", "undefined"]);
+  for (const [key, words] of Object.entries(history)) assert.deepEqual((await read())[key], words);
+  // Restore an English ready round with the UI set to Greek. Block its
+  // local main dictionary, verify the round cannot start, and retry in place.
+  await command("Network.setBlockedURLs", { urls: ["*data/words-en.js"] });
+  await seed({ ...history, view: "match", match, settings: { language: "el", sound: false },
+    round: { type: "letters", phase: "ready", tiles: [..."APPLEORST"], answers: ["", ""],
+      settings: { language: "en", secondsLetters: 45, letterCount: 9 }, recorded: false } });
+  await until(() => evaluate('!!document.querySelector("[data-action=retry-dictionary]")'), "missing dictionary");
+  assert.equal(await evaluate('!!document.querySelector("[data-action=start-timer]")'), false);
+  await evaluate('document.body.dispatchEvent(new KeyboardEvent("keydown",{key:" ",code:"Space",bubbles:true}))');
+  assert.equal((await read()).round.phase, "ready");
+  // A restored answer with stale precomputed validity must not score while
+  // its dictionary is unavailable. After retry revalidate the actual answer.
+  await seed({ ...history, view: "match", match, settings: { language: "el", sound: false },
+    round: { type: "letters", phase: "answers", tiles: [..."APPLEORST"], answers: ["APPLE", ""],
+      settings: { language: "en", secondsLetters: 45, letterCount: 9 }, recorded: false,
+      results: [{ status: "letters", word: "APPLE", length: 5 }, null], overrides: [null, null] } });
+  assert.equal(await evaluate('!!document.querySelector("[data-action=reveal]")'), false);
+  await evaluate('document.body.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",code:"Enter",bubbles:true}))');
+  assert.equal((await read()).match.history.length, 0);
+  await command("Network.setBlockedURLs", { urls: [] });
+  await click('[data-action="retry-dictionary"]');
+  await until(() => evaluate('!!document.querySelector("[data-action=check]")'), "dictionary retry");
+  assert.deepEqual(await evaluate('[typeof LNG.wordsEl, typeof LNG.wordsEn]'), ["undefined", "string"]);
+  assert.equal((await read()).round.settings.language, "en");
+  await click('[data-action="reveal"]');
+  assert.deepEqual((await read()).round.points, [5, 0]);
+  for (const [key, words] of Object.entries(history)) assert.deepEqual((await read())[key], words);
+
+  // History may refer to a different language than the active numbers round.
+  // Requesting undo loads it without mutating score or remembered words;
+  // only the subsequent confirmed undo reverses that specific learning.
+  const prior = T.recordRound(match, { type: "letters", points: [3,0], detail: {
+    tiles: "XONXENABC", words: ["XON", ""],
+    learning: { language: "en", allowProperNames: false, changes: [{ word: "XON", added: true }] },
+  } });
+  await seed({ ...history, acceptedWordsEn: ["ZTEST", "XON"], view: "match", match: prior,
+    settings: { language: "el", sound: false },
+    round: { type: "numbers", phase: "choose", numbers: [], target: null, answers: ["", ""] } });
+  assert.deepEqual(await evaluate('[typeof LNG.wordsEl, typeof LNG.wordsEn]'), ["undefined", "undefined"]);
+  await click('[data-action="undo"]');
+  await until(() => evaluate('typeof LNG.wordsEn === "string" && !document.querySelector("[data-dictionary-status=loading]")'), "historical dictionary");
+  assert.deepEqual((await read()).match.scores, [3,0]);
+  assert.deepEqual((await read()).acceptedWordsEn, ["ZTEST", "XON"]);
+  expectedDialog = true;
+  await click('[data-action="undo"]');
+  await until(async () => (await read()).match.history.length === 0, "confirmed historical undo");
+  assert.deepEqual((await read()).acceptedWordsEn, ["ZTEST"]);
+  assert.deepEqual((await read()).acceptedWords, history.acceptedWords);
+  await evaluate('localStorage.removeItem("lng-state-v1")');
+  await reload();
+  console.log("PASS lazy language load, numbers-only state, frozen language and retry");
+}
+
+async function checkLateLanguageLoad() {
+  // Hold the English script insertions in the test page, not the application,
+  // then change the unstarted round to Greek before releasing them.
+  await evaluate(`(()=>{
+    const append = document.head.appendChild.bind(document.head);
+    const held = [];
+    document.head.appendChild = (node) => {
+      if (/data\\/(?:words|proper-names|projector-words)-en\\.js$/.test(node.src)) {
+        held.push(node); return node;
+      }
+      return append(node);
+    };
+    window.releaseEnglishScripts = () => { for (const node of held.splice(0)) append(node); };
+    window.heldEnglishScripts = () => held.length;
+  })()`);
+  await settings({ language: "en", sound: false });
+  await click('[data-action="free-play"]');
+  await click('[data-action="next-letters"]');
+  await until(() => evaluate('heldEnglishScripts() === 3'), "held English assets");
+  await click('[data-action="go-home"]');
+  await settings({ language: "el" });
+  await click('[data-action="resume-match"]');
+  await until(() => evaluate('typeof LNG.wordsEl === "string" && !document.querySelector("[data-dictionary-status=loading]")'), "Greek dictionary");
+  assert.equal(await evaluate('typeof LNG.wordsEn'), "undefined");
+  await evaluate('releaseEnglishScripts()');
+  await until(() => evaluate('typeof LNG.wordsEn === "string" && typeof LNG.properNamesEn === "string" && !!LNG.projectorWordsEn'), "late English publication");
+  // The late load did not change the active language, pick or score.
+  await click('[data-action="vowel"]');
+  const current = await read();
+  assert.equal(current.round.settings.language, "el");
+  assert.match(current.round.tiles[0], /^[Α-Ω]$/);
+  assert.equal(current.match.history.length, 0);
+  await evaluate('localStorage.removeItem("lng-state-v1")');
+  await reload();
+  console.log("PASS stale language completion leaves active draw unchanged");
 }
 
 async function checkFreePlay() {
@@ -387,6 +492,8 @@ async function checkRestoredTimer(match, numbers) {
 
 async function main() {
   await openOfflineGame();
+  await checkLazyDictionaries();
+  await checkLateLanguageLoad();
   await checkFreePlay();
   const match = T.createMatch(["Team A", "Team B"], "short");
   await checkClassroomFilter(match);

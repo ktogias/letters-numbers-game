@@ -9,7 +9,12 @@ const tournament = require("../../src/tournament.js");
 
 const root = path.resolve(__dirname, "../..");
 const index = fs.readFileSync(path.join(root, "index.html"), "utf8");
-const scripts = Array.from(index.matchAll(/<script src="([^"]+)"><\/script>/g), ([, relative]) => {
+const paths = Array.from(index.matchAll(/<script src="([^"]+)"><\/script>/g), ([, relative]) => relative);
+const { LANGUAGE_ASSETS } = require("../../src/dictionary.js");
+// The synchronous DOM fixture starts with the raw assets already furnished;
+// actual asynchronous script loading is verified separately in real Chrome.
+paths.splice(paths.indexOf("src/app.js"), 0, ...Object.values(LANGUAGE_ASSETS).flat().map(([path]) => path));
+const scripts = paths.map((relative) => {
   const filename = path.join(root, relative);
   return new vm.Script(fs.readFileSync(filename, "utf8"), { filename });
 });

@@ -32,6 +32,16 @@ def test_package():
             assets = re.findall(r'(?:src|href)="([^"]+)"', html)
             assert all(re.fullmatch(r"(?:src|data)/[a-z-]+\.(?:js|css)", name) for name in assets)
             expected.update(assets)
+            # Lazy dictionary assets are declared in the loader instead of
+            # index.html. Verify that every concrete local script is shipped.
+            lazy_assets = set(re.findall(r'"(data/[a-z-]+\.js)"', package.read("src/dictionary.js").decode()))
+            assert lazy_assets == {
+                f"data/{kind}-{lang}.js"
+                for kind in ("words", "proper-names", "projector-words")
+                for lang in ("el", "en")
+            }
+            assert not lazy_assets.intersection(assets), "dictionary assets must be lazy"
+            expected.update(lazy_assets)
             assert sorted(package.namelist()) == sorted(expected)
             for name in expected:
                 data = package.read(name)

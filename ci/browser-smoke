@@ -6,7 +6,11 @@ root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 version=159.0.8154.112
 sha=6b10f4a9d82f26bff4c2ad4884f3ff955245de7cd8c9ec0745eee485fdd2f4eb
 tmp=
-cleanup() { if [ -n "$tmp" ]; then rm -rf -- "$tmp"; fi; }
+package_tmp=
+cleanup() {
+  if [ -n "$tmp" ]; then rm -rf -- "$tmp"; fi
+  if [ -n "$package_tmp" ]; then rm -rf -- "$package_tmp"; fi
+}
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
@@ -26,4 +30,7 @@ printf '%s\n' "$actual"
 actual_version=$(printf '%s\n' "$actual" | awk 'NF { print $NF }')
 [ "$actual_version" = "$version" ] || { echo "Unexpected Chrome version; expected $version" >&2; exit 1; }
 node --version
-timeout --kill-after=5s 110s node "$root/tests/browser/projector-smoke.cjs"
+package_tmp=$(mktemp -d "${TMPDIR:-/tmp}/lng-package.XXXXXXXX")
+python3 "$root/tools/build-school-package.py" "$package_tmp/school.zip"
+unzip -q "$package_tmp/school.zip" -d "$package_tmp/extracted"
+LNG_GAME_ROOT="$package_tmp/extracted" timeout --kill-after=5s 110s node "$root/tests/browser/projector-smoke.cjs"

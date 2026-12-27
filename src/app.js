@@ -56,18 +56,6 @@
     T: "Τ", Y: "Υ", F: "Φ", X: "Χ", C: "Ψ", V: "Ω", W: "Σ",
   };
 
-  const dictionaries = {
-    el: LNG.dictionary.createDictionary(LNG.wordsEl || ""),
-    en: LNG.dictionary.createDictionary(LNG.wordsEn || ""),
-  };
-  const names = {
-    el: LNG.dictionary.createDictionary(LNG.properNamesEl || ""),
-    en: LNG.dictionary.createDictionary(LNG.properNamesEn || ""),
-  };
-  const suggestions = {
-    el: letters.createProjectorSuggestions(LNG.projectorWordsEl, dictionaries.el, { language: "el" }),
-    en: letters.createProjectorSuggestions(LNG.projectorWordsEn, dictionaries.en, { language: "en" }),
-  };
   const app = document.getElementById("app");
 
   const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -79,16 +67,21 @@
   let saveFailed = false;
   let restoreProblem = false;
   let state = loadState();
-  state.acceptedWords.forEach((w) => dictionaries.el.accept(w));
-  state.acceptedWordsEn.forEach((w) => dictionaries.en.accept(w));
-  state.acceptedNamesEl.forEach((w) => names.el.accept(w));
-  state.acceptedNamesEn.forEach((w) => names.en.accept(w));
-  // Existing scored rounds retain their recorded outcomes. Revalidate pending
-  // checks on restore against the active rules and actual submitted answers.
-  if (state.round?.phase === "answers" && !state.round.recorded &&
-      (state.round.results || state.round.overrides?.some(Boolean))) {
-    if (state.round.type === T.LETTERS) checkLetterAnswers(state.round);
-    else checkNumberAnswers(state.round);
+  const acceptedKeys = { el: ["acceptedWords", "acceptedNamesEl"], en: ["acceptedWordsEn", "acceptedNamesEn"] };
+  const lexicons = LNG.dictionary.createLanguageLoader(LNG,
+    (path) => LNG.dictionary.loadClassicScript(document, path),
+    (language, words, properNames, projectorWords) => {
+      const [wordKey, nameKey] = acceptedKeys[language];
+      const dictionary = LNG.dictionary.createDictionary(words, state[wordKey]);
+      const names = LNG.dictionary.createDictionary(properNames, state[nameKey]);
+      return { dictionary, names, suggest: letters.createProjectorSuggestions(projectorWords, dictionary, { language }) };
+    });
+  let undoLoadingEntry = null;
+  let restoredPendingRound = state.round?.phase === "answers" && !state.round.recorded &&
+    (state.round.results || state.round.overrides?.some(Boolean)) ? state.round : null;
+  if (restoredPendingRound?.type === T.NUMBERS) {
+    checkNumberAnswers(restoredPendingRound);
+    restoredPendingRound = null;
   }
   let letterSource = letters.createLetterSource({ language: roundSettings().language, picked: state.round?.tiles });
   const tr = (el, en) => state.settings.language === "en" ? en : el;
@@ -341,10 +334,7 @@
 
   function saveState({ recover = false } = {}) {
     try {
-      state.acceptedWords = dictionaries.el.accepted;
-      state.acceptedWordsEn = dictionaries.en.accepted;
-      state.acceptedNamesEl = names.el.accepted;
-      state.acceptedNamesEn = names.en.accepted;
+      syncAcceptedWords();
       // Detect a newer snapshot before writing. This is not a cross-tab lock.
       if (staleSnapshot || localStorage.getItem(STORAGE_KEY) !== lastSavedSnapshot) {
         staleSnapshot = true;
@@ -438,6 +428,56 @@
 
   function roundSettings() {
     return state.round?.settings || state.settings;
+  }
+
+  function loadedDictionary(language) {
+    const record = lexicons.get(language);
+    return record?.status === "ready" ? record.value : null;
+  }
+
+  function syncAcceptedWords() {
+    // An unloaded language has no runtime set yet; its persisted lists are
+    // authoritative and must not be erased by a numbers-only session.
+    for (const [language, [wordKey, nameKey]] of Object.entries(acceptedKeys)) {
+      const data = loadedDictionary(language);
+      if (data) {
+        state[wordKey] = data.dictionary.accepted;
+        state[nameKey] = data.names.accepted;
+      }
+    }
+  }
+
+  function recheckRestoredRound() {
+    if (restoredPendingRound !== state.round) restoredPendingRound = null;
+    if (restoredPendingRound && loadedDictionary(roundSettings().language)) {
+      checkLetterAnswers(restoredPendingRound);
+      restoredPendingRound = null;
+    }
+  }
+
+  function requestDictionary(language, retry = false) {
+    const previous = lexicons.get(language);
+    const record = lexicons.load(language, retry);
+    if (record.status === "loading" && record !== previous) {
+      record.promise.then(() => {
+        // The user may have switched languages, finished the match or returned
+        // home while scripts loaded. Never score or revive a stale round.
+        if (state.view === "match" &&
+            ((state.round?.type === T.LETTERS && roundSettings().language === language) ||
+             (undoLoadingEntry && state.match?.history.at(-1) === undoLoadingEntry &&
+              undoLoadingEntry.detail.learning.language === language))) render();
+      });
+    }
+    return record;
+  }
+
+  function dictionaryStatusHtml(language) {
+    const status = lexicons.get(language)?.status;
+    const label = language === "el" ? tr("Ελληνικά", "Greek") : tr("Αγγλικά", "English");
+    return status === "error"
+      ? `<p class="message error-text" role="alert" data-dictionary-status="error">${tr("Αποτυχία φόρτωσης λεξικού:", "Could not load dictionary:")} ${label}</p>
+         <div class="controls"><button data-action="retry-dictionary" data-value="${language}">${tr("Νέα προσπάθεια", "Retry")}</button></div>`
+      : `<p class="message" role="status" data-dictionary-status="loading">${tr("Φόρτωση λεξικού:", "Loading dictionary:")} ${label}…</p>`;
   }
 
   function lettersRules() {
@@ -742,7 +782,8 @@
   }
 
   function beginThinking() {
-    if (!state.round || state.round.phase !== "ready") return;
+    if (!state.round || state.round.phase !== "ready" ||
+        (state.round.type === T.LETTERS && !loadedDictionary(roundSettings().language))) return;
     update((s) => {
       s.round.phase = "running";
       s.round.endsAt = Date.now() + roundSeconds() * 1000;
@@ -790,13 +831,16 @@
 
   function checkLetterAnswers(round) {
     const { language, allowProperNames, classroomFilter } = roundSettings();
-    round.results = round.answers.map((a) => letters.checkWord(a, round.tiles, dictionaries[language], {
-      language, properNames: names[language], allowProperNames, classroomFilter,
+    const data = loadedDictionary(language);
+    if (!data) return false;
+    round.results = round.answers.map((a) => letters.checkWord(a, round.tiles, data.dictionary, {
+      language, properNames: data.names, allowProperNames, classroomFilter,
     }));
     round.overrides = round.results.map((result, i) => {
       const override = round.overrides?.[i];
       return canOverride(result, override, allowProperNames) ? override : null;
     });
+    return true;
   }
 
   function checkNumberAnswers(round) {
@@ -808,6 +852,8 @@
   }
 
   function checkAnswers() {
+    if (!state.round || state.round.phase !== "answers" ||
+        (state.round.type === T.LETTERS && !loadedDictionary(roundSettings().language))) return;
     update((s) => {
       const round = s.round;
       if (round.type === T.LETTERS) checkLetterAnswers(round);
@@ -817,7 +863,8 @@
 
   function setOverride(team, value) {
     const round = state.round;
-    if (round?.type !== T.LETTERS || round.phase !== "answers" || ![0, 1].includes(team)) return;
+    if (round?.type !== T.LETTERS || round.phase !== "answers" || ![0, 1].includes(team) ||
+        !loadedDictionary(roundSettings().language)) return;
     const result = round.results?.[team];
     if (!canOverride(result, value, roundSettings().allowProperNames)) return;
     update(() => {
@@ -829,7 +876,8 @@
   // reverse the exact changes instead of guessing from the winning answer.
   function applyLearning(round) {
     const { language, allowProperNames } = roundSettings();
-    const dict = (allowProperNames ? names : dictionaries)[language];
+    const data = loadedDictionary(language);
+    const dict = allowProperNames ? data.names : data.dictionary;
     const changes = [];
     round.results.forEach((result, i) => {
       const override = round.overrides[i];
@@ -856,9 +904,13 @@
         typeof detail.tiles !== "string") return;
     const alphabet = language === "en" ? /^[A-Z]+$/ : /^[Α-Ω]+$/;
     if (!alphabet.test(detail.tiles) || detail.tiles.length > 10) return;
-    const dict = (allowProperNames ? names : dictionaries)[language];
+    // A verified, empty learning delta needs no dictionary lookup.
+    if (!changes.length) return { changes };
+    const data = loadedDictionary(language);
+    if (!data) return;
+    const dict = allowProperNames ? data.names : data.dictionary;
     const seen = new Set();
-    const isBundled = (word) => dictionaries[language].hasListed(word) || names[language].hasListed(word);
+    const isBundled = (word) => data.dictionary.hasListed(word) || data.names.hasListed(word);
     // Reject malformed or inconsistent metadata as a whole. A dictionary
     // update may promote a learned word into a bundled list: validate its
     // history too, but do not require the old learned membership to survive.
@@ -884,7 +936,8 @@
 
   function reveal() {
     const round = state.round;
-    if (!round || round.recorded) return;
+    if (!round || round.recorded || round.phase !== "answers" ||
+        (round.type === T.LETTERS && !loadedDictionary(roundSettings().language))) return;
     if (!round.results) checkAnswers();
     // A contextual school ruling must be deliberate. Enter and direct reveal
     // requests follow the same guard, including restored pending rounds.
@@ -974,6 +1027,17 @@
   function undoLastRound() {
     if (!state.match || state.match.history.length === 0) return;
     const entry = state.match.history.at(-1);
+    const language = entry.detail?.learning?.language;
+    if (entry.type === T.LETTERS && ["el", "en"].includes(language) &&
+        Array.isArray(entry.detail?.learning?.changes) && entry.detail.learning.changes.length) {
+      const record = requestDictionary(language);
+      if (record.status !== "ready") {
+        undoLoadingEntry = entry;
+        render();
+        return;
+      }
+    }
+    undoLoadingEntry = null;
     const plan = learningUndoPlan(entry);
     let question = entry.type !== T.LETTERS
       ? tr("Αναίρεση του τελευταίου γύρου και των πόντων του;", "Undo the last round and its points?")
@@ -1011,6 +1075,11 @@
   }
 
   function render() {
+    if (state.view === "match" && state.round?.type === T.LETTERS) {
+      requestDictionary(roundSettings().language);
+      recheckRestoredRound();
+    }
+    if (undoLoadingEntry !== state.match?.history.at(-1)) undoLoadingEntry = null;
     const active = document.activeElement;
     const oldModal = app.querySelector(".modal");
     const hadModal = Boolean(oldModal);
@@ -1119,7 +1188,9 @@
           <button class="ghost" data-action="open-help">${tr("Κανόνες και πλήκτρα", "Rules and keys")}</button>
           <button class="ghost" data-action="fullscreen">${tr("Πλήρης οθόνη", "Full screen")}</button>
         </p>
-        <p class="hint">${tr("Λεξικό:", "Dictionary:")} ${dictionaries[state.settings.language].words.length.toLocaleString(state.settings.language)} ${tr("λέξεις", "words")}</p>
+        <p class="hint">${tr("Λεξικό:", "Dictionary:")} ${loadedDictionary(state.settings.language)
+          ? loadedDictionary(state.settings.language).dictionary.words.length.toLocaleString(state.settings.language) + " " + tr("λέξεις", "words")
+          : tr("Φορτώνεται όταν χρειαστεί", "Loaded when needed")}</p>
       </main>`;
   }
 
@@ -1408,8 +1479,14 @@
   function renderLettersStage(round) {
     const match = state.match;
     const names = teamNames();
+    const data = loadedDictionary(roundSettings().language);
     const parts = [`<p class="hint">${roundSettings().language === "el" ? tr("Ελληνικά", "Greek") : tr("Αγγλικά", "English")} · ${roundSettings().allowProperNames ? tr("Κύρια ονόματα δεκτά", "Proper names allowed") : tr("Χωρίς κύρια ονόματα", "No proper names")} · ${roundSettings().classroomFilter ? tr("Σχολικό φίλτρο ενεργό", "Classroom filter on") : tr("Σχολικό φίλτρο ανενεργό", "Classroom filter off")}</p>`, lettersTilesHtml(round)];
+    if (!data && ["ready", "answers"].includes(round.phase)) {
+      parts.push(dictionaryStatusHtml(roundSettings().language));
+      return parts.join("");
+    }
     if (round.phase === "pick") {
+      if (!data) parts.push(dictionaryStatusHtml(roundSettings().language));
       const rules = lettersRules();
       const allowed = letters.allowedKinds(round.tiles, rules);
       parts.unshift(`<div class="message">${tr("Διαλέγει:", "Choosing:")} <strong>${esc(names[T.chooserOf(match)])}</strong> · ${tr("γράμμα", "letter")} ${round.tiles.length + 1} ${tr("από", "of")} ${rules.total}</div>`);
@@ -1435,8 +1512,8 @@
         <button class="big primary" data-action="reveal" ${needsRuling ? "disabled" : ""}>${tr("Βαθμολογία και λύση", "Score and solution")}<kbd aria-hidden="true">Enter</kbd></button></div>`);
     } else if (round.phase === "reveal") {
       parts.push(answerPanelsHtml(round));
-      const entries = suggestions[roundSettings().language](round.tiles, roundSettings().bestWords);
-      parts.push(entries.length
+      const entries = data?.suggest(round.tiles, roundSettings().bestWords);
+      parts.push(!data ? dictionaryStatusHtml(roundSettings().language) : entries.length
         ? `<section class="reveal"><h2 class="message">${tr("Προτάσεις λέξεων", "Word suggestions")}</h2>
            <ul class="word-suggestions">${entries.map(({ word, length, explanation }) =>
              `<li>${esc(word)}<span class="len">${length}<span class="screen-reader-only"> ${tr("γράμματα", "letters")}</span></span>
@@ -1520,7 +1597,14 @@
     if (!state.match) return renderHome();
     const round = state.round;
     const stage = !round ? nextControlsHtml() : round.type === T.LETTERS ? renderLettersStage(round) : renderNumbersStage(round);
-    return `${scoreboardHtml()}${audioNoticeHtml()}<main class="stage-area match-stage match-stage--${round?.phase || "choose"}">${stage}</main>${footerHtml()}`;
+    const undoLanguage = undoLoadingEntry?.detail.learning.language;
+    const undoStatus = undoLanguage
+      ? loadedDictionary(undoLanguage)
+        ? `<p class="hint" role="status">${tr("Το λεξικό είναι έτοιμο. Επιλέξτε ξανά «Αναίρεση γύρου».", "Dictionary ready. Select Undo round again.")}</p>`
+        : (round?.type === T.LETTERS && roundSettings().language === undoLanguage
+          ? "" : dictionaryStatusHtml(undoLanguage))
+      : "";
+    return `${scoreboardHtml()}${audioNoticeHtml()}<main class="stage-area match-stage match-stage--${round?.phase || "choose"}">${stage}${undoStatus}</main>${footerHtml()}`;
   }
 
   function confettiHtml() {
@@ -1722,6 +1806,13 @@
   const actions = {
     "recover-save": recoverSave,
     "download-save": downloadOriginalSave,
+    "retry-dictionary": (el) => {
+      const language = el.dataset.value;
+      if (["el", "en"].includes(language)) {
+        requestDictionary(language, true);
+        render();
+      }
+    },
     "enable-audio": activateAudio,
     "go-home": () => { stopTimer(); update((s) => { s.view = "home"; s.modal = null; }); },
     "resume-match": resumeMatch,
