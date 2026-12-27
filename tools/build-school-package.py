@@ -17,6 +17,7 @@ FILES = (
     "data/words-el.js", "data/words-en.js", "data/MPL-1.1.txt",
     "data/LICENSE-words-el.txt", "data/LICENSE-words-en.txt",
     "data/source/el_GR.dic.gz", "data/source/hunspell-en_US-2026.02.25.zip",
+    "data/source/hunspell-en_GB-ise-2026.02.25.zip",
     "data/source/README_el_GR.txt",
     "tools/build-wordlist.py", "tools/build-wordlist-en.py",
 )

@@ -70,7 +70,7 @@ game, not a consent form for pupils. For the rules, setup and notices see the
   browser, profile and file location. Test restoration on the actual device.
   Do not assume a restart, moving the application, closing a tab or opening
   another copy deletes earlier data.
-- In a version with **Saves and backups** on Home, choose **Export current
+- Under **Saves and backups** on Home, choose **Export current
   game** to download the current in-memory game, which may contain edits
   not yet saved. **Import JSON** reads a compatible game file locally;
   validate the contents before importing. Importing a valid game asks for
@@ -81,7 +81,7 @@ game, not a consent form for pupils. For the rules, setup and notices see the
 - The organiser should decide what to retain and for how long, in line with
   applicable school policies. When data are no longer needed, remove the
   game's saved state **and recovery copies**, using the application's
-  **Delete game data** control where available (with confirmation) or deleting
+  **Delete game data** control (with confirmation) or deleting
   only the dedicated game browser profile. Close the other game tabs first. Separately remove any
   downloaded JSON files, exported copies, backups and paper records that
   contain personal information. Game deletion cannot remove files elsewhere,
