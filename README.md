@@ -190,3 +190,9 @@ Keep notices, licences, sources in `data/source/` and generators together
 when sharing copies. To rebuild the lists, run `python3 tools/build-wordlist.py`
 and `python3 tools/build-wordlist-en.py` from the root directory. The second
 command requires Hunspell 1.7.6. Only a browser is needed to play.
+
+## Acknowledgements
+
+Thanks to the parents who first brought this game to their school celebrations,
+kept the tradition alive over the years, and inspired the creation of this new
+version.
