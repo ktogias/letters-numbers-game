@@ -23,7 +23,7 @@ test("the offline reveal scores answers and filters suggestions on new and resto
   const tiles = [..."ΥΥΡΟΟΩΔΦΠ"];
   let saved = JSON.stringify({
     view: "match",
-    settings: { sound: false, title: "Λεξάριθμοι" },
+    settings: { sound: false },
     match: tournament.createMatch(["Όρκες", "Φλαμίνγκο"], "short"),
     round: {
       type: "letters",
@@ -61,10 +61,6 @@ test("the offline reveal scores answers and filters suggestions on new and resto
   }
 
   assert.match(index, /<title>Γράμματα &amp; Αριθμοί<\/title>/);
-  assert.equal(openGame().title, "Γράμματα & Αριθμοί");
-  const oldDefault = JSON.parse(saved);
-  oldDefault.settings.title = "Λέξεις & αριθμοί";
-  saved = JSON.stringify(oldDefault);
   assert.equal(openGame().title, "Γράμματα & Αριθμοί");
 
   const restoredMatch = saved;

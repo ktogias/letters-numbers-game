@@ -216,9 +216,10 @@
   function allowedLargeCounts(rules) {
     const r = Object.assign({}, DEFAULT_RULES, rules);
     const cap = Math.min(LARGE.length, r.count, r.maxLargeNumbers);
-    if (!Number.isInteger(cap) || cap < 0 || !Number.isInteger(r.count) || r.count < 4 || r.count > 6 ||
-        !Number.isInteger(r.maxOperations) || r.maxOperations < 1 || r.maxOperations > 5 ||
-        !Number.isFinite(r.targetMin) || !Number.isFinite(r.targetMax) || r.targetMin > r.targetMax) return [];
+    if (!Number.isInteger(cap) || cap < 0) return [];
+    if (!Number.isInteger(r.count) || r.count < 4 || r.count > 6) return [];
+    if (!Number.isInteger(r.maxOperations) || r.maxOperations < 1 || r.maxOperations > 5) return [];
+    if (!Number.isFinite(r.targetMin) || !Number.isFinite(r.targetMax) || r.targetMin > r.targetMax) return [];
     const choices = [];
     for (let k = 0; k <= cap; k++) {
       if (r.maxOperations === 1) {

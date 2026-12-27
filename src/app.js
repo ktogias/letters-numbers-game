@@ -335,10 +335,6 @@
       if (s.view === "result" && (!s.match || T.winnerOf(s.match) === null)) {
         s.view = s.match ? "match" : "home";
       }
-      // Refresh old built-in titles without overriding an explicitly chosen title.
-      if (!s.settings.titleIsCustom && ["Λεξάριθμοι", "Λέξεις & αριθμοί"].includes(s.settings.title)) {
-        s.settings.title = DEFAULT_SETTINGS.title;
-      }
       if (!s.settings.titleIsCustom && ![DEFAULT_SETTINGS.title, "Letters & Numbers"].includes(s.settings.title)) {
         s.settings.titleIsCustom = true;
       }

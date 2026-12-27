@@ -45,13 +45,13 @@ half of the draws, against about 61–63 % for 100–500.
 
 Presets in the settings dialog (from the research report's parameter table):
 
-| Preset | Letters | Min V/C | Numbers | Letters / numbers time | Target | Max operations |
-|---|---|---|---|---|---|---|
-| Γ΄ | 7 | 3 / 3 | 5 | 90 s / 90 s | 11–100 | 2 |
-| Δ΄ | 8 | 4 / 4 | 6 | 90 s / 90 s | 101–300 | 3 |
-| Ε΄–Στ΄ (default) | 9 | 4 / 4 | 6 | 60 s / 90 s | 101–500 | 3 |
-| Τελικός | 9 | 4 / 4 | 6 | 60 s / 90 s | 101–500 | 4 |
-| Δοκιμαστικός γύρος | 9 | 4 / 4 | 6 | 45 s / 60 s | 101–300 | 2 |
+| Preset | Letters | Min V/C | Numbers | Max large numbers | Letters / numbers time | Target | Max operations |
+|---|---|---|---|---|---|---|---|
+| Γ΄ | 7 | 3 / 3 | 5 | 2 | 90 s / 90 s | 11–100 | 2 |
+| Δ΄ | 8 | 4 / 4 | 6 | 4 | 90 s / 90 s | 101–300 | 3 |
+| Ε΄–Στ΄ (default) | 9 | 4 / 4 | 6 | 4 | 60 s / 90 s | 101–500 | 3 |
+| Τελικός | 9 | 4 / 4 | 6 | 4 | 60 s / 90 s | 101–500 | 4 |
+| Δοκιμαστικός γύρος | 9 | 4 / 4 | 6 | 4 | 45 s / 60 s | 101–300 | 2 |
 
 The Γ΄ preset limits large-number choices to two; the rationale and quantitative
 probe are in [Decision 0013](0013-fair-draw-and-target-feasibility.md). The

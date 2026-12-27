@@ -112,7 +112,7 @@ explicit rules, preserving the approved knowledge-verification workflow.
   recording or silent loss of learned words is acceptable.
 - Build the ZIP using the [school package builder](../../tools/build-school-package.py).
   The [package tests](../../tests/school-package.py) check the allowlist,
-  runtime reachability, relative documentation links, original notices
+  declared local assets, relative documentation links, original notices
   and absence of unrelated files. Re-run the offline smoke on the
   extracted archive; record the exact archive checksum and candidate.
 - Run the declared knowledge/policy and project suites; inspect the latest
