@@ -2104,3 +2104,32 @@ test("explicit recovery preserves original overbound data and saves only compati
   assert.deepEqual(game.state().acceptedWords,["ΜΕΛΙ"]);
   assert.equal(setupBrowser(game.state()).notice.hidden,true);
 });
+
+
+test("save validation bounds unrecognised data without imposing arbitrary long-game limits", async () => {
+  const prior={view:"home",settings:{language:"en"}};
+  const match=tournament.createMatch(["A","B"],"free");
+  const rejected=[{...prior,unused:"extra field"},
+    {...prior,unused:"x".repeat(1_000_000)},
+    {...prior,match:{...match,unused:"x".repeat(1_000_000)}}];
+  for(const snapshot of rejected) {
+    const storage={value:JSON.stringify(prior)};
+    const game=setupBrowser(prior,{storage,confirm:()=>true});
+    game.click("open-data");await game.importFile(JSON.stringify(snapshot));
+    assert.equal(game.reloads(),0);
+    assert.equal(storage.value,JSON.stringify(prior));
+    const raw=JSON.stringify(snapshot), original={value:raw};
+    assert.match(setupBrowser(snapshot,{storage:original}).app.innerHTML,/data-action="recover-save"/);
+    assert.equal(original.value,raw);
+  }
+  const wrapped=setupBrowser(prior,{confirm:()=>true});
+  wrapped.click("open-data");
+  await wrapped.importFile(JSON.stringify({format:"letters-numbers-game",version:1,state:prior,unexpected:true}));
+  assert.equal(wrapped.reloads(),0);
+  const history=Array.from({length:5000},()=>({type:"letters",points:[0,0]}));
+  const sustained={...prior,match:{...match,history}};
+  const game=setupBrowser(prior,{confirm:()=>true});
+  game.click("open-data");await game.importFile(JSON.stringify(sustained));
+  assert.equal(game.reloads(),1,"coherent long practice history remains importable within resource bounds");
+  assert.equal(setupBrowser(game.state()).notice.hidden,true);
+});

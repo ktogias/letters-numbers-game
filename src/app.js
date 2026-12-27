@@ -16,6 +16,13 @@
   const SAVE_FORMAT = "letters-numbers-game";
   const SAVE_VERSION = 1;
   const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+  const MAX_SAVED_TEXT = 4096;
+  const SAVE_STATE_FIELDS = new Set([
+    "settings", "view", "modal", "bracket", "matchRef", "match", "round",
+    "acceptedWords", "acceptedWordsEn", "acceptedNamesEl", "acceptedNamesEn",
+    "setupTeams", "setupHeadStarts", "setupMatchFormat", "setupFinalFormat", "setupBracketDraw",
+    "setupError", "settingsError", "scoreLimit",
+  ]);
   const DEFAULT_SETTINGS = Object.freeze({
     title: document.title,
     language: "el",
@@ -367,7 +374,8 @@
   // This is the single semantic validator used by on-disk restore and import.
   // It verifies consistency, not authenticity: an offline operator owns data.
   function validSavedGame(saved) {
-    if (!isObject(saved) || !boundedJson(saved, 0, {nodes: Infinity}) || !validImportedSettings(saved.settings)) return false;
+    if (!isObject(saved) || Object.keys(saved).some((key) => !SAVE_STATE_FIELDS.has(key)) ||
+        !boundedJson(saved, 0, {nodes: Infinity}) || !validImportedSettings(saved.settings)) return false;
     const { match, bracket, round, matchRef } = saved;
     for (const key of ["acceptedWords","acceptedWordsEn","acceptedNamesEl","acceptedNamesEn"]) {
       if (Object.hasOwn(saved,key) && (!Array.isArray(saved[key]) || !saved[key].every((word) => string(word) && word.length <= 64))) return false;
@@ -391,7 +399,7 @@
           !samePair(match.headStart ?? [0, 0], T.headStartFor(bracket, slot.slots))) return false;
     }
     if (round == null) return saved.view !== "result" && (!match || match.format === "free");
-    if (!match || !isObject(round) || !roundType(round.type) || !pair(round.answers, (v) => string(v) && v.length <= 4096) ||
+    if (!match || !isObject(round) || !roundType(round.type) || !pair(round.answers, (v) => string(v) && v.length <= MAX_SAVED_TEXT) ||
         ![T.LETTERS, T.NUMBERS].includes(round.type) ||
         (round.results != null && !pair(round.results, (v) => v === null || isObject(v))) ||
         (Object.hasOwn(round, "recorded") && (typeof round.recorded !== "boolean" ||
@@ -632,7 +640,8 @@
   // supported; a future explicit format version is never guessed or truncated.
   function boundedJson(value, depth = 0, budget = { nodes: 100000 }) {
     if (--budget.nodes < 0 || depth > 24) return false;
-    if (value === null || typeof value === "boolean" || string(value)) return true;
+    if (value === null || typeof value === "boolean") return true;
+    if (string(value)) return value.length <= MAX_SAVED_TEXT;
     if (typeof value === "number") return Number.isFinite(value);
     if (!isObject(value) && !Array.isArray(value)) return false;
     return Object.entries(value).every(([key, child]) =>
@@ -661,7 +670,8 @@
     const parsed = JSON.parse(raw);
     if (!isObject(parsed) || !boundedJson(parsed)) throw Error("Invalid JSON structure");
     const hasFormat = Object.hasOwn(parsed, "format");
-    if (hasFormat && (parsed.format !== SAVE_FORMAT || parsed.version !== SAVE_VERSION)) {
+    if (hasFormat && (parsed.format !== SAVE_FORMAT || parsed.version !== SAVE_VERSION ||
+        Object.keys(parsed).some((key) => !["format", "version", "state"].includes(key)))) {
       throw Error("Unknown save format");
     }
     const saved = hasFormat ? parsed.state : parsed;
