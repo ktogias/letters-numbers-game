@@ -1399,6 +1399,18 @@ test("revealing unchecked unknown and proper-name answers waits for explicit dec
   game.click("override", {team:"1",value:"reject"});
   game.key("Enter");
   assert.deepEqual(game.state().match.scores, [3,0]);
+
+  const nameRound = judgeRound(["CHILE", ""]);
+  nameRound.round.tiles = [..."CHILEONDB"];
+  const nameGame = setupBrowser(nameRound);
+  nameGame.click("reveal");
+  assert.equal(nameGame.state().round.results[0].status, "proper-name");
+  assert.equal(nameGame.state().round.phase, "answers");
+  assert.deepEqual(nameGame.state().match.scores, [0,0]);
+  nameGame.click("override", {team:"0",value:"accept-ordinary"});
+  nameGame.click("reveal");
+  assert.deepEqual(nameGame.state().match.scores, [5,0]);
+  assert.ok(!nameGame.state().acceptedWordsEn.includes("CHILE"));
 });
 
 

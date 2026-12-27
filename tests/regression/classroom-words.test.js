@@ -42,8 +42,9 @@ test("classroom lists are normalized, disjoint and leave innocent words and sugg
     const { blocked, review } = classroom.LISTS[language];
     for (const word of [...blocked, ...review]) assert.equal(letters.normalizeWord(word, language), word);
     assert.deepEqual([...blocked].filter((word) => review.has(word)), []);
-    // Without accents "softly" is spelled like a flagged form. Remove it
-    // from the curated input too; projector eligibility is still rechecked.
+    // The previously expected Greek entry "μαλακά" (softly) normalizes to
+    // a flagged form. It was removed from the curated input, so no flagged
+    // entries are expected now; projector eligibility is still rechecked.
     const suggested = [...curated[language].common, ...Object.keys(curated[language].explained)];
     assert.deepEqual(suggested.filter((word) => letters.classroomContent(word, language)), []);
   }

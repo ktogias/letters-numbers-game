@@ -4,7 +4,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const L = require("../../src/letters.js");
 
-test("English calibrated tile weights are closer to bundled vocabulary type frequencies", () => {
+test("English calibrated tile weights are closer to letter-occurrence frequencies across bundled dictionary forms", () => {
   const count = Object.fromEntries([... "ABCDEFGHIJKLMNOPQRSTUVWXYZ"].map(letter=>[letter,0]));
   const words = require("../../data/words-en.js").split("\n");
   for (const word of words) for (const letter of word) count[letter] += 1;
