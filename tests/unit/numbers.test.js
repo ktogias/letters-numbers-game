@@ -212,3 +212,13 @@ test("a drawn number is never the target, so every target needs a calculation", 
 test("a lone drawn number is a legal answer, with or without a restated result", () => {
   for (const text of ["25", "25 = 25"]) assert.equal(numbers.checkCalculation(text, [25, 3]).value, 25);
 });
+
+test("large choices respect the preset cap and filter provably impossible target ranges", () => {
+  assert.deepEqual(numbers.allowedLargeCounts({ count: 5, maxLargeNumbers: 2, targetMin: 11, targetMax: 100, maxOperations: 2 }), [0,1,2]);
+  assert.deepEqual(numbers.allowedLargeCounts({ count: 4, maxLargeNumbers: 0, targetMin: 998, targetMax: 999, maxOperations: 1 }), []);
+  assert.deepEqual(numbers.allowedLargeCounts({ count: 4, maxLargeNumbers: 4, targetMin: 998, targetMax: 999, maxOperations: 1 }), []);
+  assert.deepEqual(numbers.allowedLargeCounts({ count: 4, maxLargeNumbers: 4, targetMin: 500, targetMax: 501, maxOperations: 1 }), [1,2,3]);
+  assert.throws(() => numbers.createRound(4, {count:5,maxLargeNumbers:2,targetMin:11,targetMax:100,maxOperations:2}, random.seeded(1)), /στόχος/);
+  const old = numbers.createRound(4,{count:5,targetMin:11,targetMax:100,maxOperations:2},random.seeded(1));
+  assert.equal(old.numbers.filter(v => v >= 25).length,4);
+});

@@ -50,6 +50,8 @@ remain draft pending accountable review.
 - Letter rounds use the selected alphabet, language-appropriate weighted tile
   bags, normalisation, word validation, keyboard input and curated suggestions.
   Greek and English word sets and learned approvals are independent. English
+  bag calibration and migration are governed by
+  [Decision 0013](0013-fair-draw-and-target-feasibility.md). English
   uses A–Z with A/E/I/O/U as vowels; Greek retains its existing rules. Both
   languages ignore spaces and hyphens for tile spelling comparisons, retaining
   alphabet checks and rejecting other punctuation. Numbers,

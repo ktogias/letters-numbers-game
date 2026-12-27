@@ -25,6 +25,7 @@
     minVowels: 4,
     minConsonants: 4,
     numberCount: 6,
+    maxLargeNumbers: 4,
     secondsLetters: 60,
     secondsNumbers: 90,
     targetMin: 101,
@@ -39,16 +40,16 @@
   const NUMBER_SETTINGS_RANGES = Object.freeze({
     letterCount: [6, 10], minVowels: [1, 6], minConsonants: [1, 7], numberCount: [4, 6],
     secondsLetters: [10, 180], secondsNumbers: [10, 180], targetMin: [10, 999], targetMax: [20, 999],
-    maxOperations: [1, 5], bestWords: [1, 20],
+    maxOperations: [1, 5], maxLargeNumbers: [0, 4], bestWords: [1, 20],
   });
 
   /* Difficulty presets (see knowledge/decisions/0004-child-friendly-default-parameters.md). */
   const PRESETS = Object.freeze({
-    g: { label: "Γ΄", letterCount: 7, minVowels: 3, minConsonants: 3, numberCount: 5, secondsLetters: 90, secondsNumbers: 90, targetMin: 11, targetMax: 100, maxOperations: 2 },
-    d: { label: "Δ΄", numberCount: 6, letterCount: 8, minVowels: 4, minConsonants: 4, secondsLetters: 90, secondsNumbers: 90, targetMin: 101, targetMax: 300, maxOperations: 3 },
-    es: { label: "Ε΄–Στ΄", numberCount: 6, letterCount: 9, minVowels: 4, minConsonants: 4, secondsLetters: 60, secondsNumbers: 90, targetMin: 101, targetMax: 500, maxOperations: 3 },
-    final: { label: "Τελικός", numberCount: 6, letterCount: 9, minVowels: 4, minConsonants: 4, secondsLetters: 60, secondsNumbers: 90, targetMin: 101, targetMax: 500, maxOperations: 4 },
-    practice: { label: "Δοκιμαστικός γύρος", numberCount: 6, letterCount: 9, minVowels: 4, minConsonants: 4, secondsLetters: 45, secondsNumbers: 60, targetMin: 101, targetMax: 300, maxOperations: 2 },
+    g: { label: "Γ΄", letterCount: 7, minVowels: 3, minConsonants: 3, numberCount: 5, maxLargeNumbers: 2, secondsLetters: 90, secondsNumbers: 90, targetMin: 11, targetMax: 100, maxOperations: 2 },
+    d: { label: "Δ΄", numberCount: 6, maxLargeNumbers: 4, letterCount: 8, minVowels: 4, minConsonants: 4, secondsLetters: 90, secondsNumbers: 90, targetMin: 101, targetMax: 300, maxOperations: 3 },
+    es: { label: "Ε΄–Στ΄", numberCount: 6, maxLargeNumbers: 4, letterCount: 9, minVowels: 4, minConsonants: 4, secondsLetters: 60, secondsNumbers: 90, targetMin: 101, targetMax: 500, maxOperations: 3 },
+    final: { label: "Τελικός", numberCount: 6, maxLargeNumbers: 4, letterCount: 9, minVowels: 4, minConsonants: 4, secondsLetters: 60, secondsNumbers: 90, targetMin: 101, targetMax: 500, maxOperations: 4 },
+    practice: { label: "Δοκιμαστικός γύρος", numberCount: 6, maxLargeNumbers: 4, letterCount: 9, minVowels: 4, minConsonants: 4, secondsLetters: 45, secondsNumbers: 60, targetMin: 101, targetMax: 300, maxOperations: 2 },
   });
 
   // Q has no Greek alphabet key equivalent (the Greek layout uses it for punctuation).
@@ -86,7 +87,8 @@
     checkNumberAnswers(restoredPendingRound);
     restoredPendingRound = null;
   }
-  let letterSource = letters.createLetterSource({ language: roundSettings().language, picked: state.round?.tiles });
+  let letterSource = letters.createLetterSource({ language: roundSettings().language, picked: state.round?.tiles,
+    englishBagVersion: state.round?.englishBagVersion ?? (state.round?.tiles?.length ? 1 : 2) });
   const tr = (el, en) => state.settings.language === "en" ? en : el;
   const defaultTitle = (language) => language === "en" ? "Letters & Numbers" : DEFAULT_SETTINGS.title;
   const activeTitle = () => state.settings.titleIsCustom ? state.settings.title : defaultTitle(state.settings.language);
@@ -256,6 +258,7 @@
         !Object.hasOwn(T.FORMATS, match.format) || !pair(match.scores, Number.isFinite) ||
         !Array.isArray(match.rounds) || !Array.isArray(match.history) ||
         match.history.some((entry) => !isObject(entry) || !pair(entry.points, Number.isFinite)))) return false;
+    if (match?.firstChooser != null && ![0, 1].includes(match.firstChooser)) return false;
     if (bracket != null && !validBracket(bracket)) return false;
     if (match?.headStart != null && !pair(match.headStart, (x) => Number.isSafeInteger(x) && x >= 0)) return false;
     if (matchRef != null) {
@@ -272,6 +275,7 @@
         (round.results != null && !pair(round.results, (v) => v === null || isObject(v))) ||
         (round.phase === "reveal" && !pair(round.points, Number.isFinite))) return false;
     if (!drawMatchesPhase(round, saved.settings)) return false;
+    if (round.englishBagVersion != null && ![1, 2].includes(round.englishBagVersion)) return false;
     if (round.type === T.LETTERS) return ["pick", "ready", "running", "answers", "reveal"].includes(round.phase) &&
       (round.phase !== "reveal" || round.results == null || round.results.every(validLetterResult)) &&
       Array.isArray(round.tiles) && round.tiles.length <= 10 && round.tiles.every((tile) =>
@@ -306,6 +310,7 @@
         for (const key of ["setupTeams", "setupHeadStarts"]) {
           if (Array.isArray(saved[key])) s[key] = saved[key];
         }
+        if (["random", "fixed"].includes(saved.setupBracketDraw)) s.setupBracketDraw = saved.setupBracketDraw;
         for (const key of ["setupMatchFormat", "setupFinalFormat"]) {
           if (Object.hasOwn(T.FORMATS, saved[key])) s[key] = saved[key];
         }
@@ -326,15 +331,19 @@
       // Older saves may lack the count. Take it from the finished draw, not from the current settings.
       const drawnCount = !round || ["pick", "choose", "working"].includes(round.phase) ? {}
         : round.type === T.LETTERS ? { letterCount: round.tiles.length } : { numberCount: round.numbers.length };
-      if (round?.settings != null) round.settings = normaliseSettings(round.settings, { ...s.settings, language: "el", allowProperNames: false, classroomFilter: true, ...drawnCount });
-      if (round?.type === T.LETTERS) round.overrides ||= [null, null];
+      if (round?.settings != null) round.settings = normaliseSettings(round.settings, { ...s.settings, language: "el", allowProperNames: false, classroomFilter: true, maxLargeNumbers: 4, ...drawnCount });
+      if (round?.type === T.LETTERS) {
+        round.overrides ||= [null, null];
+        // A partial draw made under the old English distribution keeps that bag.
+        round.englishBagVersion ??= round.tiles.length ? 1 : 2;
+      }
       if (round?.phase === "running" && !Number.isFinite(round.endsAt)) round.phase = "ready";
       if (round?.phase === "working") {
         round.phase = "choose";
         delete round.settings;
       }
       if (round && !round.settings && (round.tiles?.length || round.numbers?.length)) {
-        round.settings = normaliseSettings({}, { ...s.settings, language: "el", allowProperNames: false, classroomFilter: true, ...drawnCount });
+        round.settings = normaliseSettings({}, { ...s.settings, language: "el", allowProperNames: false, classroomFilter: true, maxLargeNumbers: 4, ...drawnCount });
       }
       return s;
     } catch (err) {
@@ -741,10 +750,10 @@
     };
   }
 
-  function numbersRules() {
-    const s = roundSettings();
+  function numbersRules(s = roundSettings()) {
     return {
       count: s.numberCount,
+      maxLargeNumbers: s.maxLargeNumbers,
       targetMin: s.targetMin,
       targetMax: s.targetMax,
       maxOperations: s.maxOperations,
@@ -933,9 +942,10 @@
   // ------------------------------------------------------------------
 
   function newLettersRound() {
-    letterSource = letters.createLetterSource({ language: state.settings.language });
+    letterSource = letters.createLetterSource({ language: state.settings.language, englishBagVersion: 2 });
     return {
       type: T.LETTERS,
+      englishBagVersion: 2,
       phase: "pick",
       tiles: [],
       answers: ["", ""],
@@ -974,7 +984,7 @@
   function startMatch(names, formatId, matchRef, headStart, { clearBracket = false } = {}) {
     stopTimer();
     update((s) => {
-      s.match = T.createMatch(names, formatId, headStart);
+      s.match = T.createMatch(names, formatId, headStart, LNG.random.system);
       if (clearBracket) s.bracket = null;
       s.matchRef = matchRef || null;
       s.view = "match";
@@ -1001,7 +1011,7 @@
   function chooseLarge(count) {
     const round = state.round;
     if (!round || round.type !== T.NUMBERS || round.phase !== "choose") return;
-    if (!Number.isInteger(count) || count < 0 || count > Math.min(numbers.LARGE.length, roundSettings().numberCount)) return;
+    if (!numbers.allowedLargeCounts(numbersRules()).includes(count)) return;
     update((s) => {
       s.round.phase = "working";
       delete s.round.error;
@@ -1545,15 +1555,20 @@
       <main class="setup">
         <h1>${tr("Νέο τουρνουά (νοκ-άουτ)", "New knockout tournament")}</h1>
         <p class="hint">${teamPrivacyHint()}</p>
-        <p class="hint"> ${tr(`Γράψτε 2–${T.MAX_TEAMS} ομάδες. Αν χρειάζονται απευθείας προκρίσεις, τις παίρνουν οι πρώτες ομάδες.
-          Οι υπόλοιπες παίζουν σε ζευγάρια με τη σειρά που γράφτηκαν.
+        <p class="hint"> ${tr(`Γράψτε 2–${T.MAX_TEAMS} ομάδες. Με την προεπιλεγμένη κλήρωση, οι θέσεις και οι απευθείας προκρίσεις
+          επιλέγονται τυχαία μία φορά. Για προκαθορισμένη σειρά αλλάξτε την επιλογή παρακάτω.
           Ο αριθμός δίπλα σε κάθε ομάδα είναι το <strong>αβάντζ</strong>: πόντοι με τους οποίους ξεκινά κάθε ματς της,
           όταν μικρότερη τάξη παίζει με μεγαλύτερη (π.χ. Γ΄–Δ΄ με Ε΄–Στ΄). Αφήστε 0 όταν παίζουν ίδιες τάξεις.`,
-          `Enter 2–${T.MAX_TEAMS} teams. If byes are needed, the first teams receive them.
-          Other teams play in pairs in the entered order. The number beside each team is its <strong>head start</strong>:
+          `Enter 2–${T.MAX_TEAMS} teams. By default, positions and byes are randomly drawn once.
+          To use an agreed order, change the option below. The number beside each team is its <strong>head start</strong>:
           starting points for each match when a younger grade plays an older one. Leave 0 for equal grades.`)}</p>
         <form id="tournament-form">
           <div class="team-list">${rows.join("")}</div>
+          <div class="field"><label for="bracketDraw">${tr("Σειρά ομάδων", "Team order")}</label>
+            <select id="bracketDraw" name="bracketDraw">
+              <option value="random" ${(draft?.bracketDraw || state.setupBracketDraw) !== "fixed" ? "selected" : ""}>${tr("Τυχαία κλήρωση", "Random draw")}</option>
+              <option value="fixed" ${(draft?.bracketDraw || state.setupBracketDraw) === "fixed" ? "selected" : ""}>${tr("Με τη σειρά δήλωσης", "Entered order")}</option>
+            </select></div>
           <div class="field"><label for="matchFormat">${tr("Ματς πριν τον τελικό", "Matches before the final")}</label>
             <select id="matchFormat" name="matchFormat">${formatOptions(draft?.format || state.setupMatchFormat || "standard")}</select></div>
           <div class="field"><label for="finalFormat">${tr("Τελικός", "Final")}</label>
@@ -1865,15 +1880,15 @@
     const parts = [];
     if (round.phase === "choose" || round.phase === "working") {
       parts.push(`<div class="message">${tr("Διαλέγει:", "Choosing:")} <strong>${esc(names[T.chooserOf(match)])}</strong> · ${tr("πόσοι μεγάλοι αριθμοί", "how many large numbers")} (25, 50, 75, 100)?</div>`);
-      const maxLarge = Math.min(numbers.LARGE.length, roundSettings().numberCount);
+      const allowedCounts = numbers.allowedLargeCounts(numbersRules());
       parts.push(numbersTilesHtml(round));
       if (round.phase === "working") {
         parts.push(`<div class="message">${tr("Ετοιμάζεται ο στόχος…", "Preparing a target…")}</div>`);
       } else {
-        parts.push(`<div class="controls">${[0, 1, 2, 3, 4]
-          .filter((k) => k <= maxLarge)
+        parts.push(`<div class="controls">${allowedCounts
           .map((k) => `<button class="big primary" data-action="large" data-count="${k}" aria-label="${k} ${k === 1 ? tr("μεγάλος αριθμός", "large number") : tr("μεγάλοι αριθμοί", "large numbers")}"${round.error ? ' aria-describedby="draw-error"' : ""}>${k}<kbd aria-hidden="true">${k}</kbd></button>`)
           .join("")}</div>`);
+        if (!allowedCounts.length) parts.push(`<p role="alert" class="error-text">${tr("Οι ρυθμίσεις δεν επιτρέπουν στόχο. Αλλάξτε τις Ρυθμίσεις.", "These settings cannot produce a target. Change Settings.")}</p>`);
         if (round.error) parts.push(`<p id="draw-error" class="error-text">${esc(drawError(round))}</p>`);
       }
       return parts.join("");
@@ -2069,6 +2084,7 @@
           ${num("minVowels", tr("Ελάχιστα φωνήεντα", "Minimum vowels"), s.minVowels)}
           ${num("minConsonants", tr("Ελάχιστα σύμφωνα", "Minimum consonants"), s.minConsonants)}
           ${num("numberCount", tr("Αριθμοί ανά γύρο", "Numbers per round"), s.numberCount, tr("Κανονικά 6· για Γ΄ προτείνονται 5", "Normally 6; 5 recommended for grade 3"))}
+          ${num("maxLargeNumbers", tr("Το πολύ μεγάλοι αριθμοί", "Maximum large numbers"), s.maxLargeNumbers)}
           ${num("secondsLetters", tr("Χρόνος για λέξεις (δευτ.)", "Letters time (sec)"), s.secondsLetters)}
           ${num("secondsNumbers", tr("Χρόνος για αριθμούς (δευτ.)", "Numbers time (sec)"), s.secondsNumbers)}
           ${num("targetMin", tr("Στόχος αριθμών από", "Number target from"), s.targetMin)}
@@ -2116,9 +2132,9 @@
           ${letter.scoring === "classic" ? tr("Πόντους παίρνει μόνο η μεγαλύτερη σωστή λέξη. Αν έχουν το ίδιο μήκος, παίρνουν και οι δύο.", "Only the longest valid word scores; equal lengths both score.")
             : tr("Κάθε σωστή λέξη παίρνει έναν πόντο ανά γράμμα.", "Every valid word gets one point per letter.")}
           ${tr("Λέξη με όλα τα γράμματα παίρνει διπλούς πόντους.", "Using all letters doubles the points.")}</p>
-          <p>${tr(`<strong>Αριθμοί:</strong> διαλέξτε 0–4 μεγάλους αριθμούς (25, 50, 75, 100). Οι υπόλοιποι είναι μικροί (1–10).
+          <p>${tr(`<strong>Αριθμοί:</strong> διαλέξτε έως ${number.maxLargeNumbers} μεγάλους αριθμούς (25, 50, 75, 100), από τις διαθέσιμες επιλογές. Οι υπόλοιποι είναι μικροί (1–10).
           Σε ${number.secondsNumbers}″ πλησιάζετε τον στόχο με + − × ÷. Κάθε αριθμός χρησιμοποιείται το πολύ μία φορά και κάθε αποτέλεσμα είναι θετικός ακέραιος.`,
-          `<strong>Numbers:</strong> choose 0–4 large numbers (25, 50, 75, 100). The remaining numbers are small (1–10).
+          `<strong>Numbers:</strong> choose up to ${number.maxLargeNumbers} large numbers (25, 50, 75, 100) from the available options. The remaining numbers are small (1–10).
           In ${number.secondsNumbers} seconds approach the target using + − × ÷. Use each number at most once and keep every result a positive integer.`)}
           ${tr("Σε κανονικό γύρο:", "In a regular round:")} ${number.scoring === "classic" ? tr("Πόντους παίρνει μόνο όποιος είναι πιο κοντά:", "Only the closest answer scores:")
             : tr("Κάθε σωστή πράξη παίρνει πόντους ανάλογα με την απόσταση από τον στόχο:", "Each valid calculation scores according to its distance from the target:")}
@@ -2369,7 +2385,8 @@
       const rawHs = data.getAll("headStart").map((n) => Number(n) || 0);
       const matchFormat = data.get("matchFormat");
       const finalFormat = data.get("finalFormat");
-      setupDraft = { view: "setup-tournament", names: rawNames, headStarts: rawHs, format: matchFormat, finalFormat };
+      const bracketDraw = data.get("bracketDraw") === "fixed" ? "fixed" : "random";
+      setupDraft = { view: "setup-tournament", names: rawNames, headStarts: rawHs, format: matchFormat, bracketDraw, finalFormat };
       const namesError = setupNamesError(rawNames);
       if (namesError) {
         state.setupError = namesError;
@@ -2381,6 +2398,7 @@
           matchFormat,
           finalFormat,
           headStarts: rawHs,
+          rng: bracketDraw === "random" ? LNG.random.system : undefined,
         });
         confirmReplacement(() => {
           setupDraft = null;
@@ -2390,6 +2408,7 @@
             s.setupHeadStarts = rawHs;
             s.setupMatchFormat = matchFormat;
             s.setupFinalFormat = finalFormat;
+            s.setupBracketDraw = bracketDraw;
             s.view = "bracket";
             s.matchRef = null;
             s.match = null;
@@ -2403,6 +2422,7 @@
           s.setupHeadStarts = rawHs;
           s.setupMatchFormat = matchFormat;
           s.setupFinalFormat = finalFormat;
+          s.setupBracketDraw = bracketDraw;
           s.setupError = state.settings.language === "en"
             ? (rawNames.filter(Boolean).length < 2 ? "At least two teams are required." : "Check the number of teams and settings.")
             : err.message;
@@ -2437,7 +2457,7 @@
         sound: data.get("sound") === "on",
         scoring: data.get("scoring") === "classic" ? "classic" : "own",
       };
-      for (const key of ["letterCount", "numberCount", "minVowels", "minConsonants", "secondsLetters", "secondsNumbers", "targetMin", "targetMax", "maxOperations", "bestWords"]) {
+      for (const key of ["letterCount", "numberCount", "minVowels", "minConsonants", "secondsLetters", "secondsNumbers", "targetMin", "targetMax", "maxOperations", "maxLargeNumbers", "bestWords"]) {
         next[key] = Number(data.get(key));
       }
       let error = null;
@@ -2448,13 +2468,15 @@
         error = tr("Ο τίτλος δεν μπορεί να ξεπερνά τους 60 χαρακτήρες.", "The title cannot exceed 60 characters.");
       if (next.minVowels + next.minConsonants > next.letterCount) error = tr("Τα ελάχιστα φωνήεντα και σύμφωνα ξεπερνούν τα γράμματα του γύρου.", "Minimum vowels and consonants exceed the round's total letters.");
       if (next.targetMin >= next.targetMax) error = tr("Το «από» του στόχου πρέπει να είναι μικρότερο από το «έως».", "The lower target must be less than the upper target.");
+      if (!error && !numbers.allowedLargeCounts(numbersRules(next)).length) error = tr("Δεν υπάρχει εφικτή επιλογή μεγάλων αριθμών με αυτά τα όρια στόχου και πράξεων.", "No large-number choice can produce a target within these limits.");
       update((s) => {
         if (error) {
           s.settingsError = error;
         } else {
           s.settings = Object.assign({}, s.settings, next);
           if (s.round?.type === T.LETTERS && s.round.phase === "pick" && !s.round.tiles.length) {
-            letterSource = letters.createLetterSource({ language: s.settings.language });
+            s.round.englishBagVersion = 2;
+            letterSource = letters.createLetterSource({ language: s.settings.language, englishBagVersion: 2 });
             delete s.round.settings;
           }
           s.modal = null;

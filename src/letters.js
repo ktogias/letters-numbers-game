@@ -30,12 +30,20 @@
     Γ: 3, Δ: 3, Θ: 2, Φ: 2, Χ: 2, Β: 2, Ζ: 1, Ξ: 1, Ψ: 1,
   });
 
-  // English tile weights approximate the frequency of common English letters.
-  // Y is a consonant for the purposes of the game.
-  const EN_VOWEL_TILES = Object.freeze({ A: 9, E: 12, I: 9, O: 8, U: 4 });
-  const EN_CONSONANT_TILES = Object.freeze({ B: 2, C: 2, D: 4, F: 2, G: 3,
+  // Legacy English distribution: only used for an already started v1 draw.
+  // Y remains a consonant. Preserving the old finite bag avoids adding tiles
+  // on reload or silently changing the remaining letters of an active round.
+  const LEGACY_EN_VOWEL_TILES = Object.freeze({ A: 9, E: 12, I: 9, O: 8, U: 4 });
+  const LEGACY_EN_CONSONANT_TILES = Object.freeze({ B: 2, C: 2, D: 4, F: 2, G: 3,
     H: 2, J: 1, K: 1, L: 4, M: 2, N: 6, P: 2, Q: 1, R: 6, S: 4, T: 6,
     V: 2, W: 2, X: 1, Y: 2, Z: 1 });
+  // Version 2: separate type-letter frequencies in the bundled English list,
+  // apportioned to the same 42/56 tile counts with at least one of each letter
+  // (Decision 0013). This does not deem arbitrary dictionary words classroom-safe.
+  const EN_VOWEL_TILES = Object.freeze({ A: 8, E: 14, I: 9, O: 7, U: 4 });
+  const EN_CONSONANT_TILES = Object.freeze({ B: 2, C: 3, D: 4, F: 1, G: 3,
+    H: 2, J: 1, K: 1, L: 5, M: 2, N: 5, P: 2, Q: 1, R: 6, S: 8, T: 5,
+    V: 1, W: 1, X: 1, Y: 1, Z: 1 });
   function normalizeWord(text, language = "el") {
     if (language !== "en") return greek.normalize(text);
     // Like Greek, ignore whitespace and ASCII hyphens; uppercase ASCII letters
@@ -95,9 +103,12 @@
     const rng = opts.rng || random.system;
     const picked = opts.picked || [];
     const english = opts.language === "en";
-    const vowels = createBag(opts.vowelTiles || (english ? EN_VOWEL_TILES : DEFAULT_VOWEL_TILES), rng, picked);
+    const legacyEnglish = opts.englishBagVersion === 1;
+    const englishVowels = legacyEnglish ? LEGACY_EN_VOWEL_TILES : EN_VOWEL_TILES;
+    const englishConsonants = legacyEnglish ? LEGACY_EN_CONSONANT_TILES : EN_CONSONANT_TILES;
+    const vowels = createBag(opts.vowelTiles || (english ? englishVowels : DEFAULT_VOWEL_TILES), rng, picked);
     const consonants = createBag(
-      opts.consonantTiles || (english ? EN_CONSONANT_TILES : DEFAULT_CONSONANT_TILES),
+      opts.consonantTiles || (english ? englishConsonants : DEFAULT_CONSONANT_TILES),
       rng,
       picked
     );
@@ -274,6 +285,8 @@
     DEFAULT_CONSONANT_TILES,
     EN_VOWEL_TILES,
     EN_CONSONANT_TILES,
+    LEGACY_EN_VOWEL_TILES,
+    LEGACY_EN_CONSONANT_TILES,
     normalizeWord,
     classroomContent,
     DEFAULT_RULES,

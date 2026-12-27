@@ -53,15 +53,19 @@ targets. With classic scoring only the best answer scores (both, if tied).
   default. Each valid letter earns one point; using all the tiles doubles the
   score. After scoring, suggested words are shown in the round's language,
   with familiar words preferred.
-- **Numbers:** choose 0–4 large numbers (25, 50, 75, 100); the rest are small
+- **Numbers:** choose up to four large numbers (25, 50, 75, 100; the
+  grade 3 preset limits this to two, configurable in Settings); the rest are small
   (1–10). In 90 seconds, reach the target using + − × ÷. Use each drawn
   number at most once and keep intermediate results positive integers.
   The target is never one of the drawn numbers. Exact answer: 10 points; within five: 7; within ten: 5. Displayed targets
-  have at least one exact solution.
+  have at least one exact solution. The app hides choices proven impossible
+  for the selected target limits; a draw may still need retrying.
 - **Tiebreak:** play another numbers round; the team with the uniquely closest
   valid answer wins one point. If there is no such answer, repeat the round.
 - Match formats: short (L–N), standard (L–L–N), final (L–L–N–L–L–N), and
-  free play. Knockout tournaments support 2–16 teams; short
+  free play. The first chooser is drawn once and then alternates. Knockout
+  tournaments support 2–16 teams; the default bracket uses a random draw
+  for positions and byes, or select entered order for agreed pairings. Short
   team names are easiest to read on the bracket. If a wrong result
   reached the bracket, press **⇄** beside the losing team to make it the
   winner; later results that depended on the match are cleared after

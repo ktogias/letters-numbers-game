@@ -20,7 +20,10 @@ x-project-knowledge:
 ## Required behaviour
 
 1. Pool: small numbers 1–10 (two of each) and large numbers 25, 50, 75, 100.
-   The choosing team picks how many large numbers (0–4). Six numbers are drawn
+   The choosing team picks how many large numbers (0–4 maximum, configurable;
+   the grade 3 preset limits this to 2). The settings preflight removes proven
+   impossible choices; successful preflight is not a guarantee of any specific
+   draw. See [Decision 0013](../decisions/0013-fair-draw-and-target-feasibility.md). Six numbers are drawn
    by default, with 4–6 configurable.
 2. The target lies in the configured range (default 101–500) and can always be
    reached **exactly** with at most the configured number of operations

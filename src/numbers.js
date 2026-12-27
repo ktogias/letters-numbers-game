@@ -23,6 +23,7 @@
 
   const DEFAULT_RULES = Object.freeze({
     count: 6,
+    maxLargeNumbers: 4,
     targetMin: 101,
     targetMax: 500,
     /** Upper bound on the operations needed for the chosen target (1..5). */
@@ -180,10 +181,72 @@
     return random.pick(rng || random.system, options);
   }
 
+  /**
+   * True when a one-operation target is feasible for at least one draw with
+   * the selected number of large tiles. The two operands must fit the draw
+   * quotas, and there must be enough other tiles to fill the draw without
+   * including the target itself (which would permit a zero-operation solution).
+   */
+  function oneOperationFeasible(largeCount, rules) {
+    const pool = SMALL.concat(LARGE);
+    for (let i = 0; i < pool.length; i++) {
+      for (let j = i + 1; j < pool.length; j++) {
+        const a = pool[i], b = pool[j];
+        const usedLarge = Number(a >= 25) + Number(b >= 25);
+        if (usedLarge > largeCount || 2 - usedLarge > rules.count - largeCount) continue;
+        const table = analyze([a, b], rules.targetMax, 1);
+        for (const [value, info] of table) {
+          if (info.operations !== 1 || value < rules.targetMin) continue;
+          if (LARGE.filter(n => n !== value).length >= largeCount &&
+              SMALL.filter(n => n !== value).length >= rules.count - largeCount) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
+   * Return only choices not proven impossible by a cheap settings preflight.
+   * For one-operation settings the pair check is exact. For more operations,
+   * the product of the largest allowed tiles is an upper bound: those tiles
+   * are all >= 2, so the bounding product dominates both addition and
+   * multiplication, and subtraction/division cannot increase it. Passing
+   * this necessary bound does not guarantee success on a random draw.
+   */
+  function allowedLargeCounts(rules) {
+    const r = Object.assign({}, DEFAULT_RULES, rules);
+    const cap = Math.min(LARGE.length, r.count, r.maxLargeNumbers);
+    if (!Number.isInteger(cap) || cap < 0 || !Number.isInteger(r.count) || r.count < 4 || r.count > 6 ||
+        !Number.isInteger(r.maxOperations) || r.maxOperations < 1 || r.maxOperations > 5 ||
+        !Number.isFinite(r.targetMin) || !Number.isFinite(r.targetMax) || r.targetMin > r.targetMax) return [];
+    const choices = [];
+    for (let k = 0; k <= cap; k++) {
+      if (r.maxOperations === 1) {
+        if (oneOperationFeasible(k, r)) choices.push(k);
+        continue;
+      }
+      // Slice(-0) would select the entire pool; explicitly handle zero quotas.
+      const large = k ? LARGE.slice(-k) : [];
+      const small = k < r.count ? SMALL.slice(-(r.count - k)) : [];
+      const upperBound = large.concat(small).sort((a,b) => b-a)
+        .slice(0, r.maxOperations + 1).reduce((p,n) => p*n, 1);
+      if (upperBound >= r.targetMin) choices.push(k);
+    }
+    return choices;
+  }
+
+  function targetFailure() {
+    const error = new Error("Δεν βρέθηκε στόχος που να βγαίνει με αυτούς τους αριθμούς.");
+    error.messageEl = error.message;
+    error.messageEn = "No reachable target was found for these numbers.";
+    return error;
+  }
+
   /** Draw numbers and a reachable target in one go. */
   function createRound(largeCount, rules, rng) {
     const r = Object.assign({}, DEFAULT_RULES, rules);
     const source = rng || random.system;
+    if (!allowedLargeCounts(r).includes(largeCount)) throw targetFailure();
     for (let attempt = 0; attempt < 20; attempt += 1) {
       const numbers = drawNumbers(largeCount, source, r.count);
       const analysis = analyze(numbers, Math.max(2000, r.targetMax * 2), r.maxOperations);
@@ -192,10 +255,7 @@
         return { numbers, target, solution: solve(numbers, target, analysis) };
       }
     }
-    const error = new Error("Δεν βρέθηκε στόχος που να βγαίνει με αυτούς τους αριθμούς.");
-    error.messageEl = error.message;
-    error.messageEn = "No reachable target was found for these numbers.";
-    throw error;
+    throw targetFailure();
   }
 
   function stepText(step) {
@@ -436,6 +496,7 @@
     analyze,
     solve,
     chooseTarget,
+    allowedLargeCounts,
     createRound,
     stepText,
     checkCalculation,

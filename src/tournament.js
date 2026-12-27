@@ -4,14 +4,16 @@
  * state easy to save in localStorage and to test.
  */
 (function (root, factory) {
-  const api = factory();
-  if (typeof module === "object" && module.exports) {
+  const isNode = typeof module === "object" && module.exports;
+  const random = isNode ? require("./random.js") : root.LNG.random;
+  const api = factory(random);
+  if (isNode) {
     module.exports = api;
   } else {
     root.LNG = root.LNG || {};
     root.LNG.tournament = api;
   }
-})(typeof self !== "undefined" ? self : this, function () {
+})(typeof self !== "undefined" ? self : this, function (random) {
   "use strict";
 
   const LETTERS = "letters";
@@ -52,8 +54,10 @@
    * @param {string} formatId match format
    * @param {number[]} [headStart] starting points per team ("αβάντζ"), used
    *   when a younger grade has to play an older one
+   * @param {Function} [rng] explicit random draw of first chooser; when omitted,
+   *   retain the historical deterministic order for fixtures and callers.
    */
-  function createMatch(teamNames, formatId, headStart) {
+  function createMatch(teamNames, formatId, headStart, rng) {
     const format = formatById(formatId);
     const start = [0, 1].map((i) => Math.max(0, Math.round(Number((headStart || [])[i]) || 0)));
     return {
@@ -63,6 +67,7 @@
       headStart: start,
       scores: start.slice(),
       history: [],
+      firstChooser: rng ? random.integer(rng, 0, 1) : 0,
     };
   }
 
@@ -85,7 +90,8 @@
 
   /** The team that picks letters / large numbers this round (alternates). */
   function chooserOf(match, recorded = false) {
-    return (match.history.length - Number(recorded)) % 2;
+    const roundIndex = Math.max(0, match.history.length - Number(recorded));
+    return ((match.firstChooser === 1 ? 1 : 0) + roundIndex) % 2;
   }
 
   function recordRound(match, entry) {
@@ -132,9 +138,10 @@
   }
 
   /**
-   * Single-elimination bracket. Teams are paired in the order given; when the
-   * number of teams is not a power of two, the first teams get byes, spread
-   * so that a team with a bye meets a first-round winner when possible.
+   * Single-elimination bracket. With an explicit RNG, draw a uniform permutation
+   * of team IDs once (names/head starts keep their stable IDs); otherwise keep
+   * the presenter-specified order. Spread byes so that a bye recipient meets a
+   * first-round winner when possible.
    */
   function createBracket(teamNames, options) {
     const kept = teamNames
@@ -151,7 +158,8 @@
     const headStarts = kept.map((t) => Math.max(0, Math.round(Number((opts.headStarts || [])[t.i]) || 0)));
     const size = nextPowerOfTwo(names.length);
     const byes = size - names.length;
-    const indexes = names.map((_, i) => i);
+    const entryOrder = names.map((_, i) => i);
+    const indexes = opts.rng ? random.shuffle(opts.rng, entryOrder) : entryOrder;
     const byeTeams = indexes.slice(0, byes);
     const playing = indexes.slice(byes);
     const firstRound = [];

@@ -98,7 +98,7 @@ test("the offline reveal scores answers and filters suggestions on new and resto
 });
 
 function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.stringify(initial) },
-    dictionaryUpdate = {}, drawFailure = false, autoConfirm = true } = {}) {
+    dictionaryUpdate = {}, drawFailure = false, drawRng, autoConfirm = true } = {}) {
   const handlers = {};
   const frames = [];
   let bracketFitCount = 0;
@@ -160,6 +160,7 @@ function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.
     // Simulate a later release's bundled dictionary immediately before app initialization.
     if (script === scripts.at(-1)) {
       for (const [key, words] of Object.entries(dictionaryUpdate)) globals.LNG[key] += "\n" + words;
+      if (drawRng) globals.LNG.random = { ...globals.LNG.random, system: drawRng };
       if (drawFailure) globals.LNG.numbers = { ...globals.LNG.numbers, createRound() {
         throw Object.assign(new Error("Αδύνατος στόχος"), { messageEn: "No reachable target" });
       } };
@@ -1620,4 +1621,77 @@ test("an export outside import limits is still downloaded without truncation and
   assert.equal(JSON.parse(await game.downloads[0].text()).state.settings.title,snapshot.settings.title);
   assert.match(game.app.innerHTML,/does not meet the safe import limits/);
   assert.equal(storage.value,JSON.stringify(snapshot));
+});
+
+test("the browser draws a first chooser once and preserves its order and scores on reload", () => {
+  const snapshot = { view:"setup-match", settings:{language:"en",sound:false} };
+  const game = setupBrowser(snapshot, { drawRng: () => 0.99999 });
+  game.submit("match-form", { team:["One","Two"],headStart:[0,5],format:"standard" });
+  let state = game.state();
+  assert.equal(state.match.firstChooser,1);
+  assert.match(game.app.innerHTML,/Choosing:.*Two/);
+  const reopened = setupBrowser(state,{drawRng:()=>0});
+  assert.match(reopened.app.innerHTML,/Choosing:.*Two/);
+  reopened.click("vowel");
+  assert.equal(reopened.state().match.firstChooser,1);
+  assert.deepEqual(reopened.state().match.scores,[0,5]);
+});
+
+test("browser brackets default to a fair draw, retain stable team head starts and permit agreed seeded order", () => {
+  const initial = { view:"setup-tournament", settings:{language:"en",sound:false} };
+  const values = { team:["A","B","C","D","E","F"],headStart:[0,1,2,3,4,5],matchFormat:"standard",finalFormat:"final" };
+  const fixed = setupBrowser(initial,{drawRng:()=>0});
+  fixed.submit("tournament-form",{...values,bracketDraw:"fixed"});
+  assert.deepEqual(fixed.state().bracket.rounds[0].map(m=>m.slots),[[0,"BYE"],[2,3],[1,"BYE"],[4,5]]);
+  const shuffled = setupBrowser(initial,{drawRng:()=>0});
+  assert.match(shuffled.app.innerHTML,/option value="random" selected/);
+  shuffled.submit("tournament-form",values);
+  const snapshot = shuffled.state();
+  assert.notDeepEqual(snapshot.bracket.rounds,fixed.state().bracket.rounds);
+  assert.deepEqual(snapshot.bracket.headStarts,[0,1,2,3,4,5]);
+  const reopened = setupBrowser(snapshot,{drawRng:()=>0.99999});
+  reopened.click("go-home");
+  assert.deepEqual(reopened.state().bracket,snapshot.bracket);
+});
+
+test("Gamma preset limits large choices and keeps the selected round's cap after changing settings", () => {
+  const initial = {view:"match",settings:{language:"en",sound:false},match:tournament.createMatch(["A","B"],"free"),round:{type:"numbers",phase:"choose",numbers:[],target:null,answers:["",""]}};
+  const game = setupBrowser(initial);
+  game.click("open-settings");
+  game.click("preset",{preset:"g"});
+  assert.match(game.app.innerHTML,/name="maxLargeNumbers" value="2"/);
+  game.submit("settings-form",settingsForm(game.state().settings,{numberCount:5,maxLargeNumbers:2,targetMin:11,targetMax:100,maxOperations:2}));
+  assert.match(game.app.innerHTML,/data-action="large" data-count="2"/);
+  assert.doesNotMatch(game.app.innerHTML,/data-action="large" data-count="[34]"/);
+  game.click("large",{count:"4"});
+  assert.equal(game.state().round.phase,"choose");
+  game.click("large",{count:"2"});
+  game.flushCallbacks();
+  assert.equal(game.state().round.phase,"ready");
+  assert.equal(game.state().round.settings.maxLargeNumbers,2);
+  game.click("open-settings");
+  game.submit("settings-form",settingsForm(game.state().settings,{maxLargeNumbers:4}));
+  assert.equal(game.state().settings.maxLargeNumbers,4);
+  assert.equal(game.state().round.settings.maxLargeNumbers,2);
+});
+
+test("settings reject a target range with no feasible large count; legacy unplayable selection is recoverable", () => {
+  const impossible = {language:"en",sound:false,numberCount:4,maxLargeNumbers:0,targetMin:998,targetMax:999,maxOperations:1};
+  const game = setupBrowser({view:"home",settings:{language:"en"}});
+  game.click("open-settings");
+  game.submit("settings-form",settingsForm(game.state().settings,impossible));
+  assert.match(game.settingsStatus.textContent,/No large-number choice/);
+  const old = setupBrowser({view:"match",settings:impossible,match:tournament.createMatch(["A","B"],"free"),round:{type:"numbers",phase:"choose",numbers:[],target:null,answers:["",""]}});
+  assert.doesNotMatch(old.app.innerHTML,/data-action="large"/);
+  assert.match(old.app.innerHTML,/These settings cannot produce a target/);
+});
+
+test("restoring a partial English draw preserves the old bag and new empty draws select calibrated version 2", () => {
+  for (const [tiles, expected] of [[["S"],1],[[],2]]) {
+    const game = setupBrowser({view:"match",settings:{language:"en",sound:false},match:tournament.createMatch(["A","B"],"short"),
+      round:{type:"letters",phase:"pick",settings:{language:"en"},tiles,answers:["",""],results:null,overrides:[null,null],recorded:false}});
+    game.click("vowel");
+    assert.equal(game.state().round.englishBagVersion,expected);
+    assert.deepEqual(game.state().round.tiles.slice(0,tiles.length),tiles);
+  }
 });

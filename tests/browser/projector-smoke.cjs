@@ -612,6 +612,39 @@ async function checkDataBackups() {
   console.log("PASS local file import/export, exact prior-save backup and scoped deletion");
 }
 
+async function checkFairDrawAndCaps() {
+  await seed({ view:"setup-match", settings:{language:"en",sound:false} });
+  await evaluate(`(()=>{window.LNG.random={...window.LNG.random,system:()=>0.999999};
+    document.querySelector("#match-form").requestSubmit();return true;})()`);
+  const match = (await read()).match;
+  assert.equal(match.firstChooser,1);
+  await reload();
+  assert.equal((await read()).match.firstChooser,1);
+
+  await seed({view:"setup-tournament",settings:{language:"en",sound:false}});
+  await evaluate(`(()=>{window.LNG.random={...window.LNG.random,system:()=>0};
+    document.querySelector("#tournament-form").requestSubmit();return true;})()`);
+  const bracket = (await read()).bracket;
+  assert.deepEqual(bracket.rounds[0].map(m=>m.slots),[[1,2],[3,0]]);
+  await reload();
+  assert.deepEqual((await read()).bracket,bracket);
+
+  await seed({view:"match",settings:{language:"en",sound:false},
+    match:T.createMatch(["A","B"],"free"),round:{type:"numbers",phase:"choose",numbers:[],target:null,answers:["",""]}});
+  await click('[data-action="open-settings"]');
+  await click('[data-action="preset"][data-preset="g"]');
+  assert.equal(await evaluate('document.querySelector("#maxLargeNumbers").value'),"2");
+  await evaluate('document.querySelector("#settings-form").requestSubmit()');
+  assert.equal(await evaluate(`!!document.querySelector('[data-action="large"][data-count="4"]')`),false);
+  await click('[data-action="large"][data-count="2"]');
+  await until(async()=> (await read()).round.phase==="ready","Gamma number draw");
+  assert.equal((await read()).round.settings.maxLargeNumbers,2);
+  assert.equal((await read()).round.numbers.filter(n=>n>=25).length,2);
+  await reload();
+  assert.equal((await read()).round.settings.maxLargeNumbers,2);
+  console.log("PASS randomized chooser/bracket persisted, real grade 3 preset cap");
+}
+
 async function main() {
   await openOfflineGame();
   await checkLazyDictionaries();
@@ -628,6 +661,7 @@ async function main() {
   await checkOperatorSafety(match, numbers);
   await checkRecovery(match, numbers);
   await checkRestoredTimer(match, numbers);
+  await checkFairDrawAndCaps();
   await checkDataBackups();
   assert.deepEqual(exceptions, []);
   assert.deepEqual(requests.filter((u) => /^https?:/.test(u)), []);

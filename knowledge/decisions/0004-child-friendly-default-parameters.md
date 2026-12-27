@@ -36,6 +36,7 @@ half of the draws, against about 61–63 % for 100–500.
 | Letters per round | 9 | 6–10 |
 | Minimum vowels / consonants | 4 / 4 | 1–6 / 1–7 |
 | Numbers per round | 6 | 4–6 |
+| Maximum large numbers | 4 (2 for Γ΄) | 0–4 |
 | Thinking time, letters | 60 s | 10–180 s |
 | Thinking time, numbers | 90 s | 10–180 s |
 | Target range | 101–500 | Lower bound 10–999, upper bound 20–999, lower bound strictly below upper bound |
@@ -52,7 +53,9 @@ Presets in the settings dialog (from the research report's parameter table):
 | Τελικός | 9 | 4 / 4 | 6 | 60 s / 90 s | 101–500 | 4 |
 | Δοκιμαστικός γύρος | 9 | 4 / 4 | 6 | 45 s / 60 s | 101–300 | 2 |
 
-The Γ΄ preset is an inference, not measured: it follows documented child
+The Γ΄ preset limits large-number choices to two; the rationale and quantitative
+probe are in [Decision 0013](0013-fair-draw-and-target-feasibility.md). The
+initial Γ΄ preset was an inference, not measured: it follows documented child
 variants (7 letters, 5 numbers, targets 11–100 in "Countdown Junior"; NRICH
 levels with fewer cards for ages 7–14) and the Γ΄ curriculum (multiplication
 table, division by one digit). See the format-rules notes of the research.

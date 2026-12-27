@@ -20,7 +20,10 @@ x-project-knowledge:
 ## Required behaviour
 
 1. Match formats: short (letters, numbers), standard (letters, letters,
-   numbers), final (standard twice), and free play where the presenter picks every round and nobody wins.
+   numbers), final (standard twice), and free play where the presenter picks every round and nobody wins. The app
+   draws the first choosing team once for a new match; choices alternate
+   and the saved field survives undo and reload (legacy slot 0). See
+   [Decision 0013](../decisions/0013-fair-draw-and-target-feasibility.md).
 2. A match tied after its regular rounds continues with numbers rounds. The
    uniquely closest valid answer earns one point and wins. Equal distances or
    two invalid or missing answers lead to another round. The relay in
@@ -36,10 +39,11 @@ x-project-knowledge:
 4. Each team may get a head start ("αβάντζ", starting points) for a match or
    for all its bracket matches; it is shown next to the team name and is not
    removed by undo.
-5. Knockout bracket for 2–16 teams. Byes go to the first teams and are spread
+5. Knockout bracket for 2–16 teams. Byes are spread
    so that a team with a bye meets a first-round winner when possible.
-   Remaining teams are paired in entry order, so organisers who want a draw
-   enter the teams in the drawn order. The last round uses the selected
+   The default is now a random permutation of stable team IDs; the entered-order
+   option preserves prearranged pairings. The first teams in the selected
+   ordering receive any byes. The last round uses the selected
    final format. The operator can give an already played match to its other
    team. After a confirmation that names both teams, the app clears every later
    result that depended on the old winner, including a dependent active match.

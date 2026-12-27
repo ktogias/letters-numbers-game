@@ -36,7 +36,9 @@ x-project-knowledge:
    consonants unreachable (defaults: 4 and 4).
 3. Letters come from two finite language-specific bags (vowels, consonants) drawn without
    replacement within a round, including after reload. The code defines each
-   letter's tile multiplicity.
+   letter's tile multiplicity. English version 2 is calibrated to ordinary
+   dictionary word types; started legacy English rounds keep version 1. See
+   [Decision 0013](../decisions/0013-fair-draw-and-target-feasibility.md).
 4. After the thinking time each team's word is checked:
    - only letters in the round’s selected alphabet; for Greek, accents and
      diaeresis are not needed and final sigma equals sigma; both languages

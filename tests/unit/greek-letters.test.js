@@ -309,3 +309,24 @@ test("iota subscript is not silently dropped as if it were an accent", () => {
   assert.equal(greek.isGreekWord(greek.normalize("τῷ")), false);
   assert.equal(greek.normalize("άϊΐ"), "ΑΙΙ");
 });
+
+test("English calibrated and legacy finite bags retain all letters and consume saved tiles", () => {
+  const count = tiles => Object.values(tiles).reduce((a,b) => a+b,0);
+  for (const [version, vowels, consonants] of [
+    [1,letters.LEGACY_EN_VOWEL_TILES,letters.LEGACY_EN_CONSONANT_TILES],
+    [2,letters.EN_VOWEL_TILES,letters.EN_CONSONANT_TILES],
+  ]) {
+    assert.equal(count(vowels),42);
+    assert.equal(count(consonants),56);
+    const picked = ["A","S","S"];
+    const source = letters.createLetterSource({language:"en",englishBagVersion:version,picked,rng:random.seeded(1927)});
+    const drawnVowels = picked.filter(v=>Object.hasOwn(vowels,v));
+    const drawnConsonants = picked.filter(c=>Object.hasOwn(consonants,c));
+    for(let i=drawnVowels.length;i<count(vowels);i++) drawnVowels.push(source.drawVowel());
+    for(let i=drawnConsonants.length;i<count(consonants);i++) drawnConsonants.push(source.drawConsonant());
+    for(const [bag,draw] of [[vowels,drawnVowels],[consonants,drawnConsonants]]) {
+      for(const [letter,n] of Object.entries(bag)) assert.equal(draw.filter(x=>x===letter).length,n,letter);
+    }
+  }
+  assert.notDeepEqual(letters.EN_CONSONANT_TILES, letters.LEGACY_EN_CONSONANT_TILES);
+});

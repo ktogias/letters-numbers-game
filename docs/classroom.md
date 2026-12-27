@@ -29,6 +29,11 @@ for responsible use, local data management and inclusive play.
   desk. Let other pupils play along on paper. Keep participation voluntary.
 - Prefer same-grade rounds with age-appropriate presets. For younger children,
   introduce the rules slowly and practise with fewer letters or numbers.
+  The grade 3 preset offers at most two large numbers to reduce easy points
+  without a calculation. The setting is adjustable after a rehearsal.
+- A new match draws its first chooser once; teams alternate thereafter.
+  Use the random bracket draw for neutral positions and byes or entered
+  order for prearranged pairings. The draw survives a reload.
 - Agree whether names are allowed, select Greek or English in Settings
   (Ρυθμίσεις), and press Save (Αποθήκευση) before drawing the first tiles.
   The judge resolves spelling and name ambiguities consistently; the

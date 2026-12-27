@@ -159,3 +159,42 @@ test("a decided match changes winner only through correction", () => {
 test("an unknown or inherited format name falls back to the standard format", () => {
   for (const id of ["unknown", "toString", "__proto__", undefined]) assert.equal(T.formatById(id), T.FORMATS.standard);
 });
+
+test("an injected fair first chooser persists through alternating play, reveal, reload and undo", () => {
+  for (const [seed, first] of [[() => 0, 0], [() => 0.999999, 1]]) {
+    let calls = 0;
+    let match = T.createMatch(["A", "B"], "final", [3, 5], () => { calls++; return seed(); });
+    assert.equal(calls, 1);
+    assert.equal(match.firstChooser, first);
+    const order = [];
+    for (const type of match.rounds) {
+      order.push(T.chooserOf(match));
+      match = T.recordRound(match, { type, points: [0, 0] });
+      assert.equal(T.chooserOf(match, true), order.at(-1));
+      match = JSON.parse(JSON.stringify(match));
+    }
+    assert.deepEqual(order, [first, 1-first, first, 1-first, first, 1-first]);
+    assert.deepEqual(match.scores, [3, 5]);
+    assert.equal(T.chooserOf(T.undoRound(match)), order.at(-1));
+  }
+  const old = T.createMatch(["A", "B"], "standard");
+  delete old.firstChooser;
+  assert.equal(T.chooserOf(old), 0);
+});
+
+test("injected bracket draw allocates byes without bias from signup order and retains team identities", () => {
+  const high = () => 0.999999;
+  const low = () => 0;
+  const names = ["A", "", "B", "C", "D", "E", "F"];
+  const headStarts = [0, 99, 1, 2, 3, 4, 5];
+  const ordered = T.createBracket(names, { headStarts, rng: high });
+  const drawn = T.createBracket(names, { headStarts, rng: low });
+  assert.deepEqual(ordered.teams, drawn.teams);
+  assert.deepEqual(drawn.headStarts, [0, 1, 2, 3, 4, 5]);
+  assert.deepEqual(ordered.rounds[0].map(m => m.slots), [[0,T.BYE],[2,3],[1,T.BYE],[4,5]]);
+  assert.notDeepEqual(drawn.rounds, ordered.rounds);
+  const seen = drawn.rounds[0].flatMap(m => m.slots).filter(n => n !== T.BYE);
+  assert.deepEqual(seen.slice().sort(), [0,1,2,3,4,5]);
+  for (const m of T.playableMatches(drawn)) assert.deepEqual(T.headStartFor(drawn, m.teams), m.teams);
+  assert.deepEqual(JSON.parse(JSON.stringify(drawn)), drawn);
+});
