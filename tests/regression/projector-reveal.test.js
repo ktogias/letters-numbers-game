@@ -2111,7 +2111,8 @@ test("save validation bounds unrecognised data without imposing arbitrary long-g
   const match=tournament.createMatch(["A","B"],"free");
   const rejected=[{...prior,unused:"extra field"},
     {...prior,unused:"x".repeat(1_000_000)},
-    {...prior,match:{...match,unused:"x".repeat(1_000_000)}}];
+    {...prior,match:{...match,unused:"x".repeat(1_000_000)}},
+    {...prior,match:{...match,["x".repeat(1_000_000)]:true}}];
   for(const snapshot of rejected) {
     const storage={value:JSON.stringify(prior)};
     const game=setupBrowser(prior,{storage,confirm:()=>true});

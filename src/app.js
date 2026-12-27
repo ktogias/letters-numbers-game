@@ -645,7 +645,8 @@
     if (typeof value === "number") return Number.isFinite(value);
     if (!isObject(value) && !Array.isArray(value)) return false;
     return Object.entries(value).every(([key, child]) =>
-      !["__proto__", "constructor", "prototype"].includes(key) && boundedJson(child, depth + 1, budget));
+      key.length <= MAX_SAVED_TEXT && !["__proto__", "constructor", "prototype"].includes(key) &&
+      boundedJson(child, depth + 1, budget));
   }
 
   function validImportedSettings(settings) {

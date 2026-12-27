@@ -60,7 +60,12 @@ proposed knowledge, not owner semantic acceptance or merge authority.
    saved state is preserved byte-for-byte for explicit recovery rather
    than silently reconstructing its match outcome. No released older save
    format is owed compatibility; preserve compatible, unambiguous fields
-   without guessing unknown outcomes.
+   without guessing unknown outcomes. Reject unsupported top-level game
+   and version-envelope fields, and bound individual keys and text values.
+   The existing 2 MiB import size and structural budget remain transport
+   limits, not an arbitrary limit on legitimate round history or learned
+   vocabulary. Explicit recovery preserves the original and validates the
+   sanitized replacement before saving.
 2. Record manual score corrections separately from head starts and recorded
    round points. Recalculate the score from those components. Undo and
    same-draw correction reverse only the recorded round and its verified
