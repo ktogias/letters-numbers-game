@@ -116,6 +116,7 @@
           if (va !== vb && va - vb !== vb) candidates.push(["-", va - vb]);
           if (vb !== 1 && va % vb === 0 && va / vb !== vb) candidates.push(["/", va / vb]);
           for (const [op, result] of candidates) {
+            if (!Number.isSafeInteger(result) || result <= 0) continue;
             const id = value.length;
             value.push(result);
             left.push(a);
@@ -292,6 +293,11 @@
       "The calculation is too long or complex. Enter fewer steps.");
   }
 
+  function unsafeInteger() {
+    return new CalcError("unsafe-integer", "Οι αριθμοί και τα αποτελέσματα πρέπει να είναι ασφαλείς θετικοί ακέραιοι.",
+      "Numbers and results must be safe positive integers.");
+  }
+
   function tokenize(text) {
     const tokens = [];
     let i = 0;
@@ -302,7 +308,9 @@
       } else if (/[0-9]/.test(ch)) {
         let j = i;
         while (j < text.length && /[0-9]/.test(text[j])) j += 1;
-        tokens.push({ type: "num", value: Number(text.slice(i, j)) });
+        const value = Number(text.slice(i, j));
+        if (!Number.isSafeInteger(value) || value <= 0) throw unsafeInteger();
+        tokens.push({ type: "num", value });
         i = j;
       } else if (OPERATOR_ALIASES.has(ch)) {
         tokens.push({ type: "op", value: OPERATOR_ALIASES.get(ch) });
@@ -383,6 +391,7 @@
     if (result <= 0) {
       throw new CalcError("non-positive", `Το ${a} ${SYMBOLS[op]} ${b} δεν δίνει θετικό αριθμό.`, `${a} ${SYMBOLS[op]} ${b} does not give a positive number.`);
     }
+    if (!Number.isSafeInteger(result)) throw unsafeInteger();
     return result;
   }
 
@@ -422,6 +431,7 @@
       if (input.length > MAX_CALC_LENGTH) throw tooComplex();
       const source = input.trim();
       if (!source) throw new CalcError("empty", "Δεν δόθηκε πράξη.", "No calculation was entered.");
+      if (!Array.isArray(numbers) || numbers.some((n) => !Number.isSafeInteger(n) || n <= 0)) throw unsafeInteger();
       const pool = numbers.slice();
       const steps = [];
       let value;

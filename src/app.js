@@ -170,7 +170,7 @@
   }
 
   function validBracket(bracket) {
-    if (!isObject(bracket) || !Array.isArray(bracket.teams) || !bracket.teams.every(string) ||
+    if (!isObject(bracket) || !Array.isArray(bracket.teams) || !bracket.teams.every((v) => string(v) && v.length <= 256) ||
         bracket.teams.length < 2 || bracket.teams.length > T.MAX_TEAMS ||
         !Array.isArray(bracket.rounds) || !bracket.rounds.length) return false;
     const size = 2 ** Math.ceil(Math.log2(bracket.teams.length));
@@ -200,28 +200,46 @@
     return seeded.length === bracket.teams.length && new Set(seeded).size === bracket.teams.length &&
       ["matchFormat", "finalFormat"].every((key) => Object.hasOwn(T.FORMATS, bracket[key]) && bracket[key] !== "free") &&
       (bracket.headStarts == null || (Array.isArray(bracket.headStarts) && bracket.headStarts.length === bracket.teams.length &&
-        bracket.headStarts.every((x) => Number.isSafeInteger(x) && x >= 0)));
+        bracket.headStarts.every((x) => Number.isSafeInteger(x) && x >= 0 && x <= 50)));
   }
 
-  /** An unfinished draw must still need letters; a later phase needs a full draw. */
-  function drawMatchesPhase(round, savedSettings) {
-    if (round.phase === "choose" || round.phase === "working") return true;
-    const isLetters = round.type === T.LETTERS;
-    const drawn = isLetters ? round.tiles : round.numbers;
-    if (!Array.isArray(drawn)) return false;
-    if (round.phase === "pick") {
-      return drawn.length < normaliseSettings(round.settings, normaliseSettings(savedSettings)).letterCount;
+  function roundType(type) { return [T.LETTERS, T.NUMBERS].includes(type); }
+  function safePoints(value) { return Number.isSafeInteger(value) && value >= 0; }
+  function samePair(a, b) { return pair(a, safePoints) && a.every((v, i) => v === b[i]); }
+
+  /** The count of a completed pre-freeze draw is its physical length, not a guess. */
+  function savedRoundSettings(round, savedSettings) {
+    const current = normaliseSettings(savedSettings);
+    if (!round || round.phase === "choose" || (round.phase === "pick" && !round.tiles.length)) return current;
+    const complete = !["pick", "working"].includes(round.phase);
+    const count = complete ? (round.type === T.LETTERS ? { letterCount: round.tiles.length } : { numberCount: round.numbers.length }) : {};
+    return normaliseSettings(round.settings, { ...current, language: "el", allowProperNames: false, classroomFilter: true, maxLargeNumbers: 4, ...count });
+  }
+
+  function validSavedMatch(match) {
+    if (!isObject(match) || !pair(match.teams, (v) => string(v) && v.length <= 256) || !Object.hasOwn(T.FORMATS, match.format) ||
+        !Array.isArray(match.rounds) || !Array.isArray(match.history) || !pair(match.scores, safePoints)) return false;
+    const planned = T.FORMATS[match.format].rounds;
+    if (match.rounds.length !== planned.length || !match.rounds.every((type, i) => type === planned[i])) return false;
+    const headStart = match.headStart ?? [0, 0];
+    const corrections = Object.hasOwn(match, "adjustments") ? match.adjustments : [0, 0];
+    if (!pair(headStart, (v) => safePoints(v) && v <= 50) || !pair(corrections, Number.isSafeInteger)) return false;
+    if (match.firstChooser != null && ![0, 1].includes(match.firstChooser)) return false;
+    for (let i = 0; i < match.history.length; i++) {
+      const entry = match.history[i];
+      if (!isObject(entry) || !roundType(entry.type) || !pair(entry.points, safePoints) ||
+          (match.format !== "free" && entry.type !== (planned[i] || T.NUMBERS))) return false;
+      const tiebreak = match.format !== "free" && i >= planned.length;
+      const possible = entry.type === T.LETTERS ? entry.points.every((p) => p <= 20)
+        : tiebreak ? entry.points.every((p) => p <= 1) && entry.points[0] + entry.points[1] <= 1
+        : entry.points.every((p) => [0, 5, 7, 10].includes(p));
+      if (!possible) return false;
     }
-    if (!isLetters && round.target == null) return false;
-    const key = isLetters ? "letterCount" : "numberCount";
-    const count = round.settings?.[key];
-    // Older saves may not hold the count.
-    return validNumberSetting(key, count) ? drawn.length === count : drawn.length >= NUMBER_SETTINGS_RANGES[key][0];
+    try { return samePair(match.scores, T.scoreLedger(match).scores); }
+    catch (_) { return false; }
   }
 
   function validLetterResult(result) {
-    // checkWord records the normalized spelling, not the raw input.
-    // Keep historical verdicts without accepting inconsistent displayed lengths.
     return result === null || (LETTER_STATUSES.includes(result.status) && string(result.word) &&
       Number.isSafeInteger(result.length) && result.length === result.word.length);
   }
@@ -238,12 +256,38 @@
         : [result.message, result.messageEl, result.messageEn].every(optionalSavedMessage)));
   }
 
-  function validSavedSolution(round) {
-    // Older snapshots can omit the solution; keep their recorded scores.
-    if (round.solution == null) return true;
-    const { steps } = round.solution;
+  /** Validate against the same finite bag and pick constraints as a live draw. */
+  function validLetterDraw(round, settings) {
+    if (!Array.isArray(round.tiles) || round.tiles.length > settings.letterCount ||
+        (round.phase === "pick" ? round.tiles.length === settings.letterCount : round.tiles.length !== settings.letterCount)) return false;
+    const oldEnglish = (round.englishBagVersion ?? (round.tiles.length ? 1 : 2)) === 1;
+    const vowels = settings.language !== "en" ? letters.DEFAULT_VOWEL_TILES
+      : oldEnglish ? letters.LEGACY_EN_VOWEL_TILES : letters.EN_VOWEL_TILES;
+    const consonants = settings.language !== "en" ? letters.DEFAULT_CONSONANT_TILES
+      : oldEnglish ? letters.LEGACY_EN_CONSONANT_TILES : letters.EN_CONSONANT_TILES;
+    const remaining = { ...vowels, ...consonants };
+    const seen = [];
+    for (const tile of round.tiles) {
+      if (!string(tile) || !Object.hasOwn(remaining, tile) || remaining[tile]-- <= 0) return false;
+      const kind = Object.hasOwn(vowels, tile) ? "vowel" : "consonant";
+      if (!letters.allowedKinds(seen, lettersRules(settings))[kind]) return false;
+      seen.push(tile);
+    }
+    return true;
+  }
+
+  function validSavedSolution(round, settings) {
+    // An older snapshot without a solution can still be checked for exact
+    // reachability under its frozen bound. A legacy single tile target is valid.
+    if (round.solution == null) {
+      if (round.numbers.includes(round.target)) return true;
+      return numbers.analyze(round.numbers, round.target, settings.maxOperations).has(round.target);
+    }
+    const { steps, value, distance, operations } = round.solution;
     const positive = (v) => Number.isSafeInteger(v) && v > 0;
-    if (!Array.isArray(steps) || steps.length >= round.numbers.length) return false;
+    if (!Array.isArray(steps) || steps.length >= round.numbers.length || steps.length > settings.maxOperations ||
+        (value != null && value !== round.target) || (distance != null && distance !== 0) ||
+        (operations != null && operations !== steps.length)) return false;
     const pool = round.numbers.slice();
     const take = (value) => {
       const index = pool.indexOf(value);
@@ -256,59 +300,123 @@
           !["+", "-", "*", "/"].includes(step.op) || !take(step.a) || !take(step.b)) return false;
       const expected = step.op === "+" ? step.a + step.b : step.op === "-" ? step.a - step.b
         : step.op === "*" ? step.a * step.b : step.a / step.b;
-      if (step.result !== expected) return false;
+      if (!Number.isSafeInteger(expected) || step.result !== expected) return false;
       pool.push(step.result);
     }
-    // A legacy zero-operation solution is valid only when a tile is the target.
     return steps.length ? steps.at(-1).result === round.target : pool.includes(round.target);
   }
 
+  function validNumberDraw(round, settings) {
+    if (!Array.isArray(round.numbers)) return false;
+    if (["choose", "working"].includes(round.phase)) return round.numbers.length === 0 && round.target === null && round.solution == null;
+    if (round.numbers.length !== settings.numberCount ||
+        !Number.isSafeInteger(round.target) || round.target < settings.targetMin || round.target > settings.targetMax) return false;
+    const pool = numbers.SMALL.concat(numbers.LARGE);
+    let large = 0;
+    for (const n of round.numbers) {
+      const index = pool.indexOf(n);
+      if (index < 0) return false;
+      pool.splice(index, 1);
+      if (numbers.LARGE.includes(n)) large += 1;
+    }
+    return large <= settings.maxLargeNumbers && (round.large == null || round.large === large) &&
+      validSavedSolution(round, settings);
+  }
+
+  function validReveal(round, match, settings) {
+    const latest = match.history.at(-1);
+    if (!latest || latest.type !== round.type || !samePair(round.points, latest.points) ||
+        !pair(round.results, round.type === T.LETTERS ? validLetterResult : validNumberResult)) return false;
+    let actual;
+    if (round.type === T.LETTERS) {
+      const overrides = round.overrides || [null, null];
+      for (let i = 0; i < 2; i++) {
+        const result = round.results[i];
+        // Recompute physical/normalisation checks, without forcing a history
+        // change based on today's dictionary or teacher choices.
+        const ordinary = letters.checkWord(round.answers[i], round.tiles, null,
+          { language: settings.language, classroomFilter: settings.classroomFilter });
+        if (!result ? ordinary.status !== "empty" : result.word !== ordinary.word ||
+            (ordinary.status !== "valid" ? result.status !== ordinary.status :
+              !["valid", "dictionary", "proper-name"].includes(result.status))) return false;
+        if (overrides[i] != null && !canOverride(result, overrides[i], settings.allowProperNames)) return false;
+        if (["dictionary", "proper-name", "classroom-review"].includes(result?.status) &&
+            !canOverride(result, overrides[i], settings.allowProperNames)) return false;
+      }
+      const effective = round.results.map((result, i) => effectiveLetterResult(result, overrides[i]));
+      actual = letters.awardLetters(effective, lettersRules(settings));
+      if (latest.detail != null && (latest.detail.tiles !== round.tiles.join("") ||
+          !pair(latest.detail.words, string) || latest.detail.words.some((word, i) => word !== (effective[i]?.word || "")))) return false;
+    } else {
+      const verified = round.answers.map((answer) => answer.trim() ? numbers.checkCalculation(answer, round.numbers) : null);
+      if (verified.some((result, i) => {
+        const stored = round.results[i];
+        return result === null ? stored !== null : !stored || result.ok !== stored.ok || (result.ok && result.value !== stored.value);
+      })) return false;
+      const tiebreak = match.format !== "free" && match.history.length > match.rounds.length;
+      actual = numbers.awardNumbers(verified, round.target, tiebreak ? { scoring: "tiebreak" } : numbersRules(settings));
+      if (latest.detail != null && (!Array.isArray(latest.detail.numbers) ||
+          latest.detail.numbers.length !== round.numbers.length ||
+          latest.detail.numbers.some((n, i) => n !== round.numbers[i]) || latest.detail.target !== round.target ||
+          !pair(latest.detail.values, (v) => v === null || Number.isSafeInteger(v)) ||
+          latest.detail.values.some((v, i) => v !== (verified[i]?.ok ? verified[i].value : null)))) return false;
+    }
+    return samePair(round.points, actual);
+  }
+
+  // This is the single semantic validator used by on-disk restore and import.
+  // It verifies consistency, not authenticity: an offline operator owns data.
   function validSavedGame(saved) {
+    if (!isObject(saved) || !boundedJson(saved, 0, {nodes: Infinity}) || !validImportedSettings(saved.settings)) return false;
     const { match, bracket, round, matchRef } = saved;
-    const listOf = (list, valid) => list == null || (Array.isArray(list) && list.every(valid));
-    if (!listOf(saved.setupTeams, string) || !listOf(saved.setupHeadStarts, Number.isFinite)) return false;
-    if (match != null && (!isObject(match) || !pair(match.teams, string) ||
-        !Object.hasOwn(T.FORMATS, match.format) || !pair(match.scores, Number.isFinite) ||
-        !Array.isArray(match.rounds) || !Array.isArray(match.history) ||
-        match.history.some((entry) => !isObject(entry) || !pair(entry.points, Number.isFinite)))) return false;
-    if (match?.firstChooser != null && ![0, 1].includes(match.firstChooser)) return false;
+    for (const key of ["acceptedWords","acceptedWordsEn","acceptedNamesEl","acceptedNamesEn"]) {
+      if (Object.hasOwn(saved,key) && (!Array.isArray(saved[key]) || !saved[key].every((word) => string(word) && word.length <= 64))) return false;
+    }
+    const listOf = (list, valid) => list == null || (Array.isArray(list) && list.length <= T.MAX_TEAMS && list.every(valid));
+    if (saved.view != null && !["home", "setup-tournament", "setup-match", "bracket", "match", "result"].includes(saved.view)) return false;
+    if (!listOf(saved.setupTeams, (value) => string(value) && value.length <= 256) ||
+        !listOf(saved.setupHeadStarts, (value) => safePoints(value) && value <= 50)) return false;
+    if (match != null && !validSavedMatch(match)) return false;
     if (bracket != null && !validBracket(bracket)) return false;
-    if (match?.headStart != null && !pair(match.headStart, (x) => Number.isSafeInteger(x) && x >= 0)) return false;
+    if (saved.view === "bracket" && !bracket) return false;
+    if (["match", "result"].includes(saved.view) && !match) return false;
     if (matchRef != null) {
       if (!match || !isObject(matchRef) || !pair(matchRef.teams, Number.isInteger) ||
           !Number.isInteger(matchRef.round) || !Number.isInteger(matchRef.match) ||
           matchRef.round < 0 || matchRef.match < 0) return false;
       const slot = bracket?.rounds[matchRef.round]?.[matchRef.match];
-      if (!slot || slot.winner !== null ||
-          !matchRef.teams.every((team, i) => team === slot.slots[i] && match.teams[i] === bracket.teams[team])) return false;
+      if (!slot || slot.winner !== null || !slot.slots.every(Number.isInteger) ||
+          !matchRef.teams.every((team, i) => team === slot.slots[i] && match.teams[i] === bracket.teams[team]) ||
+          match.format !== T.formatForRound(bracket, matchRef.round) ||
+          !samePair(match.headStart ?? [0, 0], T.headStartFor(bracket, slot.slots))) return false;
     }
-    if (round == null) return true;
-    if (!match || !isObject(round) || !pair(round.answers, string) ||
-        !["pick", "choose", "working", "ready", "running", "answers", "reveal"].includes(round.phase) ||
+    if (round == null) return saved.view !== "result" && (!match || match.format === "free");
+    if (!match || !isObject(round) || !roundType(round.type) || !pair(round.answers, (v) => string(v) && v.length <= 4096) ||
+        ![T.LETTERS, T.NUMBERS].includes(round.type) ||
         (round.results != null && !pair(round.results, (v) => v === null || isObject(v))) ||
         (Object.hasOwn(round, "recorded") && (typeof round.recorded !== "boolean" ||
-          round.recorded !== (round.phase === "reveal"))) ||
-        (round.phase === "reveal" && !pair(round.points, Number.isFinite))) return false;
-    // Before the answer stage, a round cannot yet have checked results or
-    // applied rulings. Reject a contradictory saved game before it can
-    // propagate stale verdicts into the answer-stage renderer.
+          round.recorded !== (round.phase === "reveal"))) || ![round.error, round.errorEn].every(optionalSavedMessage) ||
+        (round.englishBagVersion != null && ![1, 2].includes(round.englishBagVersion))) return false;
+    const isLetters = round.type === T.LETTERS;
+    if (!(isLetters ? ["pick", "ready", "running", "answers", "reveal"] : ["choose", "working", "ready", "running", "answers", "reveal"]).includes(round.phase)) return false;
+    if (!Array.isArray(isLetters ? round.tiles : round.numbers)) return false;
+    if (saved.view === "result" && (round.phase !== "reveal" || T.winnerOf(match) === null)) return false;
+    if (match.format !== "free" && round.type !== (match.rounds[match.history.length - Number(round.phase === "reveal")] || T.NUMBERS)) return false;
+    if (round.phase !== "reveal" && round.points != null) return false;
     if (!["answers", "reveal"].includes(round.phase) &&
-        (round.results != null || (Array.isArray(round.overrides) && round.overrides.some((v) => v !== null)))) return false;
-    if (![round.error, round.errorEn].every(optionalSavedMessage)) return false;
-    if (!drawMatchesPhase(round, saved.settings)) return false;
-    if (round.englishBagVersion != null && ![1, 2].includes(round.englishBagVersion)) return false;
-    if (round.type === T.LETTERS) return ["pick", "ready", "running", "answers", "reveal"].includes(round.phase) &&
-      (round.phase !== "reveal" || round.results == null || round.results.every(validLetterResult)) &&
-      Array.isArray(round.tiles) && round.tiles.length <= 10 && round.tiles.every((tile) =>
-      string(tile) && (round.settings?.language === "en" ? /^[A-Z]$/ : /^[Α-Ω]$/).test(tile)) && (round.overrides == null || pair(round.overrides, (v) =>
-        v === null || ["accept", "accept-once", "accept-ordinary", "accept-classroom", "reject", "reject-forget"].includes(v)));
-    const positive = (v) => Number.isSafeInteger(v) && v > 0;
-    return round.type === T.NUMBERS && round.overrides == null &&
-      ["choose", "working", "ready", "running", "answers", "reveal"].includes(round.phase) &&
-      Array.isArray(round.numbers) && round.numbers.length <= 6 && round.numbers.every(positive) &&
-      (round.target === null || positive(round.target)) &&
-      (round.phase !== "reveal" || (round.results == null || round.results.every(validNumberResult))) &&
-      validSavedSolution(round);
+        (round.answers.some(Boolean) || round.results != null || (Array.isArray(round.overrides) && round.overrides.some((v) => v !== null)))) return false;
+    // Unstarted draws have not frozen rules; all saved active rules must be valid.
+    if (round.phase !== "choose" && !(round.phase === "pick" && round.tiles.length === 0) &&
+        !validImportedSettings(round.settings)) return false;
+    const settings = savedRoundSettings(round, saved.settings);
+    const deadline = round.endsAt;
+    const seconds = isLetters ? settings.secondsLetters : settings.secondsNumbers;
+    if (round.phase === "running" ? !Number.isSafeInteger(deadline) || deadline <= 0 || deadline > Date.now() + seconds * 1000 + 1000 : deadline != null) return false;
+    if (isLetters ? !(round.overrides == null || pair(round.overrides, (v) =>
+        v === null || ["accept", "accept-once", "accept-ordinary", "accept-classroom", "reject", "reject-forget"].includes(v))) ||
+        !validLetterDraw(round, settings) : round.overrides != null || !validNumberDraw(round, settings)) return false;
+    if (round.phase === "reveal" && !validReveal(round, match, settings)) return false;
+    return true;
   }
 
   function loadState() {
@@ -346,25 +454,19 @@
       }
       s.modal = null;
       const round = s.round;
-      // Older saves may lack the count. Take it from the finished draw, not from the current settings.
-      const drawnCount = !round || ["pick", "choose", "working"].includes(round.phase) ? {}
-        : round.type === T.LETTERS ? { letterCount: round.tiles.length } : { numberCount: round.numbers.length };
-      if (round?.settings != null) round.settings = normaliseSettings(round.settings, { ...s.settings, language: "el", allowProperNames: false, classroomFilter: true, maxLargeNumbers: 4, ...drawnCount });
-      if (round?.type === T.LETTERS) {
-        round.overrides ||= [null, null];
-        // A partial draw made under the old English distribution keeps that bag.
-        round.englishBagVersion ??= round.tiles.length ? 1 : 2;
-      }
-      if (round?.phase === "running" && !Number.isFinite(round.endsAt)) round.phase = "ready";
-      if (round?.phase === "working") round.phase = "choose";
-      // A round with no draw has not frozen settings. Old snapshots may
-      // nevertheless carry an obsolete per-round selector or cap.
-      if (round?.phase === "choose" || (round?.phase === "pick" && !round.tiles.length)) {
-        delete round.settings;
-        if (round.type === T.LETTERS) round.englishBagVersion = 2;
-      }
-      if (round && !round.settings && (round.tiles?.length || round.numbers?.length)) {
-        round.settings = normaliseSettings({}, { ...s.settings, language: "el", allowProperNames: false, classroomFilter: true, maxLargeNumbers: 4, ...drawnCount });
+      if (s.match && s.match.adjustments == null) s.match.adjustments = [0, 0];
+      if (round) {
+        const frozen = savedRoundSettings(round, s.settings);
+        if (round.type === T.LETTERS) {
+          round.overrides ||= [null, null];
+          round.englishBagVersion ??= round.tiles.length ? 1 : 2;
+        }
+        round.recorded = round.phase === "reveal";
+        if (round.phase === "working") round.phase = "choose";
+        if (round.phase === "choose" || (round.phase === "pick" && !round.tiles.length)) {
+          delete round.settings;
+          if (round.type === T.LETTERS) round.englishBagVersion = 2;
+        } else round.settings = frozen;
       }
       return s;
     } catch (err) {
@@ -549,27 +651,10 @@
       throw Error("Unknown save format");
     }
     const saved = hasFormat ? parsed.state : parsed;
-    if (!isObject(saved) || !["home", "setup-tournament", "setup-match", "bracket", "match", "result"].includes(saved.view) ||
-        !validImportedSettings(saved.settings) || !validImportedSettings(saved.round?.settings)) throw Error("Invalid game state");
+    if (!isObject(saved) || !string(saved.view)) throw Error("Invalid game state");
     const { match, round } = saved;
     // The usual restore path ignores an old orphaned match reference.
     if (!validSavedGame(match == null && round == null ? { ...saved, matchRef: null } : saved)) throw Error("Invalid game");
-    const roundType = (type) => [T.LETTERS, T.NUMBERS].includes(type);
-    const points = (v) => Number.isSafeInteger(v) && v >= 0;
-    for (const key of ["acceptedWords", "acceptedWordsEn", "acceptedNamesEl", "acceptedNamesEn"]) {
-      if (Object.hasOwn(saved, key) &&
-          (!Array.isArray(saved[key]) || !saved[key].every((word) => string(word) && word.length <= 64))) throw Error("Invalid learned words");
-    }
-    if (match && (!pair(match.scores, points) || !match.rounds.every(roundType) ||
-        match.history.some((entry) => !roundType(entry.type) || !pair(entry.points, points)))) throw Error("Invalid score history");
-    if ((round?.phase === "reveal" && (!pair(round.points, points) || round.recorded === false)) ||
-        (round && Object.hasOwn(round, "recorded") && typeof round.recorded !== "boolean")) throw Error("Invalid round result");
-    if (saved.setupTeams?.length > T.MAX_TEAMS || saved.setupHeadStarts?.length > T.MAX_TEAMS) throw Error("Too many teams");
-    // Defensive import bounds are more generous than the editable controls for
-    // old snapshots; reject excessive values rather than ever truncating them.
-    const labels = [...(saved.setupTeams || []), ...(match?.teams || []), ...(saved.bracket?.teams || [])];
-    if (labels.some((label) => label.length > 256) ||
-        round?.answers?.some((answer) => answer.length > 4096)) throw Error("Oversized game input");
     return JSON.stringify(saved);
   }
 
@@ -759,8 +844,7 @@
       : `<p class="message" role="status" data-dictionary-status="loading">${tr("Φόρτωση λεξικού:", "Loading dictionary:")} ${label}…</p>`;
   }
 
-  function lettersRules() {
-    const s = roundSettings();
+  function lettersRules(s = roundSettings()) {
     return {
       total: s.letterCount,
       language: s.language,

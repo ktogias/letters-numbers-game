@@ -222,3 +222,16 @@ test("large choices respect the preset cap and filter provably impossible target
   const old = numbers.createRound(4,{count:5,targetMin:11,targetMax:100,maxOperations:2},random.seeded(1));
   assert.equal(old.numbers.filter(v => v >= 25).length,4);
 });
+
+test("integer arithmetic fails closed for unsafe literals, operands and intermediate results", () => {
+  const max = Number.MAX_SAFE_INTEGER;
+  for (const [text, tiles] of [
+    [`${max}*${max}`, [max,max]],
+    ["9007199254740993", [9007199254740992]],
+    [`${max}+1`, [max,1]],
+    [`1+1=9007199254740993`, [1,1]],
+    ["0", [0]],
+  ]) {
+    assert.equal(numbers.checkCalculation(text,tiles).ok,false,text);
+  }
+});
