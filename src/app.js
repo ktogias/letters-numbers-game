@@ -703,7 +703,7 @@
       record.promise.then(() => {
         // The user may have switched languages, finished the match or returned
         // home while scripts loaded. Never score or revive a stale round.
-        if (state.view === "match" &&
+        if (["match", "result"].includes(state.view) &&
             ((state.round?.type === T.LETTERS && roundSettings().language === language) ||
              (undoLoadingEntry && state.match?.history.at(-1) === undoLoadingEntry &&
               undoLoadingEntry.detail.learning.language === language))) render();
@@ -1362,6 +1362,7 @@
       update((s) => {
         undoLearning(plan.learning);
         s.match = T.undoRound(match);
+        s.view = "match";
         round.phase = "answers";
         round.recorded = false;
         round.points = null;
@@ -1388,7 +1389,7 @@
   }
 
   function render() {
-    if (state.view === "match" && state.round?.type === T.LETTERS) {
+    if (["match", "result"].includes(state.view) && state.round?.type === T.LETTERS) {
       requestDictionary(roundSettings().language);
       recheckRestoredRound();
     }
@@ -1955,7 +1956,8 @@
           <div class="who">${esc(names[winner])}</div>
           <div class="message">${match.scores[winner]} – ${match.scores[1 - winner]}</div>
         </div>
-        <div class="controls"><button class="big primary" data-action="finish-match" data-autofocus>${state.bracket && state.matchRef ? tr("Στο ταμπλό", "To bracket") : tr("Αρχική", "Home")}<kbd aria-hidden="true">Enter</kbd></button></div>
+        <div class="controls">${rescorePlan() ? `<button data-action="rescore">${tr("Διόρθωση γύρου", "Correct round")}</button>` : ""}<button class="big primary" data-action="finish-match" data-autofocus>${state.bracket && state.matchRef ? tr("Στο ταμπλό", "To bracket") : tr("Αρχική", "Home")}<kbd aria-hidden="true">Enter</kbd></button></div>
+        ${state.round?.type === T.LETTERS && !loadedDictionary(roundSettings().language) ? dictionaryStatusHtml(roundSettings().language) : ""}
       </main>${confettiHtml()}`;
   }
 

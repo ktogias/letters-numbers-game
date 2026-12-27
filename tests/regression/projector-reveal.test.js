@@ -1595,3 +1595,18 @@ test("a save changed while confirmation is open is not replaced or deleted", asy
     assert.equal(game.reloads(),0);
   }
 });
+
+
+test("the final result can be corrected before committing a winner", () => {
+  const match = tournament.recordRound(tournament.createMatch(["A", "B"], "short"), { type: "letters", points: [5,0] });
+  const game = setupBrowser({view:"match", settings:{language:"en"}, match, round:{type:"numbers", phase:"answers", numbers:[25,75,3,5,6,7], target:100, answers:["25+75", ""]}}, {confirm:()=>true});
+  game.click("reveal");
+  game.click("next");
+  assert.equal(game.state().view,"result");
+  assert.match(game.app.innerHTML,/data-action="rescore"/);
+  game.click("rescore");
+  assert.equal(game.state().view,"match");
+  assert.equal(game.state().round.phase,"answers");
+  assert.deepEqual(game.state().round.answers,["25+75", ""]);
+  assert.deepEqual(game.state().match.scores,[5,0]);
+});
