@@ -61,12 +61,17 @@ x-project-knowledge:
    order, historical round types and bounded points, and score accounting
    through the same semantic validation boundary before restoring or importing.
    Validate the active draw and, for a revealed round, the latest recorded
-   evidence against answers, results and points. Earlier history does not
-   retain full historical answer/rule evidence, so it cannot be re-adjudicated.
-   If a snapshot is invalid, keep its original bytes and show a warning; do not
-   overwrite it through normal navigation. Explicit new saving requires
-   confirmation and a separate verified backup, and fails closed if backup
-   storage is unavailable or a newer snapshot is detected.
+   evidence against answers, results and points. A previously saved numbers
+   round may have a target equal to one of the drawn tiles (see the explicit
+   saved-draw exception in [numbers round](numbers-round.md)); new draws do
+   not generate such a target. Earlier history does not retain full
+   historical answer/rule evidence, so it cannot be re-adjudicated.
+   An invalid local snapshot leaves its original bytes intact and shows an
+   explicit recovery warning; ordinary navigation cannot overwrite it.
+   Explicit new saving requires confirmation and a separate verified backup,
+   and fails closed if backup storage is unavailable or a newer snapshot is
+   detected. Invalid import files are rejected before replacement, leaving
+   the current local save and the selected file unchanged.
 
 ## Evidence
 

@@ -27,7 +27,11 @@ x-project-knowledge:
    by default, with 4–6 configurable.
 2. The target lies in the configured range (default 101–500) and can always be
    reached **exactly** with at most the configured number of operations
-   (default 3) and at least one: a drawn number is never itself the target.
+   (default 3) and at least one: a **new draw** never chooses a drawn number
+   itself as the target. An already saved round with a target equal to one
+   of its physically valid drawn tiles may still be restored or imported if
+   its other evidence is coherent, including a valid zero-operation solution.
+   This explicit compatibility exception does not change new target generation.
    If the retry limit is reached, the presenter sees an error and
    can draw again or change settings.
 3. A team's answer may be one expression with parentheses or a list of steps

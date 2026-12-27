@@ -57,16 +57,22 @@ proposed knowledge, not owner semantic acceptance or merge authority.
    historical round types and bounded awarded points, score accounting,
    and match/bracket references. For the active round, check legal draw
    and frozen rules, and latest reveal/answer/result linkage and safe
-   arithmetic. Earlier historical rounds do not retain all evidence
-   needed for independent re-adjudication.
+   arithmetic. A saved numbers round with a physically drawn tile as its
+   target is an explicit coherent legacy exception, including a verified
+   zero-operation solution; new draws never choose such a target.
+   Earlier historical rounds do not retain all evidence needed for
+   independent re-adjudication.
    Do not treat arbitrary JSON as authentic game evidence. A contradictory
-   saved state is preserved byte-for-byte for explicit recovery rather
-   than silently reconstructing its match outcome. No released older save
+   **local** saved state is preserved byte-for-byte for explicit recovery
+   rather than silently reconstructing its match outcome. An invalid
+   imported file is rejected before replacement; the selected file and
+   current local save remain unchanged. No released older save
    format is owed compatibility; preserve compatible, unambiguous fields
    without guessing unknown outcomes. In particular, do not treat an
    unreleased save's unchecked unknown/name-only answer as already adjudicated,
    or restart a running round with no valid deadline. Such contradictions
-   enter explicit recovery; the original is not silently discarded.
+   enter explicit recovery when restoring local state, or are rejected on
+   import without changing the existing save.
    Reject unsupported top-level game
    and version-envelope fields, and bound individual keys and text values.
    The existing 2 MiB import size and structural budget remain transport
