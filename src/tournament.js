@@ -66,6 +66,7 @@
       rounds: format.rounds.slice(),
       headStart: start,
       scores: start.slice(),
+      adjustments: [0, 0],
       history: [],
       firstChooser: rng ? random.integer(rng, 0, 1) : 0,
     };
@@ -94,29 +95,70 @@
     return ((match.firstChooser === 1 ? 1 : 0) + roundIndex) % 2;
   }
 
+  function checkedScoreAdd(a, b) {
+    const total = a + b;
+    if (![a, b, total].every(Number.isSafeInteger)) throw new RangeError("Score exceeds safe integer range");
+    return total;
+  }
+
+  // Match scores are a presentation of head starts, awarded round points and
+  // signed manual adjustments. The signed total is retained when undoing a
+  // round temporarily takes it below zero; the displayed score floors at zero.
+  // Thus rescoring an unchanged draw cannot silently lose a manual deduction.
+  function scoreLedger(match, history = match.history, adjustments = match.adjustments ?? [0, 0]) {
+    const base = (match.headStart ?? [0, 0]).slice();
+    for (const entry of history) {
+      for (let team = 0; team < 2; team++) base[team] = checkedScoreAdd(base[team], entry.points[team]);
+    }
+    const raw = base.map((score, i) => checkedScoreAdd(score, adjustments[i]));
+    return {
+      adjustments: adjustments.slice(),
+      raw,
+      scores: raw.map((score) => Math.max(0, score)),
+      carried: raw.map((score) => Math.max(0, -score)),
+    };
+  }
+
+  function carriedDeductions(match) {
+    return scoreLedger(match).carried;
+  }
+
+  /** Explicitly cancel carried deductions without changing displayed scores.
+   * This is a separate manual correction, never an implicit undo operation. */
+  function reconcileDeductions(match) {
+    const ledger = scoreLedger(match);
+    if (!ledger.carried.some(Boolean)) return match;
+    const adjustments = ledger.adjustments.map((value, i) => checkedScoreAdd(value, ledger.carried[i]));
+    return withScoreLedger(match, match.history, adjustments);
+  }
+
+  function withScoreLedger(match, history, adjustments) {
+    const ledger = scoreLedger(match, history, adjustments);
+    return Object.assign({}, match, { history, scores: ledger.scores, adjustments: ledger.adjustments });
+  }
+
   function recordRound(match, entry) {
     const points = [entry.points[0] || 0, entry.points[1] || 0];
-    return Object.assign({}, match, {
-      scores: [match.scores[0] + points[0], match.scores[1] + points[1]],
-      history: match.history.concat([Object.assign({}, entry, { points })]),
-    });
+    const history = match.history.concat([Object.assign({}, entry, { points })]);
+    return withScoreLedger(match, history);
   }
 
-  /** Remove the last recorded round (presenter correction). */
+  /** Remove the last recorded award, retaining all separately recorded corrections. */
   function undoRound(match) {
     if (match.history.length === 0) return match;
-    const last = match.history[match.history.length - 1];
-    return Object.assign({}, match, {
-      scores: match.scores.map((score, i) => Math.max(0, score - last.points[i])),
-      history: match.history.slice(0, -1),
-    });
+    return withScoreLedger(match, match.history.slice(0, -1));
   }
 
-  /** Manual score correction for one team; a score never drops below zero. */
+  /** Manual score correction. A deduction cannot create new debt at zero;
+   * an increment first offsets any deduction carried from an undone award. */
   function adjustScore(match, team, delta) {
-    const scores = match.scores.slice();
-    scores[team] = Math.max(0, scores[team] + delta);
-    return Object.assign({}, match, { scores });
+    if (![0, 1].includes(team) || !Number.isSafeInteger(delta)) return match;
+    const ledger = scoreLedger(match);
+    const change = delta < 0 ? Math.max(delta, -ledger.scores[team]) : delta;
+    if (!change) return match;
+    const adjustments = ledger.adjustments;
+    adjustments[team] = checkedScoreAdd(adjustments[team], change);
+    return withScoreLedger(match, match.history, adjustments);
   }
 
   /** 0 or 1 when the match is decided, otherwise null. */
@@ -300,6 +342,9 @@
     recordRound,
     undoRound,
     adjustScore,
+    scoreLedger,
+    carriedDeductions,
+    reconcileDeductions,
     winnerOf,
     createBracket,
     setWinner,

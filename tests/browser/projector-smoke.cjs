@@ -587,6 +587,85 @@ async function checkOperatorSafety(match, numbers) {
   console.log("PASS held shortcut suppression, explicit rulings, same-draw rescore, numpad and live fullscreen confirmation");
 }
 
+async function checkResultCorrection() {
+  await seed({view:"home",settings:{language:"en",sound:false}});
+  await click('[data-action="setup-match"]');
+  await evaluate(`(() => {const form=document.querySelector("#match-form");
+    form.querySelector('[name=format]').value="short"; form.requestSubmit(); return true;})()`);
+  for (let i=0;i<9;i++) await click('[data-action="' + (i<4?"vowel":"consonant") + '"]');
+  await until(() => evaluate('Boolean(document.querySelector("[data-action=start-timer]"))'), "loaded dictionary");
+  await click('[data-action="start-timer"]');
+  await click('[data-action="end-timer"]');
+  await click('[data-action="confirm-action"]');
+  await click('[data-action="reveal"]');
+  assert.deepEqual((await read()).match.scores,[0,0]);
+  await click('[data-action="next"]');
+  await click('[data-action="large"][data-count="2"]');
+  await until(async ()=>(await read()).round.phase==="ready","numbers ready");
+  const drawn = (await read()).round;
+  await click('[data-action="start-timer"]');
+  await click('[data-action="end-timer"]');
+  await click('[data-action="confirm-action"]');
+  const solution = drawn.solution.steps.map(s=>s.a+s.op+s.b+"="+s.result).join("\n");
+  await enterAnswer(0,solution);
+  await click('[data-action="reveal"]');
+  assert.deepEqual((await read()).match.scores,[10,0]);
+  await click('[data-action="adjust"][data-team="0"][data-delta="-1"]');
+  assert.deepEqual((await read()).match.scores,[9,0]);
+  await click('[data-action="next"]');
+  assert.equal((await read()).view,"result");
+  await click('[data-action="back-to-match"]');
+  assert.equal((await read()).view,"match");
+  await click('[data-action="rescore"]');
+  await click('[data-action="confirm-action"]');
+  let reopened = await read();
+  assert.deepEqual(reopened.match.scores,[0,0]);
+  assert.deepEqual(reopened.match.adjustments,[-1,0]);
+  assert.deepEqual(reopened.round.numbers,drawn.numbers);
+  assert.equal(reopened.round.answers[0],solution);
+  assert.match(await evaluate('document.querySelector(".team.a").textContent'),/Carried deduction: 1/);
+  assertFit(await geometry(),"numbers answer with carried deduction");
+  await reload();
+  reopened = await read();
+  assert.deepEqual(reopened.match.adjustments,[-1,0]);
+  assert.match(await evaluate('document.querySelector(".team.a").textContent'),/Carried deduction: 1/);
+  await click('[data-action="reveal"]');
+  assert.deepEqual((await read()).match.scores,[9,0]);
+  await click('[data-action="next"]');
+  await click('[data-action="finish-match"]');
+  await click('[data-action="close-modal"]');
+  assert.equal((await read()).view,"result");
+  await click('[data-action="back-to-match"]');
+  assert.equal((await read()).view,"match");
+  // If a corrected final round leaves both visible scores tied at zero,
+  // the retained deduction must be reconciled explicitly before a tiebreak.
+  await click('[data-action="rescore"]');
+  await click('[data-action="confirm-action"]');
+  await enterAnswer(0,"");
+  await click('[data-action="reveal"]');
+  assert.deepEqual((await read()).match.adjustments,[-1,0]);
+  assert.equal(await evaluate('document.querySelector("[data-action=next]").disabled'),true);
+  const tieBefore = await evaluate('localStorage.getItem("lng-state-v1")');
+  await click('[data-action="reconcile-deductions"]');
+  await click('[data-action="close-modal"]');
+  assert.equal(await evaluate('localStorage.getItem("lng-state-v1")'),tieBefore);
+  await click('[data-action="reconcile-deductions"]');
+  await click('[data-action="confirm-action"]');
+  assert.deepEqual((await read()).match.adjustments,[0,0]);
+  await click('[data-action="next"]');
+  await click('[data-action="large"][data-count="2"]');
+  await until(async ()=>(await read()).round.phase==="ready","tiebreak numbers ready");
+  const tieDraw = (await read()).round;
+  await click('[data-action="start-timer"]');
+  await click('[data-action="end-timer"]');
+  await click('[data-action="confirm-action"]');
+  await enterAnswer(0,tieDraw.solution.steps.map(s=>s.a+s.op+s.b+"="+s.result).join("\n"));
+  await click('[data-action="reveal"]');
+  assert.deepEqual((await read()).match.scores,[1,0]);
+  assert.equal(T.winnerOf((await read()).match),0);
+  console.log("PASS result preview return, manual correction, same-draw rescore, reload and explicit tiebreak reconciliation");
+}
+
 async function checkDataBackups() {
   const snapshot = { view:"home", settings:{language:"en", sound:false}, acceptedWordsEn:["ZEBRATEST"] };
   await seed(snapshot);
@@ -770,6 +849,7 @@ async function main() {
     answers: ["",""], results: null, recorded: false, settings: { language:"en", secondsNumbers:30 } };
   await checkCalculationInput(match, numbers);
   await checkOperatorSafety(match, numbers);
+  await checkResultCorrection();
   await checkRecovery(match, numbers);
   await checkRestoredTimer(match, numbers);
   await checkFairDrawAndCaps();

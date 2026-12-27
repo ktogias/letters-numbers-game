@@ -1238,6 +1238,7 @@
     // Enter and direct reveal both require an explicit ruling where the
     // dictionary or the classroom/name policy cannot decide the meaning.
     if (round.type === T.LETTERS && requiresRuling(round)) return;
+    if (round.type === T.NUMBERS && tiebreakIssue(state.match, round)) return;
     update((s) => {
       const r = s.round;
       let points;
@@ -1245,18 +1246,50 @@
       if (r.type === T.LETTERS) {
         const effective = r.results.map((res, i) => effectiveLetterResult(res, r.overrides[i]));
         points = letters.awardLetters(effective, lettersRules());
-        detail = { tiles: r.tiles.join(""), words: effective.map((e) => (e ? e.word : "")),
-          learning: applyLearning(r) };
+        detail = { tiles: r.tiles.join(""), words: effective.map((e) => (e ? e.word : "")) };
       } else {
         const rules = T.isTiebreak(s.match) ? { scoring: "tiebreak" } : numbersRules();
         points = numbers.awardNumbers(r.results, r.target, rules);
         detail = { numbers: r.numbers.slice(), target: r.target, values: r.results.map((e) => (e && e.ok ? e.value : null)) };
       }
+      let scored;
+      try {
+        scored = T.recordRound(s.match, { type: r.type, points, detail });
+      } catch (error) {
+        if (!(error instanceof RangeError)) throw error;
+        r.scoreLimit = true;
+        return;
+      }
+      delete r.scoreLimit;
+      if (r.type === T.LETTERS) {
+        const index = scored.history.length - 1;
+        scored.history[index] = { ...scored.history[index], detail: { ...detail, learning: applyLearning(r) } };
+      }
       r.points = points;
       r.phase = "reveal";
       r.recorded = true;
-      s.match = T.recordRound(s.match, { type: r.type, points, detail });
+      s.match = scored;
       if (T.winnerOf(s.match) !== null) sounds.win();
+    });
+  }
+
+  function tiebreakIssue(match, round) {
+    if (!match || !T.isTiebreak(match)) return null;
+    const active = round?.type === T.NUMBERS && !round.recorded && round.phase !== "reveal";
+    if (!active && T.winnerOf(match) !== null) return null;
+    if (T.carriedDeductions(match).some(Boolean)) return "carry";
+    return active && match.scores[0] !== match.scores[1] ? "unequal" : null;
+  }
+
+  function reconcileCarriedDeductions() {
+    const match = state.match;
+    if (tiebreakIssue(match, state.round) !== "carry") return;
+    const amounts = T.carriedDeductions(match).map((amount, i) => amount ? `${match.teams[i]}: ${amount}` : null)
+      .filter(Boolean).join(" · ");
+    askConfirmation(tr(`Να ακυρωθούν ρητά οι εκκρεμείς αφαιρέσεις (${amounts}) ώστε ο γύρος ισοπαλίας να κριθεί από έναν πόντο; Οι ορατοί πόντοι και οι λοιπές διορθώσεις δεν αλλάζουν.`,
+      `Cancel the carried deductions (${amounts}) so the tiebreak can be decided by one point? Visible scores and other adjustments do not change.`), () => {
+      if (state.match !== match) return;
+      update((s) => { s.match = T.reconcileDeductions(match); });
     });
   }
 
@@ -1269,6 +1302,7 @@
       });
       return;
     }
+    if (tiebreakIssue(match, state.round)) return;
     const type = T.nextRoundType(match);
     if (type) startRound(type);
   }
@@ -1345,6 +1379,7 @@
       : plan
         ? tr("Αναίρεση του τελευταίου γύρου; Οι πόντοι του και οι αλλαγές στις αποθηκευμένες λέξεις αναιρούνται.", "Undo the last round? Its points and learned-word changes will be reversed.")
         : tr("Αναίρεση των πόντων του τελευταίου γύρου; Δεν υπάρχουν επαληθεύσιμα στοιχεία αλλαγών στις αποθηκευμένες λέξεις και αυτές θα μείνουν ως έχουν.", "Undo the last round's points? Learned words will stay unchanged because their changes cannot be verified.");
+    question += tr(" Οι χειροκίνητες διορθώσεις σκορ διατηρούνται.", " Manual score adjustments are retained.");
     if (state.round && !state.round.recorded) {
       question += tr(" Ο τρέχων μη βαθμολογημένος γύρος θα χαθεί μαζί με τυχόν κλήρωση, απαντήσεις και χρόνο.",
         " The current unscored round will be discarded, including any draw, answers and timer.");
@@ -1370,7 +1405,7 @@
     const entry = match?.history.at(-1);
     if (!round?.recorded || round.phase !== "reveal" || !entry || entry.type !== round.type ||
         !pair(round.points, Number.isFinite) || !pair(entry.points, Number.isFinite) ||
-        round.points.some((p, i) => p !== entry.points[i] || match.scores[i] < p)) return null;
+        round.points.some((p, i) => p !== entry.points[i])) return null;
     if (round.type === T.LETTERS) {
       if (!loadedDictionary(roundSettings().language)) return null;
       if (entry.detail?.tiles !== round.tiles.join("") || !pair(round.results, (v) => v == null || isObject(v)) ||
@@ -1395,8 +1430,8 @@
     const match = state.match;
     const plan = rescorePlan();
     if (!plan) return;
-    askConfirmation(tr("Να διορθωθεί η τελευταία βαθμολογία; Οι πόντοι και η εκμάθηση αυτού του γύρου αναιρούνται, αλλά η κλήρωση και οι απαντήσεις παραμένουν.",
-      "Correct the last round score? Its points and learning are undone, but the draw and answers are retained."), () => {
+    askConfirmation(tr("Να διορθωθεί η τελευταία βαθμολογία; Οι πόντοι και η εκμάθηση αυτού του γύρου αναιρούνται, αλλά η κλήρωση, οι απαντήσεις και οι χειροκίνητες διορθώσεις σκορ παραμένουν.",
+      "Correct the last round score? Its points and learning are undone, but the draw, answers and manual score adjustments are retained."), () => {
       if (state.round !== round || state.match !== match) return;
       update((s) => {
         undoLearning(plan.learning);
@@ -1785,6 +1820,7 @@
   function scoreboardHtml() {
     const match = state.match;
     const names = teamNames();
+    const carried = T.carriedDeductions(match);
     const chooser = state.round && state.view === "match" ? T.chooserOf(match, state.round.recorded) : -1;
     const format = T.formatById(match.format);
     let stage = "";
@@ -1804,14 +1840,18 @@
       : "";
     return `
       <header class="topbar">
-        <div class="team a ${chooser === 0 ? "chooser" : ""}"><span class="name">${esc(names[0])}${headStartNote(match, 0)}${chooser === 0 ? chooserNote() : ""}</span><span class="score">${match.scores[0]}</span></div>
+        <div class="team a ${chooser === 0 ? "chooser" : ""}"><span class="name">${esc(names[0])}${headStartNote(match, 0)}${carriedDeductionNote(carried[0])}${chooser === 0 ? chooserNote() : ""}</span><span class="score">${match.scores[0]}</span></div>
         <div class="round-info"><h1 class="screen-reader-only">${esc(names[0])} – ${esc(names[1])}</h1><div class="stage">${esc(stage)}${progress}</div>${kind}</div>
-        <div class="team b ${chooser === 1 ? "chooser" : ""}"><span class="name">${esc(names[1])}${headStartNote(match, 1)}${chooser === 1 ? chooserNote() : ""}</span><span class="score">${match.scores[1]}</span></div>
+        <div class="team b ${chooser === 1 ? "chooser" : ""}"><span class="name">${esc(names[1])}${headStartNote(match, 1)}${carriedDeductionNote(carried[1])}${chooser === 1 ? chooserNote() : ""}</span><span class="score">${match.scores[1]}</span></div>
       </header>`;
   }
 
   function chooserNote() {
     return `<span class="chooser-note"> • ${tr("διαλέγει", "chooses")}</span>`;
+  }
+
+  function carriedDeductionNote(amount) {
+    return amount ? `<span class="head-start">${tr("Εκκρεμεί αφαίρεση:", "Carried deduction:")} ${amount} ${tr("(το +1 τη μειώνει πρώτα)", "(+1 offsets it first)")}</span>` : "";
   }
 
   function headStartNote(match, team) {
@@ -2018,7 +2058,7 @@
       parts.push(answerPanelsHtml(round));
       parts.push(`<div class="controls">
         <button class="big" data-action="check">${tr("Έλεγχος", "Check")}</button>
-        <button class="big primary" data-action="reveal">${tr("Βαθμολογία και λύση", "Score and solution")}<kbd aria-hidden="true">Enter</kbd></button></div>`);
+        <button class="big primary" data-action="reveal" ${tiebreakIssue(match, round) ? "disabled" : ""}>${tr("Βαθμολογία και λύση", "Score and solution")}<kbd aria-hidden="true">Enter</kbd></button></div>`);
     } else if (round.phase === "reveal") {
       parts.push(answerPanelsHtml(round));
       const steps = round.solution ? round.solution.steps : [];
@@ -2046,7 +2086,7 @@
     const tiebreak = T.isTiebreak(match);
     return `<div class="controls">
       ${tiebreak ? `<div class="message big">${tr("Ισοπαλία! Ένας γύρος αριθμών ακόμη: κερδίζει όποιος πλησιάσει περισσότερο.", "Tie! One more numbers round: closest answer wins.")}</div>` : ""}
-      <button class="big primary" data-action="next" data-autofocus>${tr("Επόμενος γύρος", "Next round")}<kbd aria-hidden="true">Enter</kbd></button></div>`;
+      <button class="big primary" data-action="next" ${tiebreakIssue(match, state.round) ? "disabled" : "data-autofocus"}>${tr("Επόμενος γύρος", "Next round")}<kbd aria-hidden="true">Enter</kbd></button></div>`;
   }
 
   function renderMatch() {
@@ -2060,8 +2100,12 @@
         : (round?.type === T.LETTERS && round.phase !== "running" && roundSettings().language === undoLanguage
           ? "" : dictionaryStatusHtml(undoLanguage))
       : "";
+    const tieIssue = tiebreakIssue(state.match, round);
+    const tieWarning = tieIssue === "carry" ? `<div class="controls"><p class="error-text" role="alert">${tr("Ο γύρος ισοπαλίας απαιτεί να μην εκκρεμούν αφαιρέσεις. Μειώστε τις με +1 ή ακυρώστε τις ρητά.", "Resolve carried deductions before playing or scoring a tiebreak. Offset them with +1 or explicitly cancel them.")}</p><button data-action="reconcile-deductions">${tr("Ακύρωση εκκρεμών αφαιρέσεων", "Cancel carried deductions")}</button></div>`
+      : tieIssue === "unequal" ? `<p class="error-text" role="alert">${tr("Επαναφέρετε την ισοπαλία με διόρθωση σκορ πριν βαθμολογήσετε αυτόν τον γύρο.", "Restore a tie with score adjustments before scoring this tiebreak.")}</p>` : "";
+    const scoreWarning = state.scoreLimit || round?.scoreLimit ? `<p class="error-text" role="alert">${tr("Το σκορ δεν μπορεί να ξεπεράσει το όριο ασφαλούς ακεραίου. Διορθώστε τους πόντους.", "The score cannot exceed the safe integer limit. Adjust the points.")}</p>` : "";
     const inputWarning = round?.phase === "answers" ? `<p id="answer-size-warning" role="alert" class="error-text" hidden>${tr("Η απάντηση ξεπερνά το όριο μεγέθους. Δεν άλλαξε.", "The answer exceeds the size limit. It was not changed.")}</p>` : "";
-    return `${scoreboardHtml()}${audioNoticeHtml()}<main class="stage-area match-stage match-stage--${round?.phase || "choose"}">${stage}${undoStatus}${inputWarning}</main>${footerHtml()}`;
+    return `${scoreboardHtml()}${audioNoticeHtml()}<main class="stage-area match-stage match-stage--${round?.phase || "choose"}">${stage}${undoStatus}${inputWarning}${scoreWarning}${tieWarning}</main>${footerHtml()}`;
   }
 
   function confettiHtml() {
@@ -2090,7 +2134,7 @@
           <div class="who">${esc(names[winner])}</div>
           <div class="message">${match.scores[winner]} – ${match.scores[1 - winner]}</div>
         </div>
-        <div class="controls">${rescorePlan() ? `<button data-action="rescore">${tr("Διόρθωση γύρου", "Correct round")}</button>` : ""}<button class="big primary" data-action="finish-match" data-autofocus>${state.bracket && state.matchRef ? tr("Στο ταμπλό", "To bracket") : tr("Αρχική", "Home")}<kbd aria-hidden="true">Enter</kbd></button></div>
+        <div class="controls"><button data-action="back-to-match">${tr("Πίσω στον αγώνα", "Back to match")}</button>${rescorePlan() ? `<button data-action="rescore">${tr("Διόρθωση γύρου", "Correct round")}</button>` : ""}<button class="big primary" data-action="finish-match" data-autofocus>${state.bracket && state.matchRef ? tr("Οριστικοποίηση και ταμπλό", "Finalize to bracket") : tr("Οριστικοποίηση και αρχική", "Finalize and go home")}<kbd aria-hidden="true">Enter</kbd></button></div>
         ${state.round?.type === T.LETTERS && !loadedDictionary(roundSettings().language) ? dictionaryStatusHtml(roundSettings().language) : ""}
       </main>${confettiHtml()}`;
   }
@@ -2109,9 +2153,9 @@
         <div class="right">
           ${inMatch ? `
             <span>${tr("Διόρθωση σκορ:", "Adjust score:")}</span>
-            <button data-action="adjust" data-team="0" data-delta="-1" aria-label="${tr("Α −1: μείον 1 στην πρώτη ομάδα", "A −1: subtract 1 from first team")}">${tr("Α", "A")} −1</button>
+            <button data-action="adjust" data-team="0" data-delta="-1" ${state.match.scores[0] === 0 ? "disabled" : ""} aria-label="${tr("Α −1: μείον 1 στην πρώτη ομάδα", "A −1: subtract 1 from first team")}">${tr("Α", "A")} −1</button>
             <button data-action="adjust" data-team="0" data-delta="1" aria-label="${tr("Α +1: συν 1 στην πρώτη ομάδα", "A +1: add 1 to first team")}">${tr("Α", "A")} +1</button>
-            <button data-action="adjust" data-team="1" data-delta="-1" aria-label="${tr("Β −1: μείον 1 στη δεύτερη ομάδα", "B −1: subtract 1 from second team")}">${tr("Β", "B")} −1</button>
+            <button data-action="adjust" data-team="1" data-delta="-1" ${state.match.scores[1] === 0 ? "disabled" : ""} aria-label="${tr("Β −1: μείον 1 στη δεύτερη ομάδα", "B −1: subtract 1 from second team")}">${tr("Β", "B")} −1</button>
             <button data-action="adjust" data-team="1" data-delta="1" aria-label="${tr("Β +1: συν 1 στη δεύτερη ομάδα", "B +1: add 1 to second team")}">${tr("Β", "B")} +1</button>
             ${rescorePlan() ? `<button data-action="rescore">${tr("Διόρθωση γύρου", "Correct round")}</button>` : ""}
             <button data-action="undo">${tr("Αναίρεση γύρου", "Undo round")}</button>` : ""}
@@ -2406,9 +2450,20 @@
     "next-letters": () => startRound(T.LETTERS),
     "next-numbers": () => startRound(T.NUMBERS),
     "finish-match": finishMatch,
+    "back-to-match": () => { if (state.view === "result") update((s) => { s.view = "match"; }); },
     undo: undoLastRound,
     rescore: rescoreRound,
-    adjust: (el) => update((s) => { s.match = T.adjustScore(s.match, Number(el.dataset.team), Number(el.dataset.delta)); }),
+    "reconcile-deductions": reconcileCarriedDeductions,
+    adjust: (el) => update((s) => {
+      try {
+        s.match = T.adjustScore(s.match, Number(el.dataset.team), Number(el.dataset.delta));
+        delete s.scoreLimit;
+        if (s.round) delete s.round.scoreLimit;
+      } catch (error) {
+        if (!(error instanceof RangeError)) throw error;
+        s.scoreLimit = true;
+      }
+    }),
     type: (el) => {
       const team = Number(el.dataset.team);
       if (changeAnswer(team, state.round.answers[team] + el.dataset.text)) {

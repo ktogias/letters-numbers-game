@@ -1918,3 +1918,90 @@ test("setup head starts reject non-integers and out-of-range values without trun
   game.submit("match-form",{team:["One","Two"],headStart:["05"," "],format:"short"});
   assert.deepEqual(game.state().match.headStart,[5,0]);
 });
+
+test("the result preview remains reversible and a manual correction survives same-draw scoring", () => {
+  const match = tournament.recordRound(tournament.createMatch(["A","B"],"short"),
+    {type:"letters",points:[0,0],detail:{tiles:"ΑΕΙΚΛΜΝΟΠ",words:["",""],learning:{language:"el",allowProperNames:false,changes:[]}}});
+  const settings = { language:"en", sound:false, numberCount:6, targetMin:11, targetMax:100 };
+  const round = {type:"numbers",phase:"answers",settings,numbers:[1,2,3,4,5,6],target:21,
+    solution:{steps:[{a:6,op:"*",b:4,result:24},{a:24,op:"-",b:3,result:21}]},
+    answers:["6*4-3",""],results:null,recorded:false};
+  const game = setupBrowser({view:"match",match,settings,round},{confirm:()=>true});
+  game.click("reveal");
+  assert.deepEqual(game.state().match.scores,[10,0]);
+  game.click("adjust",{team:"0",delta:"-1"});
+  assert.deepEqual(game.state().match.scores,[9,0]);
+  game.click("next");
+  assert.equal(game.state().view,"result");
+  assert.match(game.app.innerHTML,/data-action="back-to-match"/);
+  game.click("back-to-match");
+  assert.equal(game.state().view,"match");
+  assert.match(game.app.innerHTML,/data-action="rescore"/);
+  game.click("rescore");
+  const reopened = game.state();
+  assert.equal(reopened.round.phase,"answers");
+  assert.deepEqual(reopened.round.answers,round.answers);
+  assert.deepEqual(reopened.round.numbers,round.numbers);
+  assert.deepEqual(reopened.match.scores,[0,0]);
+  assert.deepEqual(reopened.match.adjustments,[-1,0]);
+  assert.match(game.app.innerHTML,/Carried deduction: 1/);
+  game.click("reveal");
+  assert.deepEqual(game.state().match.scores,[9,0]);
+  assert.deepEqual(game.state().match.adjustments,[-1,0]);
+});
+
+test("carried deductions are explicitly reconciled before a deciding tiebreak", () => {
+  const match = tournament.recordRound(tournament.createMatch(["A","B"],"short"),
+    {type:"letters",points:[0,0],detail:{tiles:"ΑΕΙΚΛΜΝΟΠ",words:["",""],learning:{language:"el",allowProperNames:false,changes:[]}}});
+  const settings = {language:"en",sound:false,numberCount:6,targetMin:11,targetMax:100};
+  const round = {type:"numbers",phase:"answers",settings,numbers:[1,2,3,4,5,6],target:21,
+    solution:{steps:[{a:6,op:"*",b:4,result:24},{a:24,op:"-",b:3,result:21}]},
+    answers:["6*4-3",""],results:null,recorded:false};
+  const storage = {value:JSON.stringify({view:"match",match,settings,round})};
+  const game = setupBrowser(JSON.parse(storage.value),{storage,autoConfirm:false});
+  game.click("reveal");
+  game.click("adjust",{team:"0",delta:"-1"});
+  game.click("rescore"); game.click("confirm-action");
+  game.enterAnswer(0,"");
+  game.click("reveal"); // 0–0 visible, A still carries the manual deduction.
+  const before = storage.value;
+  assert.deepEqual(game.state().match.adjustments,[-1,0]);
+  assert.match(game.app.innerHTML,/data-action="next" disabled/);
+  game.click("next");
+  game.key("Enter");
+  assert.equal(storage.value,before);
+  game.click("reconcile-deductions");
+  assert.match(game.app.innerHTML,/Cancel the carried deductions \(A: 1\)/);
+  game.click("close-modal");
+  assert.equal(storage.value,before,"declining reconciliation preserves the exact save");
+  game.key("Enter");
+  assert.equal(storage.value,before);
+  game.click("reconcile-deductions"); game.click("confirm-action");
+  assert.deepEqual(game.state().match.adjustments,[0,0]);
+  assert.deepEqual(game.state().match.scores,[0,0]);
+  game.key("Enter");
+  assert.equal(game.state().round.phase,"choose");
+  const started = game.state();
+  const tiebreak = setupBrowser({...started,round:{...round}}, {autoConfirm:false});
+  // A manual score edit can break the visible tie while entering an answer.
+  tiebreak.click("adjust",{team:"1",delta:"1"});
+  assert.match(tiebreak.app.innerHTML,/Restore a tie with score adjustments/);
+  tiebreak.click("reveal");
+  tiebreak.key("Enter");
+  assert.equal(tiebreak.state().round.phase,"answers");
+  tiebreak.click("adjust",{team:"1",delta:"-1"});
+  tiebreak.key("Enter");
+  assert.deepEqual(tiebreak.state().match.scores,[1,0]);
+  assert.equal(tournament.winnerOf(tiebreak.state().match),0);
+  // Reopening a previously scored one-point tiebreak can also carry debt.
+  tiebreak.click("adjust",{team:"0",delta:"-1"});
+  tiebreak.click("rescore"); tiebreak.click("confirm-action");
+  assert.deepEqual(tiebreak.state().match.adjustments,[-1,0]);
+  assert.match(tiebreak.app.innerHTML,/data-action="reveal" disabled/);
+  tiebreak.click("reveal"); tiebreak.key("Enter");
+  assert.equal(tiebreak.state().round.phase,"answers");
+  tiebreak.click("reconcile-deductions"); tiebreak.click("confirm-action");
+  tiebreak.key("Enter");
+  assert.deepEqual(tiebreak.state().match.scores,[1,0]);
+  assert.equal(tournament.winnerOf(tiebreak.state().match),0);
+});

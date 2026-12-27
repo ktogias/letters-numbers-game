@@ -200,3 +200,65 @@ test("injected bracket draw allocates byes without bias from signup order and re
   assert.deepEqual(playable.map(m => T.headStartFor(drawn, m.teams)), [[4,19],[31,11]]);
   assert.deepEqual(JSON.parse(JSON.stringify(drawn)), drawn);
 });
+
+test("manual corrections survive undo and rescoring, including a temporarily carried deduction", () => {
+  let match = T.createMatch(["A", "B"], "short");
+  const letters = { type: "letters", points: [0, 0] };
+  const numbers = { type: "numbers", points: [10, 0] };
+  match = T.recordRound(T.recordRound(match, letters), numbers);
+  match = T.adjustScore(match, 0, -1);
+  assert.deepEqual(match.scores, [9, 0]);
+  assert.deepEqual(match.adjustments, [-1, 0]);
+  const reopened = T.undoRound(match);
+  assert.deepEqual(reopened.scores, [0, 0]);
+  assert.deepEqual(reopened.adjustments, [-1, 0]);
+  assert.deepEqual(T.carriedDeductions(reopened), [1, 0]);
+  assert.deepEqual(T.recordRound(reopened, numbers).scores, [9, 0]);
+  assert.deepEqual(T.adjustScore(reopened, 0, -1), reopened);
+  const forgiven = T.adjustScore(reopened, 0, 1);
+  assert.deepEqual(forgiven.adjustments, [0, 0]);
+  assert.deepEqual(forgiven.scores, [0, 0]);
+  assert.deepEqual(T.recordRound(forgiven, numbers).scores, [10, 0]);
+});
+
+test("head starts and signed corrections are independent of round awards", () => {
+  const entry = { type: "letters", points: [4, 9] };
+  let match = T.createMatch(["A","B"], "short", [6, 0]);
+  assert.deepEqual(match.adjustments,[0,0]);
+  match = T.recordRound(match, entry);
+  match = T.adjustScore(match,0,-7);
+  match = T.adjustScore(match,1,2);
+  assert.deepEqual(match.scores,[3,11]);
+  assert.deepEqual(match.adjustments,[-7,2]);
+  const reopened = T.undoRound(match);
+  assert.deepEqual(reopened.headStart,[6,0]);
+  assert.deepEqual(reopened.scores,[0,2]);
+  assert.deepEqual(T.carriedDeductions(reopened),[1,0]);
+  assert.deepEqual(T.recordRound(reopened,entry).scores,[3,11]);
+  const restored = JSON.parse(JSON.stringify(reopened));
+  assert.deepEqual(T.recordRound(restored,entry).scores,[3,11]);
+});
+
+test("scores reject unsafe arithmetic rather than overflow or lose a correction", () => {
+  const match = T.adjustScore(T.createMatch(["A","B"],"free"),0,Number.MAX_SAFE_INTEGER);
+  assert.deepEqual(match.scores,[Number.MAX_SAFE_INTEGER,0]);
+  assert.throws(()=>T.adjustScore(match,0,1),RangeError);
+  assert.throws(()=>T.recordRound(match,{type:"letters",points:[1,0]}),RangeError);
+  assert.deepEqual(match.adjustments,[Number.MAX_SAFE_INTEGER,0]);
+  assert.deepEqual(match.history,[]);
+});
+
+test("explicit reconciliation cancels only carried deductions, not other manual corrections", () => {
+  let match = T.createMatch(["A","B"], "short");
+  match = T.recordRound(match,{type:"letters",points:[0,0]});
+  match = T.recordRound(match,{type:"numbers",points:[10,0]});
+  match = T.adjustScore(match,0,-1);
+  match = T.adjustScore(match,1,2);
+  match = T.undoRound(match);
+  const resolved = T.reconcileDeductions(match);
+  assert.deepEqual(resolved.adjustments,[0,2]);
+  assert.deepEqual(resolved.scores,match.scores);
+  assert.deepEqual(resolved.history,match.history);
+  assert.deepEqual(match.adjustments,[-1,2]);
+  assert.deepEqual(T.carriedDeductions(resolved),[0,0]);
+});
