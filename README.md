@@ -108,11 +108,20 @@ rounds not yet drawn. Automatic suggestions remain curated in either mode.
 This is a non-exhaustive exact-form filter, not a guarantee of safe language.
 Screen paper answers before typing into the shared projected editor.
 
-Before finalizing a match, **Correct round** reopens the just-scored round with
-the same draw and answers if the recorded evidence can be safely reversed.
-**Undo round** instead starts the round again. Undoing the last round reverses that round’s recorded changes to remembered approvals as well as
-its points. Older saved rounds without a record of these changes cannot
-undo them. Old saved games without language information are Greek.
+The result screen is a preview until you confirm finalization. You can always
+return to the match. **Correct round** reopens the just-scored round with
+the same draw and answers if its recorded evidence can be safely reversed.
+**Undo round** instead starts the round again. Both reverse that round’s
+recorded changes to remembered approvals and its points, not independent
+manual score adjustments. A carried deduction below zero remains visible
+and offsets subsequent points; the displayed score never falls below zero.
+Where learning changes cannot be verified, undo does not guess them.
+
+When setting up teams, use **Settings** or **Rules** without losing the
+unsubmitted team names, head starts and format choices. Going Home and
+returning to that setup retains its temporary draft. Explicit discard,
+successful creation or page reload clears the draft; unsubmitted values
+are not part of an exported game.
 
 Saving settings does not change the language or word rules once the first
 letter tile is drawn or numbers are selected. An empty round uses the new settings. Settings also control the number of tiles, countdowns, target range,

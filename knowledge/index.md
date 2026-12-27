@@ -29,6 +29,7 @@ Canonical project knowledge for the primary-school letters-and-numbers game. Eve
   - [0012 Configurable classroom word suitability filter](decisions/0012-configurable-classroom-word-filter.md)
   - [0013 Fair drawing and child-appropriate target options](decisions/0013-fair-draw-and-target-feasibility.md)
   - [0014 Reliable offline operation and classroom distribution](decisions/0014-offline-operation-and-classroom-distribution.md)
+  - [0015 Validated game state and reversible operator workflow](decisions/0015-validated-game-state-and-reversible-operation.md)
 - Sources
   - [Greek Wikipedia article](sources/wikipedia-grammata-kai-arithmoi.md) - Starting point; a stub with no rules.
   - [Setup research report](sources/setup-research-report.md) - Deep research on rules, ages, event design and Greek word games.

@@ -35,7 +35,12 @@ x-project-knowledge:
    Undo replays the undone round's type. If a later unscored round is open,
    confirmation explicitly warns that its draw, answers and timer are discarded;
    cancelling preserves the current round.
-   A score never drops below zero through correction or undo.
+   A displayed score never drops below zero through correction or undo.
+   Manual corrections are recorded separately from round points and the head
+   start; undo and same-draw rescore preserve them. Any carried deduction
+   below zero is made visible and deducted from subsequent points. Before
+   explicit finalization, the result preview always permits returning to
+   the match. See [Decision 0015](../decisions/0015-validated-game-state-and-reversible-operation.md).
 4. Each team may get a head start ("αβάντζ", starting points) for a match or
    for all its bracket matches; it is shown next to the team name and is not
    removed by undo.
@@ -49,7 +54,9 @@ x-project-knowledge:
    result that depended on the old winner, including a dependent active match.
 6. With browser storage available, settings, bracket, current match and round,
    active countdown deadline and judge-accepted words survive a reload. Validate
-   bracket topology, winner fields and active match references before restoring.
+   bracket topology, winner fields, active match references, canonical round
+   order, history, score accounting and legal round evidence through the same
+   semantic validation boundary before restoring or importing.
    If a snapshot is invalid, keep its original bytes and show a warning; do not
    overwrite it through normal navigation. Explicit new saving requires
    confirmation and a separate verified backup, and fails closed if backup

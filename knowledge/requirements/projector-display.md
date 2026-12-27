@@ -41,7 +41,13 @@ x-project-knowledge:
    follow the selected UI language; active letter rounds retain their own
    alphabet and word policy. Help shows the active round’s frozen rules for
    its type, with the other type showing the next settings.
-6. A winner screen per match and a champion banner on the bracket.
+6. A reversible winner preview per match, with a way back to the match
+   until explicit finalization, and a champion banner on the bracket.
+   Preserve unsubmitted setup form edits across Settings/Rules and
+   Home/re-entry, separately for each form. Offer direct Settings/Rules and
+   explicit draft discard, and clear the draft after successful creation;
+   drafts are not persisted or exported. See
+   [Decision 0015](../decisions/0015-validated-game-state-and-reversible-operation.md).
 7. Keep the independent classroom origin and TV inspiration visible below
    the home title in both languages, including with a custom title. Help
    credits the initial research without implying endorsement. Ask for
