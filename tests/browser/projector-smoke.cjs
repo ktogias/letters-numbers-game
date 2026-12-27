@@ -215,6 +215,31 @@ async function checkLazyDictionaries() {
   console.log("PASS lazy language load, numbers-only state, frozen language and retry");
 }
 
+async function checkRunningUndoRetry() {
+  const prior = T.recordRound(T.createMatch(["A","B"], "free"), { type: "letters", points: [3,0], detail: {
+    tiles: "XONXENABC", words: ["XON", ""],
+    learning: { language: "en", allowProperNames: false, changes: [{ word: "XON", added: true }] },
+  } });
+  await command("Network.setBlockedURLs", { urls: ["*data/words-en.js"] });
+  await seed({ acceptedWordsEn:["XON"], view:"match", match:prior, settings:{language:"en",sound:false},
+    round:{type:"letters",phase:"running",tiles:[..."APPLEORST"],answers:["",""],recorded:false,
+      endsAt:Date.now()+120000,settings:{language:"en",letterCount:9,secondsLetters:120}} });
+  await click('[data-action="undo"]');
+  await until(() => evaluate('!!document.querySelector("[data-action=retry-dictionary]")'), "historical dictionary failure while active timer runs", 3000);
+  assert.equal((await read()).round.phase,"running");
+  assert.deepEqual((await read()).match.scores,[3,0]);
+  const deadline=(await read()).round.endsAt;
+  await command("Network.setBlockedURLs", { urls: [] });
+  await click('[data-action="retry-dictionary"]');
+  await until(() => evaluate('typeof LNG.wordsEn==="string" && !document.querySelector("[data-dictionary-status=loading]")'), "historical reload");
+  assert.equal((await read()).round.endsAt,deadline);
+  await click('[data-action="undo"]');
+  await click('[data-action="confirm-action"]');
+  assert.equal((await read()).match.history.length,0);
+  assert.deepEqual((await read()).acceptedWordsEn,[]);
+  console.log("PASS running same-language historical undo exposes dictionary retry without changing timer or score");
+}
+
 async function checkLateLanguageLoad() {
   // Hold the English script insertions in the test page, not the application,
   // then change the unstarted round to Greek before releasing them.
@@ -647,6 +672,9 @@ async function checkFairDrawAndCaps() {
 
 async function main() {
   await openOfflineGame();
+  await checkRunningUndoRetry();
+  await evaluate('localStorage.removeItem(\"lng-state-v1\")');
+  await reload();
   await checkLazyDictionaries();
   await checkLateLanguageLoad();
   await checkFreePlay();

@@ -1716,3 +1716,28 @@ test("restored unstarted rounds use current settings instead of stale round caps
   assert.equal(letters.state().round.settings.language,"en");
   assert.match(letters.state().round.tiles[0],/^[A-Z]$/);
 });
+
+test("import rejects incompatible round bookkeeping without replacing the current save", async () => {
+  const snapshot = { view:"match", settings:{language:"en", sound:false}, match:tournament.createMatch(["A","B"],"free"),
+    round:{type:"numbers",phase:"answers",numbers:[1,2,3,4,5,6],target:21,answers:["",""],recorded:false} };
+  const existing = { view:"home" };
+  for (const bad of [{overrides:"x"}, {overrides:[null,null]}, {recorded:true}]) {
+    const malformed = {...snapshot, round:{...snapshot.round,...bad}};
+    const game=setupBrowser(existing, {confirm:()=>true});
+    game.click("open-data");
+    await game.importFile(JSON.stringify(malformed));
+    assert.equal(game.reloads(),0, JSON.stringify(bad));
+    assert.deepEqual(game.state(),existing);
+    assert.match(game.app.innerHTML,/Μη έγκυρο αρχείο παιχνιδιού/);
+    const restored=setupBrowser(malformed);
+    assert.match(restored.app.innerHTML,/data-action="recover-save"/);
+  }
+  // Old saved rounds that predate the recorded flag remain recoverable.
+  const legacy = {...snapshot, round:{...snapshot.round}};
+  delete legacy.round.recorded;
+  const game=setupBrowser(existing, {confirm:()=>true});
+  game.click("open-data");
+  await game.importFile(JSON.stringify(legacy));
+  assert.equal(game.reloads(),1);
+  setupBrowser(game.state()).enterAnswer(0,"1+2");
+});

@@ -82,7 +82,7 @@
     });
   let undoLoadingEntry = null;
   let restoredPendingRound = state.round?.phase === "answers" && !state.round.recorded &&
-    (state.round.results || state.round.overrides?.some(Boolean)) ? state.round : null;
+    (state.round.results || (state.round.type === T.LETTERS && state.round.overrides?.some(Boolean))) ? state.round : null;
   if (restoredPendingRound?.type === T.NUMBERS) {
     checkNumberAnswers(restoredPendingRound);
     restoredPendingRound = null;
@@ -273,6 +273,8 @@
     if (!match || !isObject(round) || !pair(round.answers, string) ||
         !["pick", "choose", "working", "ready", "running", "answers", "reveal"].includes(round.phase) ||
         (round.results != null && !pair(round.results, (v) => v === null || isObject(v))) ||
+        (Object.hasOwn(round, "recorded") && (typeof round.recorded !== "boolean" ||
+          round.recorded !== (round.phase === "reveal"))) ||
         (round.phase === "reveal" && !pair(round.points, Number.isFinite))) return false;
     if (!drawMatchesPhase(round, saved.settings)) return false;
     if (round.englishBagVersion != null && ![1, 2].includes(round.englishBagVersion)) return false;
@@ -282,7 +284,8 @@
       string(tile) && (round.settings?.language === "en" ? /^[A-Z]$/ : /^[Α-Ω]$/).test(tile)) && (round.overrides == null || pair(round.overrides, (v) =>
         v === null || ["accept", "accept-once", "accept-ordinary", "accept-classroom", "reject", "reject-forget"].includes(v)));
     const positive = (v) => Number.isSafeInteger(v) && v > 0;
-    return round.type === T.NUMBERS && ["choose", "working", "ready", "running", "answers", "reveal"].includes(round.phase) &&
+    return round.type === T.NUMBERS && round.overrides == null &&
+      ["choose", "working", "ready", "running", "answers", "reveal"].includes(round.phase) &&
       Array.isArray(round.numbers) && round.numbers.length <= 6 && round.numbers.every(positive) &&
       (round.target === null || positive(round.target)) &&
       (round.phase !== "reveal" || (round.results == null || round.results.every((v) => v == null || !v.ok || positive(v.value)))) &&
@@ -1949,7 +1952,7 @@
     const undoStatus = undoLanguage
       ? loadedDictionary(undoLanguage)
         ? `<p class="hint" role="status">${tr("Το λεξικό είναι έτοιμο. Επιλέξτε ξανά «Αναίρεση γύρου».", "Dictionary ready. Select Undo round again.")}</p>`
-        : (round?.type === T.LETTERS && roundSettings().language === undoLanguage
+        : (round?.type === T.LETTERS && round.phase !== "running" && roundSettings().language === undoLanguage
           ? "" : dictionaryStatusHtml(undoLanguage))
       : "";
     const inputWarning = round?.phase === "answers" ? `<p id="answer-size-warning" role="alert" class="error-text" hidden>${tr("Η απάντηση ξεπερνά το όριο μεγέθους. Δεν άλλαξε.", "The answer exceeds the size limit. It was not changed.")}</p>` : "";
@@ -2174,7 +2177,7 @@
     const hadResults = Boolean(round.results);
     round.answers[team] = value;
     round.results = null;
-    if (round.overrides) {
+    if (round.type === T.LETTERS && round.overrides) {
       round.overrides[team] = null;
       // A checked letter answer retains the other team's visible ruling.
       if (hadResults) checkLetterAnswers(round);
