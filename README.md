@@ -32,7 +32,10 @@ snapshot and must be reloaded. If a save fails, write down the scores. An invali
 stored game is preserved, rather than silently replaced. Download the original
 save if needed; **Start a new save** requires confirmation and first creates and
 verifies a separate local backup. If that backup cannot be written, the original
-save is not overwritten.
+save is not overwritten. If a changed device clock makes a running deadline
+implausible, the coherent draw and scores are recovered without starting a
+timer. Correct the clock and reload, or confirm **Recover interrupted round**
+(with backup) before explicitly restarting the timing.
 
 See the [conditions of use, privacy and accessibility guide](docs/use-and-care.md)
 for local data, responsible distribution and accessible classroom operation.

@@ -77,6 +77,7 @@
   let staleSnapshot = false;
   let saveFailed = false;
   let restoreProblem = false;
+  let clockRecovery = false;
   let state = loadState();
   const acceptedKeys = { el: ["acceptedWords", "acceptedNamesEl"], en: ["acceptedWordsEn", "acceptedNamesEn"] };
   const lexicons = LNG.dictionary.createLanguageLoader(LNG,
@@ -437,7 +438,7 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       lastSavedSnapshot = raw;
       if (raw === null) return initialState();
-      const saved = JSON.parse(raw);
+      let saved = JSON.parse(raw);
       const s = initialState();
       if (!isObject(saved)) { restoreProblem = true; return s; }
       s.settings = normaliseSettings(saved.settings);
@@ -446,6 +447,27 @@
       }
       // Older versions could leave the previous match reference on a new bracket.
       if (saved.match == null && saved.round == null) saved.matchRef = null;
+      // A structurally coherent running round whose deadline is too far in
+      // the future may reflect a changed device clock. Validate everything
+      // else with a bounded scratch deadline, then restore the SAME draw in
+      // ready phase. Never guess elapsed time, start a timer, or overwrite
+      // the original without explicit recovery and a verified backup.
+      const interrupted = saved.round;
+      if (interrupted?.phase === "running" && Number.isSafeInteger(interrupted.endsAt) && interrupted.endsAt > 0) {
+        const frozen = savedRoundSettings(interrupted, saved.settings);
+        const seconds = interrupted.type === T.LETTERS ? frozen.secondsLetters : frozen.secondsNumbers;
+        const now = Date.now();
+        if (interrupted.endsAt > now + seconds * 1000 + 1000 &&
+            validSavedGame({ ...saved, round: { ...interrupted, endsAt: now } })) {
+          const ready = { ...interrupted, phase: "ready" };
+          delete ready.endsAt;
+          const candidate = { ...saved, round: ready };
+          if (validSavedGame(candidate)) {
+            saved = candidate;
+            clockRecovery = restoreProblem = true;
+          }
+        }
+      }
       if (validSavedGame(saved)) {
         for (const key of ["view", "bracket", "matchRef", "match", "round"]) {
           if (Object.hasOwn(saved, key)) s[key] = saved[key];
@@ -512,7 +534,7 @@
       if (recover && !validSavedGame(JSON.parse(snapshot))) throw Error("Incompatible replacement game");
       localStorage.setItem(STORAGE_KEY, snapshot);
       lastSavedSnapshot = snapshot;
-      restoreProblem = false;
+      restoreProblem = clockRecovery = false;
       saveFailed = false;
     } catch (err) {
       // Keep playing in memory but never imply that the current state was saved.
@@ -528,8 +550,9 @@
     const message = staleSnapshot
       ? tr("Άλλη καρτέλα άλλαξε την αποθήκευση. Οι αλλαγές εδώ δεν αποθηκεύονται. Από την Αρχική μπορείτε να εξαγάγετε το τρέχον παιχνίδι πριν ανανεώσετε τη σελίδα.", "Another tab changed the saved game. Changes here are not being saved. You can export the current game from Home before reloading.")
       : restoreProblem
-        ? tr("Το αποθηκευμένο παιχνίδι δεν μπορεί να ανακτηθεί με ασφάλεια. Το αρχικό αντίγραφο διατηρείται. Οι νέες αλλαγές δεν αποθηκεύονται μέχρι να επιλέξετε νέα αποθήκευση.",
-          "The saved game cannot be restored safely. The original snapshot is preserved. New changes are not saved until you choose a new save.") +
+        ? (clockRecovery ? tr("Η προθεσμία του γύρου δεν συμφωνεί με το ρολόι της συσκευής. Το σκορ, το ταμπλό και η κλήρωση ανακτήθηκαν, αλλά ο χρόνος δεν επανεκκινείται. Διορθώστε το ρολόι και ανανεώστε ή επιβεβαιώστε την ανάκτηση για νέα χρονομέτρηση. Το αρχικό αντίγραφο διατηρείται.",
+          "The round deadline does not match the device clock. The scores, bracket and draw are restored, but the timer will not restart. Correct the clock and reload, or confirm recovery for new timing. The original snapshot is preserved.") : tr("Το αποθηκευμένο παιχνίδι δεν μπορεί να ανακτηθεί με ασφάλεια. Το αρχικό αντίγραφο διατηρείται. Οι νέες αλλαγές δεν αποθηκεύονται μέχρι να επιλέξετε νέα αποθήκευση.",
+          "The saved game cannot be restored safely. The original snapshot is preserved. New changes are not saved until you choose a new save.")) +
           (saveFailed ? tr(" Η δημιουργία αντιγράφου ή η νέα αποθήκευση απέτυχε.", " The backup or new save failed.") : "")
         : saveFailed
         ? tr("Ο browser δεν αποθήκευσε τις τελευταίες αλλαγές. Εξαγάγετε το τρέχον παιχνίδι ή σημειώστε το σκορ και το ταμπλό πριν κλείσετε ή ανανεώσετε τη σελίδα.", "The browser did not save the latest changes. Export the current game or write down the score and bracket before closing or reloading.")
@@ -544,7 +567,7 @@
     if (!restoreProblem) return "";
     return `<div class="controls recovery-actions">
       <button data-action="download-save">${tr("Λήψη αρχικού αντιγράφου", "Download original save")}</button>
-      <button data-action="recover-save" ${staleSnapshot ? "disabled" : ""}>${tr("Έναρξη νέας αποθήκευσης", "Start a new save")}</button>
+      <button data-action="recover-save" ${staleSnapshot ? "disabled" : ""}>${(clockRecovery ? tr("Ανάκτηση διακοπέντος γύρου", "Recover interrupted round") : tr("Έναρξη νέας αποθήκευσης", "Start a new save"))}</button>
     </div>`;
   }
 
@@ -609,7 +632,8 @@
 
   function recoverSave() {
     if (!restoreProblem || lastSavedSnapshot === null || staleSnapshot) return;
-    askConfirmation(tr("Να αποθηκευτεί η τρέχουσα κατάσταση; Τα ασύμβατα πεδία θα παραλειφθούν. Πρώτα θα διατηρηθεί ξεχωριστό αντίγραφο της αρχικής αποθήκευσης.",
+    askConfirmation(clockRecovery ? tr("Να ανακτηθεί η τρέχουσα κατάσταση χωρίς την αβέβαιη χρονομέτρηση; Θα διατηρηθεί πρώτα αντίγραφο του αρχικού παιχνιδιού. Ο εκπαιδευτικός θα κρίνει αν και πότε θα ξεκινήσει ξανά ο χρόνος.",
+      "Recover the current game without the uncertain countdown? The original will be backed up first. The teacher decides if and when to restart the timer.") : tr("Να αποθηκευτεί η τρέχουσα κατάσταση; Τα ασύμβατα πεδία θα παραλειφθούν. Πρώτα θα διατηρηθεί ξεχωριστό αντίγραφο της αρχικής αποθήκευσης.",
       "Save the current game? Incompatible fields will be omitted. A separate backup of the original save will be preserved first."), commitRecovery);
   }
 
@@ -1173,7 +1197,7 @@
   }
 
   function beginThinking() {
-    if (!state.round || state.round.phase !== "ready" ||
+    if (clockRecovery || !state.round || state.round.phase !== "ready" ||
         (state.round.type === T.LETTERS && !loadedDictionary(roundSettings().language))) return;
     update((s) => {
       s.round.phase = "running";
@@ -2102,7 +2126,7 @@
       </div>
       <div class="hint">${tr("Τουλάχιστον", "At least")} ${rules.minVowels} ${tr("φωνήεντα και", "vowels and")} ${rules.minConsonants} ${tr("σύμφωνα", "consonants")}</div>`);
     } else if (round.phase === "ready") {
-      parts.push(`<div class="controls"><button class="big primary" data-action="start-timer" data-autofocus>${tr("Έναρξη χρόνου", "Start timer")}<kbd aria-hidden="true">Space</kbd></button></div>`);
+      parts.push(`<div class="controls"><button class="big primary" data-action="start-timer" ${clockRecovery ? "disabled" : "data-autofocus"}>${tr("Έναρξη χρόνου", "Start timer")}<kbd aria-hidden="true">Space</kbd></button></div>`);
     } else if (round.phase === "running") {
       parts.push(timerHtml(roundSeconds()));
       parts.push(`<div class="message silence">${tr("🤫 Σιωπή στην κερκίδα: γράψτε κι εσείς στο χαρτί σας!", "🤫 Quiet, audience: write your own answer on paper!")}</div>`);
@@ -2158,7 +2182,7 @@
     // While answers are typed, the numbers appear on each team's keypad.
     if (round.phase !== "answers") parts.push(numbersTilesHtml(round));
     if (round.phase === "ready") {
-      parts.push(`<div class="controls"><button class="big primary" data-action="start-timer" data-autofocus>${tr("Έναρξη χρόνου", "Start timer")}<kbd aria-hidden="true">Space</kbd></button></div>`);
+      parts.push(`<div class="controls"><button class="big primary" data-action="start-timer" ${clockRecovery ? "disabled" : "data-autofocus"}>${tr("Έναρξη χρόνου", "Start timer")}<kbd aria-hidden="true">Space</kbd></button></div>`);
     } else if (round.phase === "running") {
       parts.push(timerHtml(roundSeconds()));
       parts.push(`<div class="message silence">${tr("🤫 Σιωπή στην κερκίδα: γράψτε κι εσείς στο χαρτί σας!", "🤫 Quiet, audience: write your own answer on paper!")}</div>`);

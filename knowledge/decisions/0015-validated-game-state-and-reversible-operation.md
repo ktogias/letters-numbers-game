@@ -73,6 +73,13 @@ proposed knowledge, not owner semantic acceptance or merge authority.
    or restart a running round with no valid deadline. Such contradictions
    enter explicit recovery when restoring local state, or are rejected on
    import without changing the existing save.
+   A positive safe-integer local countdown deadline beyond the configured
+   duration plus tolerance is a distinct possible device-clock discrepancy.
+   Validate the entire running state with a bounded scratch deadline, then
+   validate the same draw in ready phase. Preserve match, bracket and original
+   bytes; only explicit recovery with a verified backup permits a fresh
+   teacher-started countdown. No elapsed time is guessed and invalid imports
+   retain the strict deadline bound.
    Reject unsupported top-level game
    and version-envelope fields, and bound individual keys and text values.
    The existing 2 MiB import size and structural budget remain transport

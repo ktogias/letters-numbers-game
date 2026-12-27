@@ -66,6 +66,12 @@ x-project-knowledge:
    saved-draw exception in [numbers round](numbers-round.md)); new draws do
    not generate such a target. Earlier history does not retain full
    historical answer/rule evidence, so it cannot be re-adjudicated.
+   If a local running round has a positive safe-integer deadline beyond
+   the frozen duration plus tolerance, but all other evidence is coherent,
+   recover the same draw in ready phase and retain scores and bracket.
+   The teacher must confirm recovery with a verified original backup before
+   deliberately starting a fresh timer; correcting the device clock and
+   reloading also remains possible. Invalid imports still fail closed.
    An invalid local snapshot leaves its original bytes intact and shows an
    explicit recovery warning; ordinary navigation cannot overwrite it.
    Explicit new saving requires confirmation and a separate verified backup,

@@ -2175,6 +2175,43 @@ test("unreleased saves with missing ruling or deadline require explicit recovery
   }
 });
 
+test("clock rollback recovers an otherwise coherent match without guessing the timer", async () => {
+  const snapshot=judgeRound(["", ""]);
+  snapshot.match=tournament.recordRound(snapshot.match,{type:"letters",points:[4,2]});
+  snapshot.round.phase="running";
+  snapshot.round.endsAt=Date.now()+3600000;
+  const raw=JSON.stringify(snapshot), storage={value:raw};
+  const game=setupBrowser(snapshot,{storage,autoConfirm:false});
+  assert.match(game.notice.textContent,/clock|deadline/i);
+  assert.match(game.app.innerHTML,/data-action="start-timer"/);
+  assert.equal(storage.value,raw);
+  game.click("start-timer");
+  assert.equal(storage.value,raw);
+  game.click("recover-save");game.click("close-modal");
+  assert.equal(storage.value,raw);
+  game.click("recover-save");game.click("confirm-action");
+  assert.ok(Object.values(storage.backups).includes(raw));
+  assert.deepEqual(game.state().match,snapshot.match);
+  assert.deepEqual(game.state().round.tiles,snapshot.round.tiles);
+  assert.equal(game.state().round.phase,"ready");
+  assert.equal(game.state().round.endsAt,undefined);
+  assert.equal(setupBrowser(game.state()).notice.hidden,true);
+  const failedStorage={value:raw,backupError:new Error("quota")};
+  const failed=setupBrowser(snapshot,{storage:failedStorage,confirm:()=>true});
+  failed.click("recover-save");
+  assert.equal(failedStorage.value,raw);
+  assert.match(failed.notice.textContent,/backup.*failed/i);
+  assert.match(failed.app.innerHTML,/data-action="start-timer" disabled/);
+  const bad={...snapshot,round:{...snapshot.round,answers:["XON",""]}};
+  const badGame=setupBrowser(bad);
+  assert.doesNotMatch(badGame.app.innerHTML,/data-action="start-timer"/);
+  const prior={view:"home",settings:{language:"en"}};
+  const importer=setupBrowser(prior,{confirm:()=>true});
+  importer.click("open-data");await importer.importFile(raw);
+  assert.equal(importer.reloads(),0);
+  assert.deepEqual(importer.state(),prior);
+});
+
 test("recovery from a malformed snapshot without title uses a safe default", () => {
   const snapshot={view:"match",match:{teams:{}},settings:{language:"en"}};
   const raw=JSON.stringify(snapshot),storage={value:raw};

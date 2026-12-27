@@ -524,6 +524,29 @@ async function checkRecovery(match, numbers) {
   console.log("PASS rejected original preserved until explicit verified backup");
 }
 
+async function checkClockRecovery(match, numbers) {
+  const interrupted={view:"match", match:T.recordRound(match,{type:"letters",points:[5,3]}),
+    settings:{language:"en",sound:false},round:{...numbers,phase:"running",endsAt:Date.now()+3600000}};
+  await seed(interrupted);
+  assert.match(await evaluate('document.querySelector("#save-notice").textContent'),/clock/i);
+  assert.equal(await evaluate(`document.querySelector('[data-action="start-timer"]').disabled`),true);
+  assert.deepEqual(await read(),interrupted);
+  await click('[data-action="recover-save"]',true);await click('[data-action="close-modal"]');
+  assert.deepEqual(await read(),interrupted);
+  await click('[data-action="recover-save"]',true);await click('[data-action="confirm-action"]');
+  await until(async()=> (await read()).round.phase==="ready","clock recovery keeps draw");
+  const recovered=await read();
+  assert.deepEqual(recovered.match,interrupted.match);
+  assert.deepEqual(recovered.round.numbers,interrupted.round.numbers);
+  assert.equal(recovered.round.endsAt,undefined);
+  assert.equal(await evaluate('document.querySelector("#save-notice").hidden'),true);
+  assert.ok((await evaluate('Object.keys(localStorage).filter(k=>k.startsWith("lng-state-v1-recovery")).map(k=>localStorage.getItem(k))')).includes(JSON.stringify(interrupted)));
+  await click('[data-action="start-timer"]');
+  await until(async()=> (await read()).round.phase==="running","explicit fresh countdown");
+  assert.ok((await read()).round.endsAt<=Date.now()+31000);
+  console.log("PASS clock-discrepant local save retains scores and draw, backup, explicit fresh countdown");
+}
+
 async function checkRestoredTimer(match, numbers) {
   // Restore a partially elapsed 30-second round without a user gesture.
   // Synthetic deadlines are short so CI doesn't wait an entire classroom round.
@@ -877,6 +900,7 @@ async function main() {
   await checkOperatorSafety(match, numbers);
   await checkResultCorrection();
   await checkRecovery(match, numbers);
+  await checkClockRecovery(match, numbers);
   await checkRestoredTimer(match, numbers);
   await checkFairDrawAndCaps();
   await checkSetupDrafts();
