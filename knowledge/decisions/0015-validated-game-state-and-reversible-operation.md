@@ -54,8 +54,11 @@ proposed knowledge, not owner semantic acceptance or merge authority.
 
 1. Apply shared shape and semantic validation to both local restoration
    and imported game snapshots. Check canonical regulation sequence,
-   recorded history, active round and match/bracket references, legal
-   draws and frozen rules, answer/result linkage and safe arithmetic.
+   historical round types and bounded awarded points, score accounting,
+   and match/bracket references. For the active round, check legal draw
+   and frozen rules, and latest reveal/answer/result linkage and safe
+   arithmetic. Earlier historical rounds do not retain all evidence
+   needed for independent re-adjudication.
    Do not treat arbitrary JSON as authentic game evidence. A contradictory
    saved state is preserved byte-for-byte for explicit recovery rather
    than silently reconstructing its match outcome. No released older save

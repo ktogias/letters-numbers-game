@@ -284,7 +284,15 @@ async function checkFreePlay() {
   assert.equal(state.settings.secondsNumbers, 30);
   await click('[data-action="free-play"]');
   await click('[data-action="next-letters"]');
-  for (let i = 0; i < 9; i++) await click('[data-action="' + (i < 4 ? "vowel" : "consonant") + '"]');
+  await click('[data-action="vowel"]');
+  const partial = await read();
+  assert.equal(partial.round.phase,"pick");
+  assert.equal(partial.round.tiles.length,1);
+  await reload();
+  assert.equal(await evaluate('!!document.querySelector("[data-action=recover-save]")'),false);
+  assert.equal((await read()).round.phase,"pick");
+  assert.deepEqual((await read()).round.tiles,partial.round.tiles);
+  for (let i = 1; i < 9; i++) await click('[data-action="' + (i < 4 ? "vowel" : "consonant") + '"]');
   const start = Date.now();
   await click('[data-action="start-timer"]', true);
   state = await read();
@@ -317,7 +325,7 @@ async function checkFreePlay() {
   await reload();
   assert.equal(await evaluate('!!document.querySelector("[data-action=recover-save]")'),false);
   assert.deepEqual((await read()).match.history,letterHistory);
-  console.log("PASS actual offline 45s letters, reload, frozen language and scoring");
+  console.log("PASS actual offline 45s letters, partial draw and timer reload, frozen language and scoring");
   await click('[data-action="next-numbers"]');
   assert.deepEqual(await evaluate('(({backgroundColor,boxShadow})=>[backgroundColor,boxShadow])(getComputedStyle(document.querySelector(".tile.number.empty")))'),
     ["rgba(0, 0, 0, 0)", "none"], "undrawn number slots look empty");
@@ -481,12 +489,21 @@ async function checkCalculationInput(match, numbers) {
   await seed({ view:"match", match, round:{...numbers, answers:[oversized,""]}, settings:{language:"en",sound:false} });
   assert.equal(await evaluate('!!document.querySelector("[data-action=recover-save]")'),true);
   assert.equal((await read()).round.answers[0], oversized);
+  const rejectedRaw=await evaluate('localStorage.getItem("lng-state-v1")');
+  await click('[data-action="recover-save"]');
+  await click('[data-action="close-modal"]');
+  assert.equal(await evaluate('localStorage.getItem("lng-state-v1")'),rejectedRaw);
+  await click('[data-action="recover-save"]',true);
+  await click('[data-action="confirm-action"]');
+  await until(async()=> (await read()).match===null,"recovery of oversized original");
+  assert.ok((await evaluate('Object.keys(localStorage).filter(k=>k.startsWith("lng-state-v1-recovery")).map(k=>localStorage.getItem(k))')).includes(rejectedRaw));
+  assert.equal(await evaluate('document.querySelector("#save-notice").hidden'),true);
   await seed({ view:"match", match, round:numbers, settings:{language:"en",sound:false} });
   await enterAnswer(0, "5*4+1");
   await click('[data-action="reveal"]');
   assert.equal((await read()).round.results[0].value, 21);
   assert.deepEqual((await read()).round.points,[10,0]);
-  console.log("PASS overcomplex paste is localized; corrected calculation scores");
+  console.log("PASS overcomplex paste localized, explicit oversized-save recovery, corrected calculation scores");
 }
 
 async function checkRecovery(match, numbers) {

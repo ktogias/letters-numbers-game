@@ -58,8 +58,11 @@ x-project-knowledge:
 6. With browser storage available, settings, bracket, current match and round,
    active countdown deadline and judge-accepted words survive a reload. Validate
    bracket topology, winner fields, active match references, canonical round
-   order, history, score accounting and legal round evidence through the same
-   semantic validation boundary before restoring or importing.
+   order, historical round types and bounded points, and score accounting
+   through the same semantic validation boundary before restoring or importing.
+   Validate the active draw and, for a revealed round, the latest recorded
+   evidence against answers, results and points. Earlier history does not
+   retain full historical answer/rule evidence, so it cannot be re-adjudicated.
    If a snapshot is invalid, keep its original bytes and show a warning; do not
    overwrite it through normal navigation. Explicit new saving requires
    confirmation and a separate verified backup, and fails closed if backup
