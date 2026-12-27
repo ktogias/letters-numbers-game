@@ -169,6 +169,13 @@ Dictionaries load locally on demand when a letters round needs its language; a n
 - The [canonical project knowledge](knowledge/index.md) contains requirements,
   decisions and sources and is validated using [gnostoa](https://github.com/ktogias/gnostoa)
   (`.knowledge-kit`, v0.2.0). See [AGENTS.md](AGENTS.md) for change workflow.
+
+## Development approach
+
+The original application code was generated entirely by AI coding agents
+(Claude and Codex), without manual code writing, under human direction.
+Development included automated testing and iterative reviews by multiple AI
+code-review tools.
 <!-- /repository-only -->
 
 ## Licences and sources
@@ -193,6 +200,6 @@ command requires Hunspell 1.7.6. Only a browser is needed to play.
 
 ## Acknowledgements
 
-Thanks to the parents who first brought this game to their school celebrations,
-kept the tradition alive over the years, and inspired the creation of this new
-version.
+Thanks to the parents and teachers who first brought this game to their
+school celebrations, kept the tradition alive over the years, and inspired
+the creation of this new version.
