@@ -152,7 +152,7 @@ async function openOfflineGame() {
 
 async function checkLazyDictionaries() {
   assert.deepEqual(await evaluate('[typeof LNG.wordsEl, typeof LNG.wordsEn]'), ["undefined", "undefined"]);
-  const match = T.createMatch(["A", "B"], "short");
+  const match = T.createMatch(["A", "B"], "free");
   const history = {
     acceptedWords: ["ΔΟΚΙΜΗ"], acceptedWordsEn: ["ZTEST"],
     acceptedNamesEl: ["ΝΕΟΝ"], acceptedNamesEn: ["ZNAME"],
@@ -167,7 +167,7 @@ async function checkLazyDictionaries() {
   await command("Network.setBlockedURLs", { urls: ["*data/words-en.js"] });
   await seed({ ...history, view: "match", match, settings: { language: "el", sound: false },
     round: { type: "letters", phase: "ready", tiles: [..."APPLEORST"], answers: ["", ""],
-      settings: { language: "en", secondsLetters: 45, letterCount: 9 }, recorded: false } });
+      settings: { language: "en", secondsLetters: 45, letterCount: 9,minVowels:3 }, recorded: false } });
   await until(() => evaluate('!!document.querySelector("[data-action=retry-dictionary]")'), "missing dictionary");
   assert.equal(await evaluate('!!document.querySelector("[data-action=start-timer]")'), false);
   await evaluate('document.body.dispatchEvent(new KeyboardEvent("keydown",{key:" ",code:"Space",bubbles:true}))');
@@ -176,7 +176,7 @@ async function checkLazyDictionaries() {
   // its dictionary is unavailable. After retry revalidate the actual answer.
   await seed({ ...history, view: "match", match, settings: { language: "el", sound: false },
     round: { type: "letters", phase: "answers", tiles: [..."APPLEORST"], answers: ["APPLE", ""],
-      settings: { language: "en", secondsLetters: 45, letterCount: 9 }, recorded: false,
+      settings: { language: "en", secondsLetters: 45, letterCount: 9,minVowels:3 }, recorded: false,
       results: [{ status: "letters", word: "APPLE", length: 5 }, null], overrides: [null, null] } });
   assert.equal(await evaluate('!!document.querySelector("[data-action=reveal]")'), false);
   await evaluate('document.body.dispatchEvent(new KeyboardEvent("keydown",{key:"Enter",code:"Enter",bubbles:true}))');
@@ -194,7 +194,7 @@ async function checkLazyDictionaries() {
   // Requesting undo loads it without mutating score or remembered words;
   // only the subsequent confirmed undo reverses that specific learning.
   const prior = T.recordRound(match, { type: "letters", points: [3,0], detail: {
-    tiles: "XONXENABC", words: ["XON", ""],
+    tiles: "XONIENABC", words: ["XON", ""],
     learning: { language: "en", allowProperNames: false, changes: [{ word: "XON", added: true }] },
   } });
   await seed({ ...history, acceptedWordsEn: ["ZTEST", "XON"], view: "match", match: prior,
@@ -217,13 +217,13 @@ async function checkLazyDictionaries() {
 
 async function checkRunningUndoRetry() {
   const prior = T.recordRound(T.createMatch(["A","B"], "free"), { type: "letters", points: [3,0], detail: {
-    tiles: "XONXENABC", words: ["XON", ""],
+    tiles: "XONIENABC", words: ["XON", ""],
     learning: { language: "en", allowProperNames: false, changes: [{ word: "XON", added: true }] },
   } });
   await command("Network.setBlockedURLs", { urls: ["*data/words-en.js"] });
   await seed({ acceptedWordsEn:["XON"], view:"match", match:prior, settings:{language:"en",sound:false},
     round:{type:"letters",phase:"running",tiles:[..."APPLEORST"],answers:["",""],recorded:false,
-      endsAt:Date.now()+120000,settings:{language:"en",letterCount:9,secondsLetters:120}} });
+      endsAt:Date.now()+120000,settings:{language:"en",letterCount:9,minVowels:3,secondsLetters:120}} });
   await click('[data-action="undo"]');
   await until(() => evaluate('!!document.querySelector("[data-action=retry-dictionary]")'), "historical dictionary failure while active timer runs", 3000);
   assert.equal((await read()).round.phase,"running");
@@ -313,6 +313,10 @@ async function checkFreePlay() {
   assert.equal((await read()).match.history.length, 1);
   assert.deepEqual((await read()).round.points,[18,0]);
   assert.deepEqual((await read()).match.scores,[18,0]);
+  const letterHistory=(await read()).match.history;
+  await reload();
+  assert.equal(await evaluate('!!document.querySelector("[data-action=recover-save]")'),false);
+  assert.deepEqual((await read()).match.history,letterHistory);
   console.log("PASS actual offline 45s letters, reload, frozen language and scoring");
   await click('[data-action="next-numbers"]');
   assert.deepEqual(await evaluate('(({backgroundColor,boxShadow})=>[backgroundColor,boxShadow])(getComputedStyle(document.querySelector(".tile.number.empty")))'),
@@ -336,12 +340,16 @@ async function checkFreePlay() {
   assert.equal((await read()).round.results[0].value, state.round.target);
   assert.deepEqual((await read()).round.points,[10,0]);
   assert.deepEqual((await read()).match.scores,[28,0]);
+  const numberHistory=(await read()).match.history;
+  await reload();
+  assert.equal(await evaluate('!!document.querySelector("[data-action=recover-save]")'),false);
+  assert.deepEqual((await read()).match.history,numberHistory);
   assertFit(await geometry(), "numbers reveal");
   console.log("PASS numbers 30s and score");
 }
 
 async function checkClassroomFilter(match) {
-  const schoolSettings = {language:"en", sound:false, classroomFilter:true, allowProperNames:true, letterCount:9};
+  const schoolSettings = {language:"en", sound:false, classroomFilter:true, allowProperNames:true, letterCount:9,minVowels:2};
   await seed({view:"match",match,settings:schoolSettings,
     round:{type:"letters",phase:"answers",settings:schoolSettings,tiles:[..."FUCKBITCH"],
       answers:["",""],results:null,overrides:[null,null],recorded:false}});
@@ -422,7 +430,7 @@ async function checkProjectorAndNarrowLayouts(match) {
     assert.deepEqual(fitted.filter((el) => el.cut || (name && el.px < 10)), [], label);
   }
   // A visible storage warning must not push the controls off the screen.
-  await seed({ view: "match", match: T.createMatch(["Α", "Β"], "short"), round: { type: "numbers", phase: "choose",
+  await seed({ view: "match", match: T.createMatch(["Α", "Β"], "free"), round: { type: "numbers", phase: "choose",
     numbers: [], target: null, answers: ["", ""] }, settings: { language: "el", sound: false } });
   await evaluate(`{ const n = document.querySelector("#save-notice"); n.textContent = "x"; n.hidden = false; }`);
   assertFit(await geometry(), "match with a storage warning");
@@ -456,7 +464,7 @@ async function checkProjectorAndNarrowLayouts(match) {
   console.log("PASS longest team names on the projector and narrow layouts");
   await seed({ view: "match", match, settings: { language: "en", sound: false },
     round: { type: "letters", phase: "answers", settings: { language: "en", letterCount: 9 },
-      tiles: [..."ABCDEFIJK"], answers: ["ABCDEFIJK", "KJIFEDCBA"], overrides: [null, null], recorded: false } });
+      tiles: [..."ABCDOEIJK"], answers: ["ABCDOEIJK", "KJIEODCBA"], overrides: [null, null], recorded: false } });
   await click('[data-action="check"]');
   assertFit(await geometry(), "two checked unknown words");
   console.log("PASS 1600×900 bracket, both settings languages and checked words");
@@ -468,11 +476,12 @@ async function checkCalculationInput(match, numbers) {
   await enterAnswer(0, oversized);
   assert.equal(await evaluate('document.querySelector("#answer-size-warning").hidden'), false);
   assert.equal((await read()).round.answers[0], "");
-  // Older saves can still contain oversized input. Preserve it until edited;
-  // the parser rejects it rather than silently truncating any expression.
+  // Oversized persisted input is rejected without replacing the original.
+  // A new valid draw can still be scored after explicit recovery.
   await seed({ view:"match", match, round:{...numbers, answers:[oversized,""]}, settings:{language:"en",sound:false} });
-  await click('[data-action="check"]');
-  assert.equal((await read()).round.results[0].code, "too-complex");
+  assert.equal(await evaluate('!!document.querySelector("[data-action=recover-save]")'),true);
+  assert.equal((await read()).round.answers[0], oversized);
+  await seed({ view:"match", match, round:numbers, settings:{language:"en",sound:false} });
   await enterAnswer(0, "5*4+1");
   await click('[data-action="reveal"]');
   assert.equal((await read()).round.results[0].value, 21);
@@ -534,7 +543,7 @@ async function checkOperatorSafety(match, numbers) {
     round:{type:"letters",phase:"pick",tiles:[],answers:["",""],overrides:[null,null],recorded:false}});
   await keys("f","KeyF",70);
   assert.equal((await read()).round.tiles.length,1,"one vowel per press");
-  const round = {type:"letters",phase:"answers",settings,tiles:[..."XONXENABC"],answers:["XON","XEN"],
+  const round = {type:"letters",phase:"answers",settings,tiles:[..."XONIENABC"],answers:["XON","XEN"],
     results:null,overrides:[null,null],recorded:false};
   await seed({view:"match",match,settings,round});
   await click('[data-action="reveal"]');
@@ -840,13 +849,13 @@ async function main() {
   await checkLazyDictionaries();
   await checkLateLanguageLoad();
   await checkFreePlay();
-  const match = T.createMatch(["Team A", "Team B"], "short");
+  const match = T.createMatch(["Team A", "Team B"], "free");
   await checkClassroomFilter(match);
   await checkTournament();
   await checkProjectorAndNarrowLayouts(match);
   const numbers = { type: "numbers", phase: "answers", numbers: [1,2,3,4,5,6], target: 21,
     solution: { steps: [{ a:5,op:"*",b:4,result:20 },{ a:20,op:"+",b:1,result:21 }] },
-    answers: ["",""], results: null, recorded: false, settings: { language:"en", secondsNumbers:30 } };
+    answers: ["",""], results: null, recorded: false, settings: { language:"en", secondsNumbers:30,targetMin:10 } };
   await checkCalculationInput(match, numbers);
   await checkOperatorSafety(match, numbers);
   await checkResultCorrection();

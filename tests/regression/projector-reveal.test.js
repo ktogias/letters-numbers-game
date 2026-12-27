@@ -86,7 +86,8 @@ test("the offline reveal scores answers and filters suggestions on new and resto
   assert.match(app.innerHTML, /δώρου<span/);
   assert.doesNotMatch(app.innerHTML, /ΠΟΡΔΟΥ|ΦΟΥΡΟΥ/);
 
-  after.round.tiles = [..."ΥΥΩΩΦΦΞΨΨ"];
+  after.match = tournament.recordRound(tournament.createMatch(["Όρκες", "Φλαμίνγκο"], "free"), {type:"letters",points:[0,0]});
+  after.round = {...after.round, tiles:[..."ΥΥΩΩΦΦΞΨΧ"], answers:["",""], results:[{status:"empty",word:"",length:0},{status:"empty",word:"",length:0}], points:[0,0]};
   after.settings.title = "Τελικός του σχολείου";
   saved = JSON.stringify(after);
   assert.equal(openGame().title, "Τελικός του σχολείου");
@@ -217,10 +218,10 @@ function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.
 test("the bracket resumes the same match without losing score, history or current round", () => {
   const match = tournament.recordRound(tournament.createMatch(["Α", "Β"], "short"),
     { type: "letters", points: [5, 3] });
-  const round = { type: "numbers", phase: "choose", numbers: [], target: null, answers: ["", ""] };
+  const round = { type: "numbers", phase: "choose", numbers: [], target: null, answers: ["", ""],recorded:false };
   const game = setupBrowser({
     view: "match", match, round,
-    bracket: tournament.createBracket(["Α", "Β", "Γ", "Δ"]),
+    bracket: tournament.createBracket(["Α", "Β", "Γ", "Δ"],{matchFormat:"short"}),
     matchRef: { round: 0, match: 0, teams: [0, 1] },
   });
   game.click("show-bracket");
@@ -241,7 +242,8 @@ test("replacing a suspended match requires confirmation and only then resets it"
   const game = setupBrowser({
     view: "bracket",
     match: tournament.createMatch(["Α", "Β"], "short", [7, 3]),
-    bracket: tournament.createBracket(["Α", "Β", "Γ", "Δ"]),
+    round:{type:"letters",phase:"pick",tiles:[],answers:["",""]},
+    bracket: tournament.createBracket(["Α", "Β", "Γ", "Δ"],{matchFormat:"short",headStarts:[7,3,0,0]}),
     matchRef: { round: 0, match: 0, teams: [0, 1] },
   }, { confirm: () => { asked += 1; return true; } });
   game.click("play-match", { round: "0", match: "1" });
@@ -277,8 +279,8 @@ test("replacing a tournament persists a reloadable bracket before its first matc
   const match = tournament.createMatch(["Α", "Β"], "short");
   const matchRef = { round: 0, match: 0, teams: [0, 1] };
   const game = setupBrowser({
-    view: "match", match, matchRef,
-    bracket: tournament.createBracket(["Α", "Β", "Γ", "Δ"]),
+    view: "match", match, matchRef, round:{type:"letters",phase:"pick",tiles:[],answers:["",""]},
+    bracket: tournament.createBracket(["Α", "Β", "Γ", "Δ"],{matchFormat:"short"}),
   }, { confirm: () => true });
   game.click("go-home");
   game.click("setup-tournament");
@@ -294,11 +296,17 @@ test("replacing a tournament persists a reloadable bracket before its first matc
 });
 
 test("saved letter totals outside the Settings range fall back in games and active rounds", () => {
-  const game = setupBrowser({
+  const initial = {
     view: "match", settings: { letterCount: 0, sound: false },
     match: tournament.createMatch(["Α", "Β"], "short"),
     round: { type: "letters", phase: "pick", tiles: [], answers: ["", ""], settings: { letterCount: -1 } },
-  });
+  };
+  const game=setupBrowser(initial,{confirm:()=>true});
+  assert.match(game.app.innerHTML,/data-action="recover-save"/);
+  assert.deepEqual(game.state(),initial);
+  game.click("recover-save");
+  game.click("free-play");
+  game.click("next-letters");
   game.click("vowel");
   assert.equal(game.state().settings.letterCount, 9);
   assert.equal(game.state().round.settings.letterCount, 9);
@@ -307,7 +315,7 @@ test("saved letter totals outside the Settings range fall back in games and acti
 
 test("a stale tab cannot replace an already-saved score or resume writing before reload", () => {
   const before = {
-    view: "match", match: tournament.createMatch(["Α", "Β"], "short"),
+    view: "match", match: tournament.createMatch(["Α", "Β"], "free"),
     round: { type: "numbers", phase: "choose", numbers: [], target: null, answers: ["", ""] },
   };
   const storage = { value: JSON.stringify(before) };
@@ -329,11 +337,11 @@ test("a stale tab cannot replace an already-saved score or resume writing before
 
 test("starting a standalone match asks before discarding a saved tournament", () => {
   const match = tournament.createMatch(["Α", "Β"], "short", [7, 3]);
-  const bracket = tournament.createBracket(["Α", "Β", "Γ", "Δ"]);
+  const bracket = tournament.createBracket(["Α", "Β", "Γ", "Δ"],{matchFormat:"short",headStarts:[7,3,0,0]});
   const matchRef = { round: 0, match: 0, teams: [0, 1] };
   let allow = false;
   const prompts = [];
-  const game = setupBrowser({ view: "home", bracket, match, matchRef }, {
+  const game = setupBrowser({ view: "home", bracket, match, matchRef, round:{type:"letters",phase:"pick",tiles:[],answers:["",""]} }, {
     confirm(message) { prompts.push(message); return allow; },
   });
   const form = { team: ["Ένα", "Δύο"], format: "short" };
@@ -354,10 +362,10 @@ test("starting a standalone match asks before discarding a saved tournament", ()
 
 test("canceling a new tournament or free play preserves the active tournament match", () => {
   const match = tournament.createMatch(["Α", "Β"], "short", [5, 2]);
-  const bracket = tournament.createBracket(["Α", "Β", "Γ", "Δ"]);
+  const bracket = tournament.createBracket(["Α", "Β", "Γ", "Δ"],{matchFormat:"short",headStarts:[5,2,0,0]});
   const matchRef = { round: 0, match: 0, teams: [0, 1] };
   const prompts = [];
-  const game = setupBrowser({ view: "home", bracket, match, matchRef }, {
+  const game = setupBrowser({ view: "home", bracket, match, matchRef, round:{type:"letters",phase:"pick",tiles:[],answers:["",""]} }, {
     confirm(message) { prompts.push(message); return false; },
   });
   game.click("free-play");
@@ -376,7 +384,7 @@ test("canceling a new tournament or free play preserves the active tournament ma
 test("replacing a saved bracket warns about a coexisting independent match", () => {
   const bracket = tournament.createBracket(["Α", "Β", "Γ", "Δ"]);
   const match = tournament.createMatch(["Ομάδα Α", "Ομάδα Β"], "free", [6, 4]);
-  const round = { type: "numbers", phase: "choose", numbers: [], target: null, answers: ["", ""] };
+  const round = { type: "numbers", phase: "choose", numbers: [], target: null, answers: ["", ""],recorded:false };
   for (const [action, formId, values] of [
     ["setup-match", "match-form", { team: ["Ένα", "Δύο"], format: "short" }],
     ["setup-tournament", "tournament-form", {
@@ -400,9 +408,10 @@ test("replacing a saved bracket warns about a coexisting independent match", () 
 
 test("a failed winner save is visible until the in-memory bracket is saved successfully", () => {
   let match = tournament.createMatch(["Α", "Β"], "short");
-  for (const type of match.rounds) match = tournament.recordRound(match, { type, points: [5, 3] });
-  const bracket = tournament.createBracket(["Α", "Β", "Γ", "Δ"]);
-  const before = { view: "result", bracket, match, matchRef: { round: 0, match: 0, teams: [0, 1] } };
+  match=tournament.recordRound(match,{type:"letters",points:[5,3]});
+  match=tournament.recordRound(match,{type:"numbers",points:[10,0]});
+  const bracket = tournament.createBracket(["Α", "Β", "Γ", "Δ"],{matchFormat:"short"});
+  const before = { view: "result", bracket, match, round:{type:"numbers",phase:"reveal",numbers:[2,3,4,6],target:20,settings:{numberCount:4,targetMin:10},answers:["(2+3)*4",""],results:[{ok:true,value:20},null],points:[10,0],recorded:true},matchRef: { round: 0, match: 0, teams: [0, 1] } };
   const storage = { value: JSON.stringify(before), error: new Error("QuotaExceeded") };
   const game = setupBrowser(before, { storage, confirm: () => true });
   game.click("finish-match");
@@ -450,10 +459,11 @@ test("a saved legacy letter round keeps Greek rules while English UI and next ro
 test("English names mode, judge acceptance, reload and mode switch do not leak into plain word scoring", () => {
   const initial = { view: "match", settings: { sound: false, language: "en", allowProperNames: true },
     match: tournament.createMatch(["Red", "Blue"], "free"),
-    round: { type: "letters", phase: "answers", settings: {language:"en",allowProperNames:true,letterCount:9,sound:false},
+    round: { type: "letters", phase: "answers", settings: {language:"en",allowProperNames:true,letterCount:9,sound:false,minVowels:2},
       tiles: [..."LONDONABCX"], answers: ["LONDON", "XON"], results: null, overrides: [null, null], recorded: false } };
   // Use a formable unknown token to exercise the judge; the token is not asserted to be a real name.
   initial.round.settings.letterCount = 10;
+  initial.round.settings.minVowels = 3;
   const game = setupBrowser(initial);
   game.click("check");
   assert.equal(game.state().round.results[0].status, "valid");
@@ -484,7 +494,7 @@ test("English names mode, judge acceptance, reload and mode switch do not leak i
   restored.click("vowel");
   const next = restored.state();
   assert.equal(next.round.settings.allowProperNames, false);
-  next.round = {...next.round, phase:"answers", settings:{...next.round.settings,letterCount:10}, tiles:[..."LONDONABCX"], answers:["XON","CAB"], results:null, overrides:[null,null], recorded:false};
+  next.round = {...next.round, phase:"answers", settings:{...next.round.settings,letterCount:10,minVowels:3}, tiles:[..."LONDONABCX"], answers:["XON","CAB"], results:null, overrides:[null,null], recorded:false};
   const plain = setupBrowser(next);
   plain.click("check");
   assert.equal(plain.state().round.results[0].status, "dictionary");
@@ -505,7 +515,7 @@ test("ordinary-sense ruling on a name-only spelling applies to that round across
   const initial = { view: "match", settings: { sound: false, language: "en", allowProperNames: false },
     match: tournament.createMatch(["Red", "Blue"], "free"),
     round: { type: "letters", phase: "answers", settings: {language:"en",allowProperNames:false,letterCount:10,sound:false},
-      tiles: [..."CHILEONDBX"], answers: ["CHILE", "XON"], results: null, overrides: [null, null], recorded: false } };
+      tiles: [..."CHILEONABX"], answers: ["CHILE", "XON"], results: null, overrides: [null, null], recorded: false } };
   const game = setupBrowser(initial);
   game.click("check");
   assert.equal(game.state().round.results[0].status, "proper-name");
@@ -543,7 +553,7 @@ test("ordinary-sense ruling on a name-only spelling applies to that round across
 function judgeRound(answers, allowProperNames = false, extra = {}) {
   const settings = { sound: false, language: "en", allowProperNames, letterCount: 9 };
   return { view: "match", settings, match: tournament.createMatch(["Red", "Blue"], "free"),
-    round: { type: "letters", phase: "answers", settings, tiles: [..."XONXENABC"], answers,
+    round: { type: "letters", phase: "answers", settings, tiles: [..."XONIENABC"], answers,
       results: null, overrides: [null, null], recorded: false }, ...extra };
 }
 
@@ -623,7 +633,7 @@ test("undo ignores legacy or malformed learning metadata rather than guessing di
   const initial = judgeRound(["XON","XEN"], false, {acceptedWordsEn:["XON","XEN"]});
   for (const learning of [undefined, {language:"en",allowProperNames:false,changes:[{word:"XON",added:true},{word:"Y1",added:true}]}]) {
     const scored = {...initial, match:tournament.recordRound(initial.match,{type:"letters",points:[3,3],
-      detail:{tiles:"XONXENABC",words:["XON","XEN"],learning}})};
+      detail:{tiles:"XONIENABC",words:["XON","XEN"],learning}})};
     let question;
     const game = setupBrowser(scored,{confirm:(message)=>{question=message; return true;}});
     game.click("undo");
@@ -672,7 +682,7 @@ test("a newly bundled spelling does not bypass learning-history shape or duplica
     [{word:"XEN",added:true},{word:"XON",added:"true"}],
   ]) {
     const scored = {...initial,match:tournament.recordRound(initial.match,{type:"letters",points:[3,3],
-      detail:{tiles:"XONXENABC",words:["XON","XEN"],learning:{language:"en",allowProperNames:false,changes}}})};
+      detail:{tiles:"XONIENABC",words:["XON","XEN"],learning:{language:"en",allowProperNames:false,changes}}})};
     const game = setupBrowser(scored,{confirm:()=>true,dictionaryUpdate:{properNamesEn:"XON"}});
     game.click("undo");
     assert.deepEqual(game.state().match.scores,[0,0]);
@@ -681,14 +691,16 @@ test("a newly bundled spelling does not bypass learning-history shape or duplica
 });
 
 
-test("restored tied result resumes the tournament and Enter leads to a tiebreak", () => {
+test("restored tied match resumes the tournament and Enter leads to a tiebreak", () => {
   const match = tournament.recordRound(tournament.recordRound(tournament.createMatch(["A", "B"], "short"),
-    {type:"letters", points:[3,3]}), {type:"numbers", points:[5,5]});
-  const round = {type:"numbers",phase:"reveal",numbers:[2,3,4,6],target:5,answers:["2+3","2+3"],
-    results:[{ok:true,value:5},{ok:true,value:5}],points:[5,5],recorded:true};
-  const bracket = tournament.createBracket(["A","B","C","D"]);
+    {type:"letters", points:[3,3]}), {type:"numbers", points:[10,10]});
+  const round = {type:"numbers",phase:"reveal",numbers:[2,3,4,6],target:20,settings:{targetMin:10,numberCount:4},answers:["(2+3)*4","(2+3)*4"],
+    results:[{ok:true,value:20},{ok:true,value:20}],points:[10,10],recorded:true};
+  const bracket = tournament.createBracket(["A","B","C","D"],{matchFormat:"short"});
   const matchRef = {round:0,match:0,teams:[0,1]};
-  const game = setupBrowser({view:"result",match,round,bracket,matchRef,settings:{language:"en",sound:false}});
+  const initial={view:"match",match,round,bracket,matchRef,settings:{language:"en",sound:false}};
+  assert.match(setupBrowser({...initial,view:"result"}).app.innerHTML,/data-action="recover-save"/);
+  const game = setupBrowser(initial);
   assert.doesNotMatch(game.app.innerHTML,/winner-banner/);
   assert.match(game.app.innerHTML,/Tie! One more numbers round/);
   game.click("finish-match"); // even a stale finish action cannot discard an undecided match
@@ -700,7 +712,7 @@ test("restored tied result resumes the tournament and Enter leads to a tiebreak"
   assert.equal(game.state().bracket.rounds[0][0].winner,null);
   assert.equal(game.state().round.type,"numbers");
   assert.equal(game.state().round.phase,"choose");
-  const decided = setupBrowser({view:"result",match:{...match,scores:[9,8]},round,bracket,matchRef}, {confirm:()=>true});
+  const decided = setupBrowser({view:"result",match:{...match,scores:[14,13],adjustments:[1,0]},round,bracket,matchRef}, {confirm:()=>true});
   decided.key("Enter");
   assert.equal(decided.state().bracket.rounds[0][0].winner,0);
   assert.equal(decided.state().match,null);
@@ -723,8 +735,8 @@ test("editing one checked word keeps the other ruling visible and rechecks the e
 test("pending numbers results are revalidated on reload and errors follow current UI rather than round rules", () => {
   const game=setupBrowser({view:"match", settings:{language:"el",sound:false,scoring:"own"},
     match:tournament.createMatch(["A","B"],"free"), round:{type:"numbers",phase:"answers",numbers:[2,3,4,5],
-      target:5,answers:["99","2+3"],results:[{ok:true,value:5},{ok:true,value:5}],recorded:false,
-      settings:{language:"el",scoring:"own",secondsNumbers:90}}});
+      target:20,answers:["99","4*5"],results:[{ok:true,value:20},{ok:true,value:20}],recorded:false,
+      settings:{language:"el",scoring:"own",secondsNumbers:90,targetMin:10}}});
   assert.match(game.app.innerHTML,/ΑΚΥΡΗ πράξη/);
   game.click("open-settings");
   game.submit("settings-form",settingsForm(game.state().settings,{language:"en",scoring:"classic",secondsNumbers:10}));
@@ -756,9 +768,15 @@ test("settings validation has a persistent accessible live region and clears on 
 });
 
 test("corrupt saved settings fall back to playable ranges and compatible minima", () => {
-  const game=setupBrowser({view:"match",settings:{language:"en",sound:false,letterCount:6,minVowels:6,minConsonants:7,
+  const initial={view:"match",settings:{language:"en",sound:false,letterCount:6,minVowels:6,minConsonants:7,
     secondsLetters:0,secondsNumbers:-1,targetMin:700,targetMax:100,bestWords:0,numberCount:99,maxOperations:0},
-    match:tournament.createMatch(["A","B"],"short"), round:{type:"letters",phase:"pick",tiles:[],answers:["",""]}});
+    match:tournament.createMatch(["A","B"],"short"), round:{type:"letters",phase:"pick",tiles:[],answers:["",""]}};
+  const game=setupBrowser(initial,{confirm:()=>true});
+  assert.match(game.app.innerHTML,/data-action="recover-save"/);
+  assert.deepEqual(game.state(),initial);
+  game.click("recover-save");
+  game.click("free-play");
+  game.click("next-letters");
   game.click("vowel");
   const {settings,round}=game.state();
   assert.equal(round.tiles.length,1);
@@ -817,7 +835,7 @@ test("tournament validation is announced and linked to fields, then clears on su
 test("numbers draw failure is announced and linked to retry controls on every attempt", () => {
   assert.match(index, /id="draw-status"[^>]+role="alert"/);
   const game = setupBrowser({ view: "match", settings: { language: "en" },
-    match: tournament.createMatch(["A", "B"], "short"),
+    match: tournament.createMatch(["A", "B"], "free"),
     round: { type: "numbers", phase: "choose", numbers: [], target: null, answers: ["", ""] } }, { drawFailure: true });
   for (let attempt = 0; attempt < 2; attempt++) {
     game.click("large", { count: "0" });
@@ -831,7 +849,7 @@ test("numbers draw failure is announced and linked to retry controls on every at
 test("scoreboard chooser label is true localized text", () => {
   for (const language of ["el", "en"]) {
     const game = setupBrowser({ view: "match", settings: { language },
-      match: tournament.createMatch(["A", "B"], "short"),
+      match: tournament.createMatch(["A", "B"], "free"),
       round: { type: "numbers", phase: "choose", numbers: [], target: null, answers: ["", ""] } });
     assert.match(game.app.innerHTML, language === "en" ? /class="chooser-note"> • chooses/ : /class="chooser-note"> • διαλέγει/);
     assert.equal((game.app.innerHTML.match(/class="chooser-note"/g) || []).length, 1);
@@ -888,8 +906,8 @@ test("help uses frozen active rules and current UI language, other round shows n
   assert.match(letter.app.innerHTML,/Dictionary: Greek/);
   assert.match(letter.app.innerHTML,/Only the longest valid word scores/);
   assert.match(letter.app.innerHTML,/In 30 seconds approach the target/);
-  const number=setupBrowser({view:"match",match,settings:current,round:{
-    type:"numbers",phase:"answers",settings:{language:"el",secondsNumbers:90,scoring:"classic"},
+  const number=setupBrowser({view:"match",match:tournament.createMatch(["A","B"],"free"),settings:current,round:{
+    type:"numbers",phase:"answers",settings:{language:"el",secondsNumbers:90,scoring:"classic",targetMin:10},
     numbers:[1,2,3,4],target:10,answers:["",""],recorded:false
   }});
   number.click("open-help");
@@ -903,7 +921,7 @@ test("classroom moderation blocks known inappropriate words and requires a fresh
   const initial = {
     view: "match", settings: { sound: false, language: "en", allowProperNames: true },
     match: tournament.createMatch(["A", "B"], "free"),
-    round: { type: "letters", phase: "answers", settings: { language: "en", allowProperNames: true, letterCount: 9, sound: false },
+    round: { type: "letters", phase: "answers", settings: { language: "en", allowProperNames: true, letterCount: 9, sound: false,minVowels:2 },
       tiles: [..."FUCKBITCH"], answers: ["FUCK", "BITCH"], results: null, overrides: [null, null], recorded: false },
     acceptedNamesEn: ["FUCK", "BITCH"],
   };
@@ -937,6 +955,7 @@ test("classroom moderation blocks known inappropriate words and requires a fresh
 test("school filter is default-on, frozen for a started round and configurable with saved settings", () => {
   const initial = judgeRound(["FUCK", "BITCH"], false);
   initial.round.tiles = [..."FUCKBITCH"];
+  initial.round.settings = {...initial.round.settings,minVowels:2};
   const game = setupBrowser(initial);
   game.click("check");
   assert.equal(game.state().round.settings.classroomFilter, true);
@@ -956,7 +975,7 @@ test("school filter is default-on, frozen for a started round and configurable w
 
 test("marked forms also present in bundled name entries need classroom ruling rather than ordinary-name override", () => {
   const initial=judgeRound(["DICK", "DICK"], false);
-  initial.round.tiles=[..."DICKABCEF"];
+  initial.round.tiles=[..."DICKABCOE"];
   const game=setupBrowser(initial, {dictionaryUpdate:{properNamesEn:"DICK"}});
   game.click("check");
   assert.equal(game.state().round.results[0].status,"classroom-review");
@@ -984,14 +1003,19 @@ test("Greek classroom moderation masks recognized words and preserves older reco
   assert.deepEqual(game.state().match.scores,[0,6]);
   assert.equal((game.app.innerHTML.match(/class="answer-text">Κρυφή λέξη/g) || []).length,2);
   assert.doesNotMatch(game.app.innerHTML,/ΕΓΚΥΡΗ · ΜΑΛΑΚΑ/);
-  const old = setupBrowser({view:"match",settings,match:tournament.recordRound(match,{type:"letters",points:[7,6]}),
-    round:{...round,phase:"reveal",recorded:true,points:[7,6],results:[{status:"valid",word:"ΜΑΛΑΚΑΣ",length:7},{status:"valid",word:"ΜΑΛΑΚΑ",length:6}]}});
-  assert.deepEqual(old.state().match.scores,[7,6]);
-  assert.doesNotMatch(old.app.innerHTML,/class="answer-text">ΜΑΛΑΚΑΣ/);
+  const reloaded = setupBrowser(game.state());
+  assert.equal(reloaded.notice.hidden,true);
+  assert.deepEqual(reloaded.state().match.scores,[0,6]);
+  assert.doesNotMatch(reloaded.app.innerHTML,/class="answer-text">ΜΑΛΑΚΑ/);
+  const old = {view:"match",settings,match:tournament.recordRound(match,{type:"letters",points:[7,6]}),
+    round:{...round,settings:{...settings,classroomFilter:false},phase:"reveal",recorded:true,points:[7,6],results:[{status:"valid",word:"ΜΑΛΑΚΑΣ",length:7},{status:"valid",word:"ΜΑΛΑΚΑ",length:6}]}};
+  assert.equal(setupBrowser(old).notice.hidden,true);
+  assert.deepEqual(setupBrowser(old).state().match.scores,[7,6]);
+  assert.match(setupBrowser({...old,round:{...old.round,settings}}).app.innerHTML,/data-action="recover-save"/);
 });
 
 test("a wrong bracket winner can be corrected after confirmation and survives reload", () => {
-  let bracket = tournament.createBracket(["Α", "Β", "Γ", "Δ"]);
+  let bracket = tournament.createBracket(["Α", "Β", "Γ", "Δ"],{matchFormat:"short",finalFormat:"short"});
   bracket = tournament.setWinner(bracket, 0, 0, 0);
   bracket = tournament.setWinner(bracket, 0, 1, 2);
   bracket = tournament.setWinner(bracket, 1, 0, 0);
@@ -1017,10 +1041,10 @@ test("a wrong bracket winner can be corrected after confirmation and survives re
 });
 
 test("correcting a winner discards only an active match that depends on it", () => {
-  let bracket = tournament.createBracket(["Α", "Β", "Γ", "Δ"]);
+  let bracket = tournament.createBracket(["Α", "Β", "Γ", "Δ"],{matchFormat:"short",finalFormat:"short"});
   bracket = tournament.setWinner(bracket, 0, 0, 0);
   const semi = { view: "bracket", bracket, match: tournament.createMatch(["Γ", "Δ"], "short"),
-    matchRef: { round: 0, match: 1, teams: [2, 3] }, round: null };
+    matchRef: { round: 0, match: 1, teams: [2, 3] }, round: {type:"letters",phase:"pick",tiles:[],answers:["",""]} };
   const kept = setupBrowser(semi, { confirm: () => true });
   kept.click("correct-winner", { round: "0", match: "0" });
   assert.deepEqual(kept.state().match.teams, ["Γ", "Δ"]);
@@ -1116,7 +1140,7 @@ test("a saved round whose draw does not match its phase goes to recovery", () =>
   const match = tournament.createMatch(["Α", "Β"], "free");
   const lettersRound = (phase, tiles, settings = { language: "el", letterCount: 7 }) =>
     ({ type: "letters", phase, tiles: [...tiles], answers: ["", ""], settings });
-  const numbersRound = (phase, drawn, target, settings = { language: "el", numberCount: 5 }) =>
+  const numbersRound = (phase, drawn, target, settings = { language: "el", numberCount: 5, targetMin:10 }) =>
     ({ type: "numbers", phase, numbers: drawn, target, answers: ["", ""], settings });
   const rejected = (round, settings) => setupBrowser({ view: "match", match, round, settings })
     .app.innerHTML.includes('data-action="recover-save"');
@@ -1133,7 +1157,7 @@ test("a saved round whose draw does not match its phase goes to recovery", () =>
   const valid = {
     picking: lettersRound("pick", "ΠΑΤΡΑΜ"),
     "letters ready": lettersRound("ready", "ΠΑΤΡΑΜΕ"),
-    "older round without a stored count": lettersRound("answers", "ΠΑΤΡΑΜΕΛ", { language: "el" }),
+    "older round without a stored count": lettersRound("answers", "ΠΑΤΡΑΜΕΙ", { language: "el" }),
     choosing: numbersRound("choose", [], null),
     "numbers ready": numbersRound("ready", [1, 2, 3, 4, 5], 15),
   };
@@ -1152,10 +1176,10 @@ test("headings step down one level and score buttons start with their visible te
 
 test("an older round without a stored count survives a save and a second reload", () => {
   const match = tournament.createMatch(["Α", "Β"], "free");
-  const lettersRound = { type: "letters", phase: "answers", tiles: [..."ΠΑΤΡΑΜΕΛ"], answers: ["ΜΕΛΑ", ""] };
+  const lettersRound = { type: "letters", phase: "answers", tiles: [..."ΠΑΤΡΑΜΕΙ"], answers: ["ΜΕΛΑ", ""] };
   const numbersRound = { type: "numbers", phase: "answers", numbers: [1, 2, 3, 4], target: 24, answers: ["4*3*2", ""] };
   for (const round of [lettersRound, numbersRound]) for (const settings of [undefined, { language: "el" }]) {
-    const first = setupBrowser({ view: "match", match, round: { ...round, settings } });
+    const first = setupBrowser({ view: "match", match, settings:{targetMin:10}, round: { ...round, settings } });
     first.click("check");
     const saved = first.state();
     assert.ok(saved.round.results, "the first load accepts the round and saves it");
@@ -1167,7 +1191,7 @@ test("an older round without a stored count survives a save and a second reload"
 
 test("a scored letters round with an incomplete result goes to recovery", () => {
   const complete = { status: "valid", word: "ΠΑΤΡΑ", length: 5 };
-  const html = (result) => setupBrowser({ view: "match", match: tournament.createMatch(["Α", "Β"], "free"),
+  const html = (result) => setupBrowser({ view: "match", match: tournament.recordRound(tournament.createMatch(["Α", "Β"], "free"),{type:"letters",points:[5,0]}),
     round: { type: "letters", phase: "reveal", tiles: [..."ΠΑΤΡΑΜΕ"], answers: ["ΠΑΤΡΑ", ""], recorded: true, points: [5, 0],
       results: [result, { status: "empty", word: "", length: 0 }], settings: { language: "el", letterCount: 7 } } }).app.innerHTML;
   assert.match(html(complete), /ΕΓΚΥΡΗ · ΠΑΤΡΑ · 5/);
@@ -1177,9 +1201,9 @@ test("a scored letters round with an incomplete result goes to recovery", () => 
 });
 
 test("the solution is announced as a list of steps", () => {
-  const { app } = setupBrowser({ view: "match", match: tournament.createMatch(["Α", "Β"], "free"),
+  const { app } = setupBrowser({ view: "match", match: tournament.recordRound(tournament.createMatch(["Α", "Β"], "free"),{type:"numbers",points:[0,0]}),
     round: { type: "numbers", phase: "reveal", numbers: [2, 3, 4, 6], target: 20, answers: ["", ""], results: [null, null],
-      points: [0, 0], recorded: true, settings: { language: "el", numberCount: 4 },
+      points: [0, 0], recorded: true, settings: { language: "el", numberCount: 4, targetMin:10 },
       solution: { steps: [{ a: 2, op: "+", b: 3, result: 5 }, { a: 5, op: "*", b: 4, result: 20 }] } } });
   assert.match(app.innerHTML, /class="solution" role="list"/);
   assert.equal(app.innerHTML.match(/<span role="listitem">/g).length, 2);
@@ -1188,7 +1212,7 @@ test("the solution is announced as a list of steps", () => {
 test("normalized scored words survive reload with accents, spaces and hyphens ignored", () => {
   for (const [language, tiles, answer, word] of [
     ["el", "ΠΑΤΡΑΜΕ", "Πέ-τρα", "ΠΕΤΡΑ"],
-    ["en", "APPLEST", "ap- ple", "APPLE"],
+    ["en", "APPLESO", "ap- ple", "APPLE"],
   ]) {
     const initial = { view: "match", settings: { language }, match: tournament.createMatch(["A", "B"], "free"),
       round: { type: "letters", phase: "answers", tiles: [...tiles], answers: [answer, ""],
@@ -1206,10 +1230,10 @@ test("normalized scored words survive reload with accents, spaces and hyphens ig
 });
 
 test("saved number solution steps must be arithmetically correct, use available tiles and reach the target", () => {
-  const match = tournament.createMatch(["A", "B"], "free");
+  const match = tournament.recordRound(tournament.createMatch(["A", "B"], "free"),{type:"numbers",points:[0,0]});
   const round = { type: "numbers", phase: "reveal", numbers: [2, 3, 4, 6], target: 20,
     answers: ["", ""], results: [null, null], points: [0, 0], recorded: true,
-    settings: { language: "en", numberCount: 4 } };
+    settings: { language: "en", numberCount: 4, targetMin:10 } };
   const path = [{ a: 2, op: "+", b: 3, result: 5 }, { a: 5, op: "*", b: 4, result: 20 }];
   const valid = setupBrowser({ view: "match", match, round: { ...round, solution: { steps: path } } });
   assert.equal(valid.notice.hidden, true);
@@ -1233,7 +1257,7 @@ test("saved number solution steps must be arithmetically correct, use available 
     solution: { steps: [{ a: 2, op: "+", b: 3, result: 5 }, { a: 5, op: "+", b: 5, result: 10 },
       { a: 10, op: "*", b: 4, result: 40 }] } } });
   assert.equal(duplicates.notice.hidden, true, "one drawn 5 and a distinct computed 5 can be used");
-  const legacy = setupBrowser({ view: "match", match, round: { ...round, target: 6, solution: { steps: [] } } });
+  const legacy = setupBrowser({ view: "match", match, round: { ...round, numbers:[2,3,4,25],target:25, solution: { steps: [] } } });
   assert.equal(legacy.notice.hidden, true);
   assert.match(legacy.app.innerHTML, /στόχος είναι ένας από τους αριθμούς/);
   const missing = setupBrowser({ view: "match", match, round });
@@ -1244,7 +1268,7 @@ test("saved number solution steps must be arithmetically correct, use available 
 test("ruling buttons identify the team in their accessible names and numeric help labels its field", () => {
   const game = setupBrowser({ view: "match", settings: { language: "en" },
     match: tournament.createMatch(["Alpha & Beta", "Gamma"], "free"),
-    round: { type: "letters", phase: "answers", tiles: [..."XONXENABC"], answers: ["XON", "XEN"],
+    round: { type: "letters", phase: "answers", tiles: [..."XONIENABC"], answers: ["XON", "XEN"],
       settings: { language: "en", letterCount: 9 }, overrides: [null, null], recorded: false } });
   game.click("check");
   assert.match(game.app.innerHTML, /aria-label="Accept and remember: Alpha &amp; Beta"/);
@@ -1262,7 +1286,7 @@ test("ruling buttons identify the team in their accessible names and numeric hel
 test("legacy finished letter draws inherit feasible minima before Help and a second reload", () => {
   const match = tournament.createMatch(["A", "B"], "free");
   const settings = { language: "el", letterCount: 9, minVowels: 4, minConsonants: 4 };
-  for (const oldSettings of [undefined, null, {}, 0]) {
+  for (const oldSettings of [undefined, null, {}]) {
     const round = { type: "letters", phase: "ready", tiles: [..."ΠΑΤΡΑΜΕ"], answers: ["", ""], settings: oldSettings };
     const game = setupBrowser({ view: "match", match, settings, round });
     game.click("open-help");
@@ -1292,9 +1316,9 @@ test("rapid resize events schedule one bracket fit per animation frame", () => {
 test("keypad buttons and large-number choices have distinct contextual names", () => {
   const match = tournament.createMatch(["A & B", "C"], "free");
   for (const language of ["en", "el"]) {
-    const settings = { language, letterCount: 6, numberCount: 4 };
+    const settings = { language, letterCount: 6, numberCount: 4, targetMin:10 };
     const game = setupBrowser({ view: "match", match, settings,
-      round: { type: "letters", phase: "answers", settings, tiles: [...(language === "en" ? "ABCDEF" : "ΑΒΓΔΕΖ")],
+      round: { type: "letters", phase: "answers", settings, tiles: [...(language === "en" ? "ABCDOE" : "ΑΒΓΔΕΟ")],
         answers: ["", ""], overrides: [null, null] } });
     const first = language === "en" ? "A" : "Α";
     assert.match(game.app.innerHTML, new RegExp('data-text="' + first + '" aria-label="' + first + ': A &amp; B"'));
@@ -1355,7 +1379,7 @@ test("Greek keyboard mapping keeps unsupported Q invalid, without silently chang
   const match = tournament.createMatch(["A", "B"], "free");
   const settings = { language: "el", letterCount: 6 };
   const game = setupBrowser({ view: "match", match, settings,
-    round: { type: "letters", phase: "answers", settings, tiles: [..."ΠΑΤΡΕΜ"],
+    round: { type: "letters", phase: "answers", settings, tiles: [..."ΠΑΤΡΕΙ"],
       answers: ["", ""], overrides: [null, null], recorded: false } });
   game.enterAnswer(0, "QEPA");
   assert.equal(game.state().round.answers[0], "QΕΠΑ");
@@ -1370,7 +1394,7 @@ test("undo warns before discarding a later unscored round and cancellation prese
     const match = tournament.recordRound(tournament.createMatch(["A", "B"], "free"),
       { type: "numbers", points: [10, 5] });
     const settings = { language, letterCount: 6 };
-    const round = { type: "letters", phase: "answers", settings, tiles: [...(language === "en" ? "ABCDEF" : "ΑΒΓΔΕΖ")],
+    const round = { type: "letters", phase: "answers", settings, tiles: [...(language === "en" ? "ABCDOE" : "ΑΒΓΔΕΟ")],
       answers: ["ABC", ""], overrides: [null, null], recorded: false };
     const initial = { view: "match", match, settings, round };
     const warning = language === "en" ? /current unscored round.*discarded/ : /τρέχων μη βαθμολογημένος γύρος.*θα χαθεί/;
@@ -1404,7 +1428,7 @@ test("revealing unchecked unknown and proper-name answers waits for explicit dec
   assert.deepEqual(game.state().match.scores, [3,0]);
 
   const nameRound = judgeRound(["CHILE", ""]);
-  nameRound.round.tiles = [..."CHILEONDB"];
+  nameRound.round.tiles = [..."CHILEONAB"];
   const nameGame = setupBrowser(nameRound);
   nameGame.click("reveal");
   assert.equal(nameGame.state().round.results[0].status, "proper-name");
@@ -1450,7 +1474,7 @@ test("in-page confirmation is not persisted and cancelling preserves the save ex
 
 test("numeric keypad accepts intermediate digits and deletes a whole numeric token", () => {
   const initial = {view:"match",settings:{language:"en"},match:tournament.createMatch(["A","B"],"free"),
-    round:{type:"numbers",phase:"answers",settings:{numberCount:4},numbers:[25,75,3,5],target:100,answers:["",""]}};
+    round:{type:"numbers",phase:"answers",settings:{numberCount:4,targetMin:10,language:"en"},numbers:[25,75,3,5],target:100,answers:["",""]}};
   const game = setupBrowser(initial);
   assert.match(game.app.innerHTML,/aria-label="Digit 1: A"/);
   game.click("type",{team:"0",text:"1"});
@@ -1512,7 +1536,7 @@ test("an oversized proposed answer does not silently replace the accepted input,
 });
 
 test("the stale-tab event warns before the next write, and export retains unsaved edits", async () => {
-  const before = { view: "match", match: tournament.createMatch(["A", "B"], "short"),
+  const before = { view: "match", match: tournament.createMatch(["A", "B"], "free"),
     round: { type: "numbers", phase: "choose", numbers: [], target: null, answers: ["", ""] } };
   const storage = { value: JSON.stringify(before) };
   const stale = setupBrowser(before, { storage });
@@ -1621,7 +1645,7 @@ test("a save changed while confirmation is open is not replaced or deleted", asy
 
 test("the final result can be corrected before committing a winner", () => {
   const match = tournament.recordRound(tournament.createMatch(["A", "B"], "short"), { type: "letters", points: [5,0] });
-  const game = setupBrowser({view:"match", settings:{language:"en"}, match, round:{type:"numbers", phase:"answers", numbers:[25,75,3,5,6,7], target:100, answers:["25+75", ""]}}, {confirm:()=>true});
+  const game = setupBrowser({view:"match", settings:{language:"en",targetMin:10}, match, round:{type:"numbers", phase:"answers", numbers:[25,75,3,5,6,7], target:100, answers:["25+75", ""]}}, {confirm:()=>true});
   game.click("reveal");
   game.click("next");
   assert.equal(game.state().view,"result");
@@ -1729,7 +1753,7 @@ test("restored unstarted rounds use current settings instead of stale round caps
 });
 
 test("import rejects incompatible round bookkeeping without replacing the current save", async () => {
-  const snapshot = { view:"match", settings:{language:"en", sound:false}, match:tournament.createMatch(["A","B"],"free"),
+  const snapshot = { view:"match", settings:{language:"en", sound:false,targetMin:10}, match:tournament.createMatch(["A","B"],"free"),
     round:{type:"numbers",phase:"answers",numbers:[1,2,3,4,5,6],target:21,answers:["",""],recorded:false} };
   const existing = { view:"home" };
   for (const bad of [{overrides:"x"}, {overrides:[null,null]}, {recorded:true}]) {
@@ -1811,7 +1835,7 @@ test("pre-answer saved rounds cannot carry stale or malformed answer results", a
   const match = tournament.createMatch(["A","B"], "free");
   const cases = [
     {type:"numbers", numbers:[1,2,3,4,5,6], target:21, results:[{ok:false,messageEl:{toString:null},messageEn:{toString:null}},null]},
-    {type:"letters", tiles:[..."ABCDEFGHI"], settings:{language:"en"}, results:[{status:"valid",word:{toString:null},length:1},null]},
+    {type:"letters", tiles:[..."ABCDOFEHI"], settings:{language:"en"}, results:[{status:"valid",word:{toString:null},length:1},null]},
     {type:"numbers", numbers:[1,2,3,4,5,6], target:21, results:[{ok:true,value:21},null]},
   ];
   for (const phase of ["ready","running"]) for (const entry of cases) {
@@ -1833,7 +1857,7 @@ test("pre-answer saved letter rounds cannot carry old rulings", async () => {
   const match = tournament.createMatch(["A","B"], "free");
   for (const phase of ["pick","ready","running"]) {
     for (const override of ["accept", "accept-once", "accept-ordinary", "accept-classroom", "reject", "reject-forget"]) {
-      const round = {type:"letters", tiles:[...(phase === "pick" ? "ABC" : "ABCDEFGHI")],
+      const round = {type:"letters", tiles:[...(phase === "pick" ? "ABC" : "ABCDOFEHI")],
         settings:{language:"en"}, phase, answers:["",""], results:null,
         overrides:[null,override], recorded:false,
         ...(phase === "running" ? {endsAt:Date.now()+60000} : {})};
@@ -2004,4 +2028,63 @@ test("carried deductions are explicitly reconciled before a deciding tiebreak", 
   tiebreak.key("Enter");
   assert.deepEqual(tiebreak.state().match.scores,[1,0]);
   assert.equal(tournament.winnerOf(tiebreak.state().match),0);
+});
+
+test("semantic validator rejects forged format, score, reveal linkage and numeric tiles on import and restore", async () => {
+  const prior = { view:"home", settings:{language:"en"} };
+  const raw = JSON.stringify(prior);
+  const match = tournament.createMatch(["A","B"], "standard");
+  const readyLetters = { type:"letters", phase:"reveal", tiles:[..."APPLEORST"],
+    settings:{language:"en",letterCount:9,minVowels:3,minConsonants:4}, answers:["APPLE",""],
+    results:[{status:"valid",word:"APPLE",length:5},{status:"empty",word:"",length:0}],recorded:true,points:[5,0] };
+  const hugeNumbers = { type:"numbers",phase:"answers",numbers:[Number.MAX_SAFE_INTEGER,Number.MAX_SAFE_INTEGER,1,1],
+    settings:{language:"en",numberCount:4,targetMin:10,targetMax:100},target:21,answers:["",""],results:null,recorded:false };
+  const scored = tournament.recordRound(match,{type:"letters",points:[5,0]});
+  const validLetterSave={view:"match",match:scored,round:readyLetters};
+  const validNumberRound={type:"numbers",phase:"answers",numbers:[1,2,3,4,5,6],target:21,
+    settings:{language:"en",numberCount:6,targetMin:10,targetMax:100,maxOperations:2},answers:["",""],results:null,recorded:false,
+    solution:{steps:[{a:5,op:"*",b:4,result:20},{a:20,op:"+",b:1,result:21}]}};
+  const scoredForNumbers=tournament.recordRound(scored,{type:"letters",points:[0,0]});
+  const validNumberSave={view:"match",match:scoredForNumbers,round:validNumberRound};
+  // Every valid control starts from the same raw file and imports without a repair.
+  for (const snapshot of [validLetterSave,validNumberSave,{...validNumberSave,match:{...scoredForNumbers,adjustments:[-5,1],scores:[0,1]}}]) {
+    const restored=setupBrowser(snapshot);
+    assert.equal(restored.notice.hidden,true);
+    const game=setupBrowser(prior,{confirm:()=>true});
+    game.click("open-data");
+    await game.importFile(JSON.stringify(snapshot));
+    assert.equal(game.reloads(),1);
+    assert.equal(setupBrowser(game.state()).notice.hidden,true);
+  }
+  const forged = [
+    {view:"result",match:{...match,rounds:[],scores:[5,0]}},
+    {view:"match",match:{...match,rounds:["numbers","numbers","numbers"]},round:null},
+    {view:"match",match:{...match,scores:[5,0]},round:{type:"letters",phase:"pick",tiles:[],answers:["",""]}},
+    {view:"match",match,round:readyLetters},
+    {view:"match",match:tournament.createMatch(["A","B"],"free"),round:hugeNumbers},
+    {...validLetterSave,round:{...readyLetters,tiles:[..."APPLEOXXT"]}},
+    {...validLetterSave,round:{...readyLetters,settings:{...readyLetters.settings,minVowels:4}}},
+    {...validLetterSave,round:{...readyLetters,points:[6,0]}},
+    {...validLetterSave,match:{...scored,history:[{type:"numbers",points:[5,0]}]}},
+    {...validLetterSave,match:{...scored,adjustments:null}},
+    {...validLetterSave,match:{...scored,adjustments:[1,0]}},
+    {...validNumberSave,match},
+    {...validNumberSave,round:{...validNumberRound,numbers:[1,1,1,4,5,6]}},
+    {...validNumberSave,round:{...validNumberRound,settings:{...validNumberRound.settings,maxOperations:1}}},
+    {...validNumberSave,round:{...validNumberRound,settings:{...validNumberRound.settings,targetMin:22}}},
+    {...validNumberSave,round:{...validNumberRound,phase:"running",endsAt:Date.now()+3600000}},
+    {...validNumberSave,acceptedNamesEn:[false]},
+
+  ];
+  for (const bad of forged) {
+    const storage={value:raw};
+    const game=setupBrowser(prior,{storage,confirm:()=>true});
+    game.click("open-data");
+    await game.importFile(JSON.stringify(bad));
+    assert.equal(storage.value,raw,JSON.stringify(bad));
+    assert.equal(game.reloads(),0);
+    const badRaw=JSON.stringify(bad), badStorage={value:badRaw};
+    assert.match(setupBrowser(bad,{storage:badStorage}).app.innerHTML,/data-action="recover-save"/);
+    assert.equal(badStorage.value,badRaw);
+  }
 });
