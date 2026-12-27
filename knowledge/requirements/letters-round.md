@@ -54,7 +54,9 @@ x-project-knowledge:
      The judge resolves ambiguous entries and omissions; lists and filters
      are not exhaustive, and homographs can require contextual judgement.
 5. The judge can accept a formable word missing from the list or reject a
-   listed answer. An answer edit clears its provisional ruling, while an
+   listed answer. Before recording scores, each formable unlisted word or
+   name-list-only form in ordinary-word mode requires an explicit allowed
+   teacher ruling, even when Score and solution is pressed directly. An answer edit clears its provisional ruling, while an
    already checked other team’s ruling remains visible and independent. The judge
    explicitly chooses whether to accept an unlisted answer once or remember
    it for later rounds. Remembered approvals take effect on scoring, separately

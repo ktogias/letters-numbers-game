@@ -93,8 +93,9 @@ only forms are excluded from automatic acceptance; ordinary words such as
 Calendar names, such as January and Easter, are eligible in proper-name mode
 if they fit the draw; the ordinary meaning of a homograph remains eligible.
 
-For a formable word absent from the lists, the judge can choose **Accept
-this round only** or **Accept and remember**. Only **Accept and remember**
+For a formable word absent from the lists, the judge must explicitly choose **Accept
+this round only**, **Accept and remember**, or **Reject** before scoring. A
+name-list-only form in ordinary-word mode also requires an explicit ruling. Only **Accept and remember**
 adds an approval to the saved list when the round is scored. Round-only and
 ordinary-sense approvals are never added to it. Remembered approvals are
 separate by language and name mode: neither mode inherits the other's
@@ -111,7 +112,9 @@ rounds not yet drawn. Automatic suggestions remain curated in either mode.
 This is a non-exhaustive exact-form filter, not a guarantee of safe language.
 Screen paper answers before typing into the shared projected editor.
 
-Undoing the last round reverses that round’s recorded changes to remembered approvals as well as
+Before finalizing a match, **Correct round** reopens the just-scored round with
+the same draw and answers if the recorded evidence can be safely reversed.
+**Undo round** instead starts the round again. Undoing the last round reverses that round’s recorded changes to remembered approvals as well as
 its points. Older saved rounds without a record of these changes cannot
 undo them. Old saved games without language information are Greek.
 
@@ -129,12 +132,12 @@ for rehearsal, team organisation and scoring. Research notes belong to the devel
 | Key | Action |
 |---|---|
 | `F` / `S` | vowel / consonant |
-| `0`–`4` | number of large numbers |
+| `0`–`4` (main keyboard or numpad with Num Lock) | number of large numbers, within the available choices |
 | `Space` | start the timer |
 | `Enter` | score and reveal / next round in fixed-format matches; choose the next type in free play. Works when no input field has focus: click outside the field or use the on-screen button |
 
 In Greek word fields a Latin keyboard is mapped to Greek letters (A→Α, F→Φ,
-V→Ω…). Q has no Greek-letter equivalent and remains invalid in Greek word fields. Use Latin letters in English mode or select the on-screen tiles.
+V→Ω…). Q has no Greek-letter equivalent and remains invalid in Greek word fields. Use Latin letters in English mode or select the on-screen tiles. Hold-to-repeat does not repeat game shortcuts; normal typing in text fields still works.
 
 
 Dictionaries load locally on demand when a letters round needs its language; a numbers-only session loads neither. If a data file is unavailable, the letters round offers Retry and cannot score against an empty dictionary. Keep the extracted folder intact.
