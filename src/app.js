@@ -225,6 +225,18 @@
       Number.isSafeInteger(result.length) && result.length === result.word.length);
   }
 
+  function optionalSavedMessage(value) {
+    // Persisted draw/calculation errors are rendered as text, not arbitrary
+    // JSON objects whose primitive conversion could throw during startup.
+    return value == null || string(value);
+  }
+
+  function validNumberResult(result) {
+    return result === null || (isObject(result) && typeof result.ok === "boolean" &&
+      (result.ok ? Number.isSafeInteger(result.value) && result.value > 0
+        : [result.message, result.messageEl, result.messageEn].every(optionalSavedMessage)));
+  }
+
   function validSavedSolution(round) {
     // Older snapshots can omit the solution; keep their recorded scores.
     if (round.solution == null) return true;
@@ -276,6 +288,7 @@
         (Object.hasOwn(round, "recorded") && (typeof round.recorded !== "boolean" ||
           round.recorded !== (round.phase === "reveal"))) ||
         (round.phase === "reveal" && !pair(round.points, Number.isFinite))) return false;
+    if (![round.error, round.errorEn].every(optionalSavedMessage)) return false;
     if (!drawMatchesPhase(round, saved.settings)) return false;
     if (round.englishBagVersion != null && ![1, 2].includes(round.englishBagVersion)) return false;
     if (round.type === T.LETTERS) return ["pick", "ready", "running", "answers", "reveal"].includes(round.phase) &&
@@ -288,7 +301,7 @@
       ["choose", "working", "ready", "running", "answers", "reveal"].includes(round.phase) &&
       Array.isArray(round.numbers) && round.numbers.length <= 6 && round.numbers.every(positive) &&
       (round.target === null || positive(round.target)) &&
-      (round.phase !== "reveal" || (round.results == null || round.results.every((v) => v == null || !v.ok || positive(v.value)))) &&
+      (round.phase !== "reveal" || (round.results == null || round.results.every(validNumberResult))) &&
       validSavedSolution(round);
   }
 

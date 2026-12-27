@@ -1741,3 +1741,37 @@ test("import rejects incompatible round bookkeeping without replacing the curren
   assert.equal(game.reloads(),1);
   setupBrowser(game.state()).enterAnswer(0,"1+2");
 });
+
+test("import rejects malformed saved number errors and verdicts before replacing a good save", async () => {
+  const prior = { view:"home", settings:{language:"el"} };
+  const raw = JSON.stringify(prior);
+  const match = tournament.createMatch(["A","B"], "short");
+  const choose = { type:"numbers", phase:"choose", numbers:[], target:null, answers:["",""] };
+  const revealed = { ...choose, phase:"reveal", numbers:[1,2,3,4,5,6], target:21,
+    recorded:true, points:[0,0], results:[null,null] };
+  const malformed = [
+    { ...choose, error:{toString:0} },
+    { ...choose, error:"error", errorEn:{toString:0} },
+    { ...revealed, results:[{ok:false,message:{toString:0}},null] },
+    { ...revealed, results:[{ok:false,messageEl:{toString:0}},null] },
+    { ...revealed, results:[{ok:false,messageEn:{toString:0}},null] },
+    { ...revealed, results:[{ok:"yes",value:21},null] },
+  ];
+  for (const round of malformed) {
+    for (const language of ["el","en"]) {
+      const bad = { view:"match", settings:{language}, match, round };
+      const storage = { value:raw };
+      const game = setupBrowser(prior,{storage,confirm:()=>true});
+      game.click("open-data");
+      await game.importFile(JSON.stringify(bad));
+      assert.equal(storage.value,raw,"never replace current storage with an unrenderable save");
+      assert.equal(game.reloads(),0);
+      assert.match(game.app.innerHTML,/Μη έγκυρο αρχείο|Invalid game file/);
+      const oldRaw=JSON.stringify(bad);
+      const oldStorage={value:oldRaw};
+      const recovered=setupBrowser(bad,{storage:oldStorage});
+      assert.match(recovered.app.innerHTML,/data-action="recover-save"/);
+      assert.equal(oldStorage.value,oldRaw,"malformed previously stored snapshot is retained exactly");
+    }
+  }
+});
