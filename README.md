@@ -136,6 +136,9 @@ for rehearsal, team organisation and scoring. Research notes belong to the devel
 In Greek word fields a Latin keyboard is mapped to Greek letters (A→Α, F→Φ,
 V→Ω…). Q has no Greek-letter equivalent and remains invalid in Greek word fields. Use Latin letters in English mode or select the on-screen tiles.
 
+
+Dictionaries load locally on demand when a letters round needs its language; a numbers-only session loads neither. If a data file is unavailable, the letters round offers Retry and cannot score against an empty dictionary. Keep the extracted folder intact.
+
 <!-- repository-only -->
 ## For maintainers
 
