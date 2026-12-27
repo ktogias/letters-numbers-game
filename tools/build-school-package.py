@@ -8,6 +8,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parents[1]
 FILES = (
     "index.html", "README.md", "README.el.md", "docs/classroom.md", "docs/classroom.el.md",
+    "docs/use-and-care.md", "docs/use-and-care.el.md",
     "LICENSE", "NOTICE", "LICENSES/Apache-2.0.txt",
     "src/style.css", "src/app.js", "src/classroom.js", "src/dictionary.js", "src/greek.js",
     "src/letters.js", "src/numbers.js", "src/random.js", "src/tournament.js",

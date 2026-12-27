@@ -23,9 +23,10 @@ def test_package():
             expected = {
                 "index.html", "LICENSE", "NOTICE", "LICENSES/Apache-2.0.txt",
                 "README.md", "README.el.md", "docs/classroom.md", "docs/classroom.el.md",
+                "docs/use-and-care.md", "docs/use-and-care.el.md",
                 "data/LICENSE-words-el.txt", "data/LICENSE-words-en.txt", "data/MPL-1.1.txt",
                 "data/source/el_GR.dic.gz", "data/source/hunspell-en_US-2026.02.25.zip",
-            "data/source/README_el_GR.txt",
+                "data/source/README_el_GR.txt",
                 "tools/build-wordlist.py", "tools/build-wordlist-en.py",
             }
             html = package.read("index.html").decode()
