@@ -26,7 +26,10 @@ x-project-knowledge:
    [Decision 0013](../decisions/0013-fair-draw-and-target-feasibility.md).
 2. A match tied after its regular rounds continues with numbers rounds. The
    uniquely closest valid answer earns one point and wins. Equal distances or
-   two invalid or missing answers lead to another round. The relay in
+   two invalid or missing answers lead to another round. A fixed tiebreak
+   requires no carried score deductions and equal visible scores before
+   scoring; reconcile carried deductions explicitly, or offset them with
+   +1, and restore the tie if necessary. The relay in
    [event and audience](event-and-audience.md) deliberately leaves a tied
    final before this round and decides on combined totals.
 3. The presenter can undo the last round and correct a score by ±1. Undo

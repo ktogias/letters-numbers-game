@@ -109,17 +109,20 @@ This is a non-exhaustive exact-form filter, not a guarantee of safe language.
 Screen paper answers before typing into the shared projected editor.
 
 The result screen is a preview until you confirm finalization. You can always
-return to the match. **Correct round** reopens the just-scored round with
+use **Back to match**. **Correct round** reopens the just-scored round with
 the same draw and answers if its recorded evidence can be safely reversed.
 **Undo round** instead starts the round again. Both reverse that round’s
 recorded changes to remembered approvals and its points, not independent
 manual score adjustments. A carried deduction below zero remains visible
-and offsets subsequent points; the displayed score never falls below zero.
-Where learning changes cannot be verified, undo does not guess them.
+and offsets subsequent points or +1 corrections; the displayed score never
+falls below zero. Before a tiebreak, offset carried deductions with +1 or
+use **Cancel carried deductions** and confirm the amounts. If the scores
+are no longer tied during the tiebreak, adjust them back to a tie before
+scoring. Where learning changes cannot be verified, undo does not guess them.
 
 When setting up teams, use **Settings** or **Rules** without losing the
 unsubmitted team names, head starts and format choices. Going Home and
-returning to that setup retains its temporary draft. Explicit discard,
+returning to that setup retains its temporary draft. **Reset form** (with confirmation),
 successful creation or page reload clears the draft; unsubmitted values
 are not part of an exported game.
 

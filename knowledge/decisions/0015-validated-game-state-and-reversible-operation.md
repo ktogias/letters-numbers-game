@@ -66,7 +66,13 @@ proposed knowledge, not owner semantic acceptance or merge authority.
    same-draw correction reverse only the recorded round and its verified
    learning; they retain explicit manual adjustments. A negative raw
    balance is displayed as zero with the carried deduction made visible.
-   Subsequent points offset it; do not silently discard the deduction.
+   Subsequent points or a +1 correction offset it; do not silently discard
+   the deduction, and disallow a further deduction at zero. Before entering
+   or scoring a fixed-format tiebreak, explicitly reconcile any carried
+   deductions with a confirmation naming teams and amounts, or offset them
+   through +1. This preserves the unique closest answer's one-point win.
+   If an operator changes the visible scores to unequal values during a
+   tiebreak, require restoring the tie before scoring it.
    The result preview always permits returning to the match until explicit
    finalization, even when same-draw correction is unavailable. A verified
    finalization advances the bracket or returns Home, as before.
