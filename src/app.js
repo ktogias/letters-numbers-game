@@ -338,9 +338,12 @@
         round.englishBagVersion ??= round.tiles.length ? 1 : 2;
       }
       if (round?.phase === "running" && !Number.isFinite(round.endsAt)) round.phase = "ready";
-      if (round?.phase === "working") {
-        round.phase = "choose";
+      if (round?.phase === "working") round.phase = "choose";
+      // A round with no draw has not frozen settings. Old snapshots may
+      // nevertheless carry an obsolete per-round selector or cap.
+      if (round?.phase === "choose" || (round?.phase === "pick" && !round.tiles.length)) {
         delete round.settings;
+        if (round.type === T.LETTERS) round.englishBagVersion = 2;
       }
       if (round && !round.settings && (round.tiles?.length || round.numbers?.length)) {
         round.settings = normaliseSettings({}, { ...s.settings, language: "el", allowProperNames: false, classroomFilter: true, maxLargeNumbers: 4, ...drawnCount });

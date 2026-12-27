@@ -1695,3 +1695,14 @@ test("restoring a partial English draw preserves the old bag and new empty draws
     assert.deepEqual(game.state().round.tiles.slice(0,tiles.length),tiles);
   }
 });
+
+
+test("restored unstarted rounds use current settings instead of stale round caps or language", () => {
+  const match = tournament.createMatch(["A", "B"], "free");
+  const numbers = setupBrowser({view:"match", match, settings:{language:"en",numberCount:5,maxLargeNumbers:2,targetMin:11,targetMax:100},round:{type:"numbers",phase:"choose",settings:{language:"el",maxLargeNumbers:4},numbers:[],target:null,answers:["",""]}});
+  assert.doesNotMatch(numbers.app.innerHTML,/data-action="large" data-count="4"/);
+  const letters = setupBrowser({view:"match", match, settings:{language:"en"},round:{type:"letters",phase:"pick",settings:{language:"el"},tiles:[],answers:["",""]}});
+  letters.click("vowel");
+  assert.equal(letters.state().round.settings.language,"en");
+  assert.match(letters.state().round.tiles[0],/^[A-Z]$/);
+});
