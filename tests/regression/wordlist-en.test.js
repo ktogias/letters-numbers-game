@@ -57,7 +57,7 @@ test("proper-name examples are separate normalized lists covering each requested
 
 test("known abbreviation-only forms are excluded without removing ordinary homographs", () => {
   const dictionary = new Set(words);
-  for (const word of "ABBR ABBREV ABBREVS ADJ ADV ASAP AKA APPROX ASSN ASSOC AVG BLDG BLVD CF DEPT ETC EXCL GOVT INCL INTL KPH LTD MISC MPH MTN NATL OZ PG PP QTY RESP RPM TSP TBSP UNIV VS WK YR YRS KG BPM VHF SSH HDQRS".split(" ")) {
+  for (const word of "ABBR ABBREV ABBREVS ADJ ADV ASAP AKA APPROX ASSN ASSOC AVG BLDG BLVD CF DEPT ETC EXCL GOVT INCL INTL KPH LTD MISC MPH MTN NATL OZ PG PP QTY RESP RPM TSP TBSP UNIV VS WK YR YRS KG BPM VHF SSH HDQRS PREV".split(" ")) {
     assert.ok(!dictionary.has(word), word);
   }
   for (const word of ["ID", "AD", "CORPS", "FIG", "MIN", "REF", "TEMP", "AM", "US", "PSST"]) {
@@ -97,7 +97,7 @@ test("common American and British variants work in either proper-name mode", () 
       "NEIGHBOR", "NEIGHBOUR", "ORGANIZE", "ORGANISE", "LITER", "LITRE", "THEATER", "THEATRE"]) {
       assert.equal(checkWord(word, [...word], dictionary, options).status, "valid", word);
     }
-    for (const word of ["KG", "BPM", "VHF", "SSH", "HDQRS"]) {
+    for (const word of ["KG", "BPM", "VHF", "SSH", "HDQRS", "PREV"]) {
       assert.equal(checkWord(word, [...word], dictionary, options).status, "dictionary", word);
     }
     assert.equal(checkWord("PSST", [..."PSST"], dictionary, options).status, "valid");

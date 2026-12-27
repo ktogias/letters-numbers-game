@@ -45,7 +45,7 @@ ABBREVIATION_ONLY = frozenset("""
     qty resp rpm tsp tbsp univ vs wk yr yrs
     bpm vhf ssh hdqrs kg bps cpd cpl cwt db dbl dds dpt fps ftp ftps fwd
     hgt hrs jct kph lbw mg mfg mfr mfrs mgr mpg mtg pct pkg pkt ppm ppr pvt
-    qts rcpt rps shpt sqq std tbs tnpk twp vlf wpm
+    prev qts rcpt rps shpt sqq std tbs tnpk twp vlf wpm
 """.split())
 
 HUNSPELL_VERSION = "1.7.6"

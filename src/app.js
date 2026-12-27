@@ -288,6 +288,10 @@
         (Object.hasOwn(round, "recorded") && (typeof round.recorded !== "boolean" ||
           round.recorded !== (round.phase === "reveal"))) ||
         (round.phase === "reveal" && !pair(round.points, Number.isFinite))) return false;
+    // Before the answer stage, a round cannot yet have checked results or
+    // applied rulings. Reject a contradictory saved game before it can
+    // propagate stale verdicts into the answer-stage renderer.
+    if (!["answers", "reveal"].includes(round.phase) && round.results != null) return false;
     if (![round.error, round.errorEn].every(optionalSavedMessage)) return false;
     if (!drawMatchesPhase(round, saved.settings)) return false;
     if (round.englishBagVersion != null && ![1, 2].includes(round.englishBagVersion)) return false;

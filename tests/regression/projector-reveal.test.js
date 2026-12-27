@@ -1789,3 +1789,25 @@ test("closing and reopening the data panel invalidates a delayed file read", asy
   assert.equal(game.reloads(),0);
   assert.doesNotMatch(game.app.innerHTML,/confirm-question/);
 });
+
+
+test("pre-answer saved rounds cannot carry stale or malformed answer results", async () => {
+  const prior = {view:"home", settings:{language:"en"}};
+  const match = tournament.createMatch(["A","B"], "free");
+  const cases = [
+    {type:"numbers", numbers:[1,2,3,4,5,6], target:21, results:[{ok:false,messageEl:{toString:null},messageEn:{toString:null}},null]},
+    {type:"letters", tiles:[..."ABCDEFGHI"], settings:{language:"en"}, results:[{status:"valid",word:{toString:null},length:1},null]},
+    {type:"numbers", numbers:[1,2,3,4,5,6], target:21, results:[{ok:true,value:21},null]},
+  ];
+  for (const phase of ["ready","running"]) for (const entry of cases) {
+    const round = {...entry,phase,answers:["",""],recorded:false, ...(phase==="running"?{endsAt:Date.now()+60000}:{})};
+    const bad = {view:"match",settings:{language:"en"},match,round};
+    const game = setupBrowser(prior,{confirm:()=>true});
+    game.click("open-data");
+    await game.importFile(JSON.stringify(bad));
+    assert.equal(game.reloads(),0,`${entry.type} ${phase}`);
+    assert.deepEqual(game.state(),prior);
+    const restored = setupBrowser(bad);
+    assert.match(restored.app.innerHTML,/data-action="recover-save"/);
+  }
+});

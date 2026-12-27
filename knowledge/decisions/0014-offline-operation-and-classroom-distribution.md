@@ -71,8 +71,10 @@ devices.
   the distinction between round-only and remembered approval.
 - Keep local saved state separate from distributable files. Provide user
   access to export, validated import and bounded deletion of this game's
-  keys (including recovery copies); preserve earlier saved bytes when
-  replacing a stored game, and refuse a detected stale-tab overwrite.
+  keys (including recovery copies); preserve earlier saved bytes on validated
+  file import and explicit recovery of a rejected save, and refuse a detected
+  stale-tab overwrite. Starting a new match or tournament may overwrite the
+  active saved progress after explicit confirmation; export it first if needed.
   This is conflict detection, not a cross-document locking protocol.
   Imported data and downloaded exports should be handled as potentially
   identifying data. Scope deletion to game-owned storage, never other

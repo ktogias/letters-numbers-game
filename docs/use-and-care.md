@@ -75,7 +75,9 @@ game, not a consent form for pupils. For the rules, setup and notices see the
   not yet saved. **Import JSON** reads a compatible game file locally;
   validate the contents before importing. Importing a valid game asks for
   confirmation, backs up the old raw save if present, and restores the
-  imported game. If an import or backup fails, do not assume replacement
+  imported game. Starting a new match or tournament instead replaces saved
+  progress after confirmation without creating a backup; export first if you
+  need the old game. If an import or backup fails, do not assume replacement
   succeeded. A detected stale tab cannot replace newer data; export its
   current progress if needed, then reload before importing.
 - The organiser should decide what to retain and for how long, in line with
