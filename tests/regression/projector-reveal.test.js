@@ -1775,3 +1775,21 @@ test("import rejects malformed saved number errors and verdicts before replacing
     }
   }
 });
+
+test("closing and reopening the data panel invalidates a delayed file read", async () => {
+  const prior = { view:"home", settings:{language:"en"} };
+  const storage = { value:JSON.stringify(prior) };
+  const game = setupBrowser(prior,{storage,confirm:()=>true});
+  let finishRead;
+  const delayed = new Promise((resolve) => { finishRead = resolve; });
+  game.click("open-data");
+  const pending = game.importFile(delayed, 100);
+  game.click("close-modal");
+  game.click("open-data");
+  const current = storage.value;
+  finishRead(JSON.stringify({ ...prior, acceptedWordsEn:["TOOLATE"] }));
+  await pending;
+  assert.equal(storage.value,current);
+  assert.equal(game.reloads(),0);
+  assert.doesNotMatch(game.app.innerHTML,/confirm-question/);
+});
