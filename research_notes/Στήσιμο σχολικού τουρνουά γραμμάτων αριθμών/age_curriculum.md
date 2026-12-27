@@ -13,16 +13,16 @@ By Δ΄, Greek pupils have the multiplication table (taught in Γ΄). They work 
 
 ### Cited Findings
 **Curriculum: 2011 Pedagogical Institute "Νέο Σχολείο" curriculum (piloted; the direct predecessor of the ΙΕΠ 2021 curriculum).** Source for all items in this group: [Πρόγραμμα Σπουδών για τα Μαθηματικά στην Υποχρεωτική Εκπαίδευση, ΠΙ/MIS 295450](https://www.ebooks.edu.gr/info/newps/Μαθηματικά/Μαθηματικά%20—%20Συνολικό%20Υποχρ.%20Εκπαίδευσης.pdf)
-- **Γ΄ (context):** natural numbers to 10.000. "Αρ11. Διερευνούν κι εφαρμόζουν στρατηγικές νοερών υπολογισμών προσθέσεων κι αφαιρέσεων τριψήφιων αριθμών". "Αρ10" covers algorithms for +, −, × with 3-digit numbers and "της διαίρεσης με μονοψήφιο διαιρέτη". "Αρ12. Κατανοούν την προπαίδεια του πολλαπλασιασμού και τη διαίρεση ως αντίστροφη πράξη του πολλαπλασιασμού".
-- **Δ΄:** "Φυσικοί αριθμοί … 1.000.000". "Αρ11 … στρατηγικές νοερών υπολογισμών προσθέσεων κι αφαιρέσεων τετραψήφιων αριθμών". "Αρ12 … αλγόριθμους της πρόσθεσης, της αφαίρεσης και του πολλαπλασιασμού με τετραψήφιους αριθμούς, καθώς και της διαίρεσης με μονοψήφιο και διψήφιο διαιρέτη". "Α8. Υπολογίζουν την τιμή μιας απλής αριθμητικής παράστασης, με χρήση της προτεραιότητας των πράξεων (**χωρίς παρενθέσεις**)".
-- **Ε΄:** "Φυσικοί αριθμοί (μέχρι 1 τρις αλλά και άνω)". "Αρ6. Εκτιμούν και υπολογίζουν το αποτέλεσμα αριθμητικών παραστάσεων που περιλαμβάνουν και τις τέσσερις πράξεις, συνειδητοποιώντας το ρόλο της παρένθεσης". "Αρ7 … στρατηγικές νοερών υπολογισμών των τεσσάρων πράξεων (διαίρεση: τέλεια, με μονοψήφιο διαιρέτη)". "Α6 … προτεραιότητας των πράξεων (**και με παρενθέσεις**)". The guidance column stresses that pupils should develop different mental-calculation strategies ("διαφορετικές στρατηγικές νοερού υπολογισμού").
-- **Στ΄:** "Αρ9. Προσθέτουν και αφαιρούν νοερά αριθμούς που έχουν μέχρι δύο δεκαδικά ψηφία". "Α7 … προτεραιότητας των πράξεων (με παρενθέσεις και δυνάμεις με ακέραιο εκθέτη μέχρι 4)".
+- **Γ΄ (context)** covers natural numbers up to 10,000. Αρ10–12 cover three-digit addition, subtraction and multiplication, mental sums and differences, division by one digit, multiplication tables and the inverse relation between multiplication and division.
+- **Δ΄** extends natural numbers to one million. Αρ11–12 cover mental four-digit sums and differences, written multiplication and division with one- or two-digit divisors. Α8 introduces precedence **without parentheses**.
+- **Ε΄** includes numbers up to a trillion and beyond. Αρ6–7 and Α6 cover estimation, four operations, precedence **with parentheses** and varied mental strategies including exact division by one digit.
+- **Στ΄** includes mental addition and subtraction with two decimal places (Αρ9) and precedence with parentheses and integer exponents up to four (Α7).
 
 **Current textbook material, Δ΄.** Source for all items in this group: [Ψηφιακή ταυτότητα εκπαιδευτικού υλικού, Μαθηματικά Δ΄ Δημοτικού (ΒΜ/ΤΕ), v1.0](https://ebooksdl.cti.gr/bitstream/20.500.14040/4387/4/prof_book_mathimatika_d_dimotikou_v1.0.pdf)
 - Chapter 1 revises numbers "ως το 10.000". Later chapters build "αριθμών ως το 100.000". I found no mention of 1.000.000 in this Δ΄ guide.
-- Chapter 19 introduces the multiplication algorithm "τριψήφιου με τριψήφιο και τριψήφιου με διψήφιο". Chapter 20 introduces "διαίρεσης τετραψήφιου με μονοψήφιο και διψήφιο διαιρέτη".
-- Mental strategies are taught explicitly. Example: 3.742 − 1.997 is solved by subtracting a "πιο βολικό" 2.000 and then adding 3. Chapters 10–12 build strategies "για εκτιμήσεις, νοερούς υπολογισμούς και νοερές πράξεις".
-- Chapter 42: pupils "ενεργοποιήσουν τις γνώσεις τους για την προτεραιότητα των πράξεων (πρώτα οι πολλαπλασιασμοί και οι διαιρέσεις και μετά οι προσθέσεις και οι αφαιρέσεις)".
+- Chapter 19 multiplies three-digit numbers by two- or three-digit numbers. Chapter 20 divides four-digit numbers by one- or two-digit divisors.
+- Chapters 10–12 teach estimation and mental arithmetic. One example subtracts 2,000 and adds back 3 to calculate 3,742 − 1,997.
+- Chapter 42 revisits precedence, performing multiplication and division before addition and subtraction.
 
 **ΙΕΠ 2021 curriculum (Νέα ΠΣ).**
 - The new Mathematics curriculum for primary school was issued as ministerial decision 160386/Δ1, ΦΕΚ Β΄ 5814/10-12-2021 — [eClass ΕΚΠΑ copy (login-walled)](https://eclass-b.uoa.gr/modules/document/file.php/MATH239/%CE%9D%CE%95%CE%91%20%CE%A0%CE%A3/5814%20%CE%92_10.12.2021_%CE%9C%CE%91%CE%98%CE%97%CE%9C%CE%91%CE%A4%CE%99%CE%9A%CE%91_%CE%94%CE%97%CE%9C%CE%9F%CE%A4%CE%99%CE%9A%CE%9F.pdf); [alfavita.gr news report](https://www.alfavita.gr/ekpaideysi/365581_programma-spoydon-mathimatikon-toy-dimotikoy-sholeioy-fek). I could not open the full text (see Gaps).
@@ -77,10 +77,10 @@ By Δ΄–Στ΄ the Greek curriculum treats inflectional and lexical spelling a
 ### Cited Findings
 **ΙΕΠ 2023 Νεοελληνική Γλώσσα curriculum (Νέα ΠΣ).** Source for all items in this group: [Πρόγραμμα Σπουδών Νεοελληνικής Γλώσσας στο Δημοτικό, ΙΕΠ, Αθήνα 2023, MIS 5035542](https://eclass.upatras.gr/modules/document/file.php/PN1489/%CE%A0%CE%A1%CE%9F%CE%93%CE%A1%CE%91%CE%9C%CE%9C%CE%91%20%CE%A3%CE%A0%CE%9F%CE%A5%CE%94%CE%A9%CE%9D%20%CE%9D%CE%95%20%CE%93%CE%9B%CE%A9%CE%A3%CE%A3%CE%91%CE%A3%202023.pdf)
 - Grammar and vocabulary strands include "Κλιτική μορφολογία & ορθογραφία", "Βασικό λεξιλόγιο, συνάψεις λέξεων, χρήση λεξικού" and "Προέλευση, ετυμολογία, διεθνισμοί, λεξική ορθογραφία".
-- Spelling "στην ελληνική γλώσσα συνδέεται τόσο με τις σημασίες των λέξεων (λεξική ορθογραφία) όσο και με την κλίση (κλιτική ορθογραφία)".
-- **Δ΄:** pupils learn to name syllables by position ("λήγουσα, παραλήγουσα"). They apply "τη μετακίνηση του τόνου προφορικά και γραπτά σε ένα κλιτικό παράδειγμα (π.χ. οι άνθρωποι, των ανθρώπων)" and notice "έγκλισης τόνου (π.χ. το μάθημά σου)". Activities include word formation from stems and suffixes.
+- Greek spelling depends on both meaning and inflection.
+- **Δ΄** covers syllable position, stress shifts in inflected words, enclitic stress and word formation from stems and suffixes.
 - **Ε΄:** phonemes, voiced and voiceless consonants, distinguishing words with and without συνίζηση ("δια-βάζω – δι-α-δίδω"), phonetic and spelling changes in compounds ("συν+γραφή → συγγραφή"), and learned verbs in "-ούμαι και -ώμαι".
-- **Στ΄:** "Εμπέδωση της ορθογραφίας" of the inflectional morphemes of the aorist subjunctive and imperative, of learned verbs, adjectives and nouns, and "των επιθημάτων των θηλυκών ουσιαστικών σε -ια, -εια, -οια, -ιά, ανάλογα με τη θέση του τόνου και μελέτη των εξαιρέσεων".
+- **Στ΄** consolidates verb, noun and adjective endings, including stress-dependent spelling of feminine noun suffixes and exceptions.
 
 **Greek spelling and letter statistics.**
 - Greek spelling is not one-to-one with sound; e.g. [i] can be written ι, η, υ, ει, οι, υι — [ΕΚΠΑ course handout "sounds-letters"](https://eclass.uoa.gr/modules/document/file.php/MEDIA221/%CE%91%CF%81%CF%87%CE%B5%CE%AF%CE%BF/2020%20//%202021/5.%20sounds-letters.pdf)
@@ -130,7 +130,7 @@ Working memory and processing speed are still growing steadily through ages 9–
 
 **Time pressure and math anxiety in children.** Source for all items in this group: [Caviola, Carey, Mammarella & Szűcs 2017, "Stress, Time Pressure, Strategy Selection and Math Anxiety in Mathematics: A Review", Frontiers in Psychology](https://pmc.ncbi.nlm.nih.gov/articles/PMC5585192/)
 - **Wang & Shah (2014), 3rd–4th graders (N=53), 3-digit mental addition under a simulated videotaped evaluation.** Pressure increased errors for high-working-memory children on carry problems. Low-working-memory children "choked" on hidden-carry problems. There was no effect on no-carry problems.
-- **Luwel & Verschaffel (2003), 6th graders (N=81), estimation under 5 s, 10 s or 20 s.** Time pressure changed the strategy repertoire, frequency and efficiency, but "children seem able to adapt their strategy use to the external task demands".
+- **Luwel & Verschaffel (2003), 6th graders (N=81), estimation under 5 s, 10 s or 20 s.** Time pressure changed the strategy repertoire, frequency and efficiency, but the children appeared to adjust their strategies to the task.
 - **Plass & Hill (1986), 3rd–4th graders (N=155), 15 timed or untimed word problems.** Under time pressure, high- and middle-test-anxiety children did worse than low-anxiety children. Removing time pressure strongly helped anxious boys but not anxious girls.
 - **Tsui & Mazzocco (2006), gifted 6th graders (N=36).** Accuracy dropped under a time limit overall. High-anxiety gifted children were unaffected, while low-anxiety children dropped.
 - The review's overall conclusion: evidence is sparse and heterogeneous. It does not establish a consistent time-pressure × anxiety interaction, nor that time pressure causes math anxiety.
@@ -142,7 +142,7 @@ Working memory and processing speed are still growing steadily through ages 9–
 
 **Practice in Greek children's competitions (time per task).**
 - Kangourou Greece (Level for Ε΄–Στ΄): 30 multiple-choice questions in 75 minutes (2013 paper held 10:00–11:15), i.e. about 2,5 min per question — [Kangourou Ελλάς paper, Ε΄–Στ΄ (arnos.gr archive)](https://www.arnos.gr/wp-content/uploads/2018/08/5-6_13.pdf)
-- The ΕΜΕ "Παιχνίδι και Μαθηματικά" competition for Ε΄ and Στ΄ uses two teaching hours (8:15–10:15) for a 10-problem paper (10 points each), i.e. about 12 min per problem. Teachers are encouraged to return the photocopied scripts so pupils self-correct, "να ολοκληρωθεί έτσι ο σκοπός της δραστηριότητας (ανατροφοδότηση)" — [ΕΜΕ, Οδηγίες 20ού Διαγωνισμού «Παιχνίδι και Μαθηματικά», 6-3-2026](https://hms.gr/wp-content/uploads/2026/03/ODHGIES_20_DIAGONISMOU_DHMOTIKOY_27_4_2026_EME.pdf)
+- The ΕΜΕ "Παιχνίδι και Μαθηματικά" competition for Ε΄ and Στ΄ uses two teaching hours (8:15–10:15) for a 10-problem paper (10 points each), i.e. about 12 min per problem. Teachers are encouraged to return the photocopied scripts so pupils self-correct for feedback — [ΕΜΕ, Οδηγίες 20ού Διαγωνισμού «Παιχνίδι και Μαθηματικά», 6-3-2026](https://hms.gr/wp-content/uploads/2026/03/ODHGIES_20_DIAGONISMOU_DHMOTIKOY_27_4_2026_EME.pdf)
 
 ### Inferences
 - **Thinking time.** Adult TV Countdown uses about 30 s per round (general knowledge; format details are covered by other researchers). Children have exponentially slower processing speed and smaller working memory than adults, and stage presence adds latency, per the AX-CPT finding. Recommended defaults:

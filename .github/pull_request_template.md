@@ -1,3 +1,5 @@
+<!-- Adapted from Gnostoa for this project. See NOTICE and LICENSES/Apache-2.0.txt. -->
+
 ## Outcome
 
 <!-- State the observable result, not the implementation activity. -->

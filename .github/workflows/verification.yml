@@ -80,6 +80,8 @@ jobs:
         with:
           persist-credentials: false
       - run: ./ci/verify regression
+      - name: Check classroom ZIP contents and offline links
+        run: python3 tests/school-package.py
       # Provider browser evidence is separate from the pinned Node container.
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

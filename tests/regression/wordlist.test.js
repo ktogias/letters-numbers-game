@@ -98,3 +98,19 @@ test("40 seeded legal nine-letter draws have a valid word of at least three lett
     assert.ok(candidates.some((word) => letters.canForm(word, tiles)), `seed ${seed}: ${tiles.join("")}`);
   }
 });
+
+test("the offline dictionary sources match the pins and the Greek notice travels with the list", () => {
+  const { createHash } = require("node:crypto");
+  const { gunzipSync } = require("node:zlib");
+  const source = (name) => fs.readFileSync(path.join(ROOT, "data", "source", name));
+  const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
+  const greekHash = hash(gunzipSync(source("el_GR.dic.gz")));
+  assert.equal(greekHash, "e5b9b9c2cf05bbc59e03fe302b462dae85968f822f4fc219a8ed2879d6943720");
+  assert.equal(hash(source("hunspell-en_US-2026.02.25.zip")),
+    "ac8e73310e951d88c52c2cf2ba54ceaca34f8486a81630ac8a75dc5f931179f9");
+  const header = fs.readFileSync(WORDS_FILE, "utf8").split("*/", 1)[0];
+  const notice = fs.readFileSync(path.join(ROOT, "data", "LICENSE-words-el.txt"), "utf8");
+  assert.ok(header.includes(greekHash));
+  assert.ok(header.replace(/^ \* ?/gm, "").includes(notice.trim()));
+  assert.ok(fs.existsSync(path.join(ROOT, "data", "MPL-1.1.txt")));
+});

@@ -228,6 +228,10 @@ async function main() {
 
   const bracket = T.createBracket(Array.from({ length: 16 }, (_, i) => "Team " + (i + 1)));
   for (const language of ["en", "el"]) {
+    await seed({ view: "home", bracket, settings: { language, sound: false } });
+    assertFit(await geometry(), language + " home with saved tournament");
+    const origin = await evaluate('document.querySelector(".home .title + .origin").innerText');
+    assert.match(origin, language === "en" ? /not an official edition/ : /Δεν αποτελεί επίσημη έκδοση/);
     await seed({ view: "bracket", bracket, settings: { language, sound: false } });
     assertFit(await geometry(), language + " 16-team bracket");
     await click('[data-action="open-settings"]');

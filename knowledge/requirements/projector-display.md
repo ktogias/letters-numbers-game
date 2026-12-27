@@ -42,6 +42,10 @@ x-project-knowledge:
    alphabet and word policy. Help shows the active round’s frozen rules for
    its type, with the other type showing the next settings.
 6. A winner screen per match and a champion banner on the bracket.
+7. Keep the independent classroom origin and TV inspiration visible below
+   the home title in both languages, including with a custom title. Help
+   credits the initial research without implying endorsement. Ask for
+   non-identifying team labels before a match or tournament.
 
 ## Evidence
 

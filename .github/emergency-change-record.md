@@ -1,5 +1,6 @@
 <!--
-Emergency change record (gnostoa template). Use it only when the normal
+Adapted from Gnostoa for this project. See NOTICE and LICENSES/Apache-2.0.txt.
+Use this emergency change record only when the normal
 pre-merge path is unsafe; see knowledge/decisions/0007-github-repository-settings.md.
 Copy it into the follow-up Change Request or Work Item and complete every field.
 -->

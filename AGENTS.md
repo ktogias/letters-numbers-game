@@ -1,5 +1,7 @@
 # Project knowledge router
 
+<!-- Adapted from Gnostoa for this project. See NOTICE and LICENSES/Apache-2.0.txt. -->
+
 Keep this file short. Route to one source; do not duplicate the guidance here.
 
 - New project: read `.knowledge-kit/guidance/workflows/bootstrap-new-project.md`.

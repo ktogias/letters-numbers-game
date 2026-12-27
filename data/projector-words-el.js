@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 /*
  * Word forms selected for the primary-school projector. Keep accents for
  * reading. Add individual forms and write short explanations in plain Greek.

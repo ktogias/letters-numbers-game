@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 /* Non-exhaustive hand-selected examples of public proper names, for optional play.
  * A judge may admit other single-token names in the proper-name mode.
  * These are names of people, geography, mythology and astronomy, not pupil data.

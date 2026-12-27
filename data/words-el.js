@@ -5,8 +5,76 @@
  * (elspell, http://elspell.math.upatras.gr), el_GR.dic sha256 e5b9b9c2cf05bbc59e03fe302b462dae85968f822f4fc219a8ed2879d6943720.
  * Words: 313699, lengths 2..10, normalised (upper case, no accents).
  *
- * This file is a modified version of that dictionary and is distributed under
- * the same terms: MPL 1.1 / GPL 2.0 / LGPL 2.1 (see data/LICENSE-words-el.txt).
+ * Greek word list (data/words-el.js)
+ * ==================================
+ *
+ * data/words-el.js is a modified version of the Greek Hunspell dictionary
+ * el_GR, version 0.9 (14/03/2015), by Steve Stavropoulos and contributors,
+ * http://elspell.math.upatras.gr. It is based on the earlier el_GR dictionary
+ * by Evripidis Papakostas and the Greek ispell word list.
+ *
+ * Modifications made by tools/build-wordlist.py in this repository:
+ * - proper nouns and acronyms (entries starting with a capital letter) removed;
+ * - abbreviations without vowels (for example κλπ, πχ) removed;
+ * - words normalised to upper case without accents or diaeresis, final sigma
+ *   written as sigma;
+ * - only words of 2 to 10 letters kept, duplicates removed, sorted;
+ * - packaged as a JavaScript string.
+ *
+ * See data/source/README_el_GR.txt for the upstream history and original
+ * licence notice. Personal email addresses have been omitted there.
+ *
+ * Source and changes
+ * ------------------
+ * 2026-11-26: First game modifications, listed above.
+ * 2026-12-27: Included the source and expanded the generated notice. No change
+ * to the word set. The unmodified dictionary from hunspell-el-0.9-21.fc45
+ * is included as data/source/el_GR.dic.gz (gzip, ISO-8859-7). From the root
+ * run python3 tools/build-wordlist.py to reproduce data/words-el.js.
+ * The generator verifies the uncompressed input before processing it.
+ *
+ * This distribution uses MPL 1.1 for the dictionary, including the game
+ * modifications. See data/MPL-1.1.txt. The alternatives in the original
+ * notice (GPL 2.0 or later or LGPL 2.1 or later) remain available to you.
+ * The application's MIT terms do not replace these rights.
+ *
+ * ----------------------------------------------------------------------------
+ *
+ * Version: MPL 1.1/GPL 2.0/LGPL 2.1
+ *
+ * The contents of this file are subject to the Mozilla Public License Version
+ * 1.1 (the "License"); you may not use this file except in compliance with
+ * the License. You may obtain a copy of the License at
+ * https://www.mozilla.org/MPL/
+ *
+ * Software distributed under the License is distributed on an "AS IS" basis,
+ * WITHOUT WARRANTY OF ANY KIND, either express or implied. See the License
+ * for the specific language governing rights and limitations under the
+ * License.
+ *
+ * The Original Code is the Greek Hunspell dictionary el_GR 0.9 (elspell).
+ *
+ * Initial Developer attribution: the upstream notice does not designate a
+ * single Initial Developer. The 0.9 release credits Steve Stavropoulos and
+ * the earlier el_GR v.003 credits Evripidis Papakostas. Copyright in the
+ * respective portions remains with their authors. All Rights Reserved.
+ *
+ * Contributor(s): the upstream README credits Γιώργος Γέγος and Nick Demou
+ * for the additional words and acknowledges earlier work by Mitalas and
+ * Seraskeris, Voula Sanida and Panayotis Vryonis. Game modifications by
+ * the Letters & Numbers project, 2026.
+ *
+ * Alternatively, the contents of this file may be used under the terms of
+ * either the GNU General Public License Version 2 or later (the "GPL"), or
+ * the GNU Lesser General Public License Version 2.1 or later (the "LGPL"),
+ * in which case the provisions of the GPL or the LGPL are applicable instead
+ * of those above. If you wish to allow use of your version of this file only
+ * under the terms of either the GPL or the LGPL, and not to allow others to
+ * use your version of this file under the terms of the MPL, indicate your
+ * decision by deleting the provisions above and replace them with the notice
+ * and other provisions required by the GPL or the LGPL. If you do not delete
+ * the provisions above, a recipient may use your version of this file under
+ * the terms of any one of the MPL, the GPL or the LGPL.
  */
 (function (root) {
   "use strict";

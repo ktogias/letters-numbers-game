@@ -55,6 +55,7 @@ ordinary Greek word list.
   missing; the judge can accept them.
 - Capitalisation and vowel filtering are heuristics. The judge rules on
   ambiguous names and abbreviations.
-- The generated header records the input SHA-256. With that input, the
-  generator reproduces the checked-in bytes.
+- The generated header records the input SHA-256 and includes the notice.
+  The generator reads the [compressed original](../../data/source/el_GR.dic.gz)
+  by default and verifies the uncompressed bytes before rebuilding.
 - The full MPL 1.1 text is kept in [data/MPL-1.1.txt](../../data/MPL-1.1.txt).

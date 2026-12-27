@@ -2,6 +2,21 @@
 
 English | [Ελληνικά](classroom.el.md)
 
+An independent classroom game inspired by TV game shows about words and
+numbers. It is not an official edition of any show. The title implies no
+affiliation or endorsement.
+Keep this clarification with the title on announcements and slides.
+Avoid TV show logos, music, images and graphics. The [README](../README.md)
+explains the research behind the rules.
+
+- Use neutral team labels such as Sun and Sea. Check the title and answers
+  for personal information before projecting. Keep identifiable screenshots
+  and results private.
+- Use a separate browser profile just for the game. It can retain the title,
+  teams, answers, scores, word approvals and recovery copies. When no longer
+  needed, delete that dedicated profile and separately dispose of downloaded
+  JSON files and paper records containing personal information. Starting a
+  new save can preserve a recovery copy.
 - Use one laptop and projector, paper and pencils. Rehearse a practice round
   in class. Check that the last row can read the board and hear the timer,
   and that a disposable score survives a reload. Use one browser tab. After
@@ -47,5 +62,4 @@ English | [Ελληνικά](classroom.el.md)
   new save. A new save requires an explicit confirmation and verified backup.
 
 For technical setup, keyboard shortcuts and licence information see the
-[README](../README.md). For development decisions see the
-[project knowledge](../knowledge/index.md).
+[README](../README.md).

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: MIT
 /*
  * Hand-selected, child-friendly English words for projector suggestions.
  * New classroom-friendly forms should be checked against words-en.js.

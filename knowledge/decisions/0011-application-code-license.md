@@ -34,6 +34,14 @@ associated application documentation. Keep separate notices for the Greek
 and English dictionaries, the provenance of other datasets and the
 Gnostoa submodule. This is not a grant of rights over third-party materials.
 
+The MIT scope includes the project's own selection and explanations in
+the supplementary classroom lists. Keep the Gnostoa attribution and
+Apache terms for adapted development templates. Distribute the classroom
+files using [the package builder](../../tools/build-school-package.py)
+from a reviewed checkout. Include both generators and pinned dictionary
+inputs, including the upstream SCOWL en_US 2026.02.25 archive. Leave
+research, version history and local state out of the classroom ZIP.
+
 ## Consequences
 
 School users can use, adapt and redistribute the original application code

@@ -1086,13 +1086,26 @@
     return `<h1 class="title"><span class="t-letters">${t}</span></h1>`;
   }
 
+  function originNotice() {
+    return tr(
+      "Ανεξάρτητο σχολικό παιχνίδι εμπνευσμένο από τηλεπαιχνίδια λέξεων και αριθμών. Δεν αποτελεί επίσημη έκδοση εκπομπής. Ο τίτλος δεν υποδηλώνει συνεργασία ή έγκριση από τρίτους.",
+      "An independent classroom game inspired by TV game shows about words and numbers. It is not an official edition of any show. The title implies no affiliation or endorsement."
+    );
+  }
+
+  function teamPrivacyHint() {
+    return tr("Χρησιμοποιήστε ψευδώνυμα ομάδων, χωρίς ονόματα παιδιών. Τα ονόματα των ομάδων και οι απαντήσεις προβάλλονται και μπορεί να αποθηκευτούν τοπικά.",
+      "Use team nicknames without children’s names. Team names and answers are displayed and may be saved locally.");
+  }
+
   function renderHome() {
     const hasMatch = Boolean(state.match);
     const hasBracket = Boolean(state.bracket);
     return `
       <main class="home">
         ${titleHtml()}
-        <div class="subtitle">${tr("Γράμματα και αριθμοί για ομάδες", "Letters and numbers for teams")} · ${state.settings.letterCount} ${tr("γράμματα", "letters")} ·
+        <p class="origin">${originNotice()}</p>
+        <div class="subtitle">${tr("Ομαδικές προκλήσεις", "Team challenges")} · ${state.settings.letterCount} ${tr("γράμματα", "letters")} ·
           ${state.settings.secondsLetters}″ ${tr("για λέξεις", "for words")} · ${state.settings.secondsNumbers}″ ${tr("για αριθμούς", "for numbers")}</div>
         <div class="menu">
           ${hasMatch ? `<button class="primary big" data-action="resume-match">${tr("Συνέχεια ματς", "Resume match")}</button>` : ""}
@@ -1134,6 +1147,7 @@
     return `
       <main class="setup">
         <h1>${tr("Νέο τουρνουά (νοκ-άουτ)", "New knockout tournament")}</h1>
+        <p class="hint">${teamPrivacyHint()}</p>
         <p class="hint"> ${tr(`Γράψτε 2–${T.MAX_TEAMS} ομάδες. Αν χρειάζονται απευθείας προκρίσεις, τις παίρνουν οι πρώτες ομάδες.
           Οι υπόλοιπες παίζουν σε ζευγάρια με τη σειρά που γράφτηκαν.
           Ο αριθμός δίπλα σε κάθε ομάδα είναι το <strong>αβάντζ</strong>: πόντοι με τους οποίους ξεκινά κάθε ματς της,
@@ -1160,6 +1174,7 @@
     return `
       <main class="setup">
         <h1>${tr("Ένα ματς", "Single match")}</h1>
+        <p class="hint">${teamPrivacyHint()}</p>
         <form id="match-form">
           <div class="team-list">
             <div class="team-row"><input name="team" maxlength="40" value="${tr("Ομάδα Α", "Team A")}" aria-label="${tr("Πρώτη ομάδα", "First team")}">
@@ -1233,7 +1248,7 @@
     const banner = champion !== null
       ? `<div class="winner-banner"><div class="trophy" aria-hidden="true">🏆</div>
            <div class="who">${esc(b.teams[champion])}</div><div class="message">${tr("Πρωταθλητές!", "Champions!")}</div></div>${confettiHtml()}`
-      : `<div class="message">${esc(activeTitle())} · ${tr("Ταμπλό · απομένουν περίπου", "Bracket · about")} ${T.remainingRounds(b)} ${tr("γύροι", "rounds remaining")}</div>`;
+      : `<div class="message">${esc(activeTitle())} · ${tr("Ανεξάρτητο σχολικό παιχνίδι · απομένουν περίπου", "Independent classroom game · about")} ${T.remainingRounds(b)} ${tr("γύροι", "rounds remaining")}</div>`;
     return `
       <div class="stage-area bracket-stage ${champion !== null && b.rounds.length === 4 ? "bracket-stage--champion-large" : ""}">${banner}</div>
       <main class="bracket ${b.rounds.length === 4 ? "bracket-large" : ""}"><h1 class="screen-reader-only">${tr("Ταμπλό", "Bracket")}</h1>${columns}</main>
@@ -1633,6 +1648,10 @@
       <div class="modal-backdrop">
         <div class="modal" role="dialog" aria-modal="true" aria-labelledby="help-heading" tabindex="-1">
           <h2 id="help-heading">${tr("Κανόνες και πλήκτρα", "Rules and keys")}</h2>
+          <p class="hint">${originNotice()} ${tr(
+            "Η έρευνα για τους κανόνες ξεκίνησε από την ελληνική Wikipedia και περιέλαβε μαρτυρίες στο Retromaniax. Οι αναφορές τεκμηριώνουν την έμπνευση. Δεν υποδηλώνουν συνεργασία, χορηγία ή έγκριση από σταθμούς, παραγωγούς, εκδότες ομώνυμων παιχνιδιών ή τις ίδιες τις πηγές.",
+            "Research into the rules started with Greek Wikipedia and included accounts on Retromaniax. These references document the inspiration for the game. They imply no affiliation with, sponsorship by or endorsement from broadcasters, producers, publishers of similarly named games or the sources themselves."
+          )}</p>
           ${frozen ? `<p class="hint">${tr("Για το ενεργό είδος γύρου εμφανίζονται οι ήδη ορισμένοι κανόνες του. Για το άλλο είδος εμφανίζονται οι ρυθμίσεις του επόμενου γύρου.", "The active round type shows its frozen rules. The other type shows the settings for the next round.")}</p>` : ""}
           <p>${tr(`<strong>Γράμματα:</strong> η ομάδα διαλέγει φωνήεντα ή σύμφωνα μέχρι να γίνουν ${letter.letterCount} γράμματα
           (τουλάχιστον ${letter.minVowels} φωνήεντα και ${letter.minConsonants} σύμφωνα). Σε ${letter.secondsLetters}″ κάθε ομάδα γράφει τη μεγαλύτερη λέξη που βρίσκει.`,

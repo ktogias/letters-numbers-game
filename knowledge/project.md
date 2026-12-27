@@ -35,9 +35,13 @@ Primary-school children can practise vocabulary, numeracy and collaboration
 through a reusable classroom game or school tournament. The application
 should not depend on a particular organiser or computer.
 
-The game uses the classic format mechanics (longest word from random letters;
-reach a target from six numbers) under its own name and look. It is not a copy
-of any television show.
+This independent classroom game takes inspiration from televised word and
+number games. Research started with [Greek Wikipedia](sources/wikipedia-grammata-kai-arithmoi.md)
+and included participant recollections on Retromaniax and international
+comparisons in the [setup research](sources/setup-research-report.md).
+The descriptive titles overlap with earlier uses. Independence refers to
+the school project's origin and status, without claiming novelty of the
+names or rules, official affiliation or rights clearance.
 
 ## Scope
 

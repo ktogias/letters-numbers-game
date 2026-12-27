@@ -1257,6 +1257,26 @@ test("keypad buttons and large-number choices have distinct contextual names", (
   }
 });
 
+test("the classroom game identifies its inspiration and independent origin even with a custom title", () => {
+  for (const [language, origin, notice, privacy] of [
+    ["el", /εμπνευσμένο από τηλεπαιχνίδια/, /Δεν αποτελεί επίσημη έκδοση/, /ονόματα παιδιών/],
+    ["en", /inspired by TV game shows/, /not an official edition/, /children’s names/],
+  ]) {
+    const game = setupBrowser({ view: "home", settings: { language, title: "School Game", titleIsCustom: true } });
+    assert.equal(game.document.title, "School Game");
+    assert.match(game.app.innerHTML, origin);
+    assert.match(game.app.innerHTML, notice);
+    game.click("open-help");
+    const help = game.app.innerHTML.split('role="dialog"').at(-1);
+    assert.match(help, /Wikipedia/);
+    assert.match(help, /Retromaniax/);
+    assert.match(help, notice);
+    for (const view of ["setup-match", "setup-tournament"]) {
+      assert.match(setupBrowser({ view, settings: { language } }).app.innerHTML, privacy);
+    }
+  }
+});
+
 test("an empty saved custom title restores the current language default", () => {
   for (const [language, defaultTitle] of [["el", "Γράμματα & Αριθμοί"], ["en", "Letters & Numbers"]]) {
     for (const title of ["", "  ", "\t"]) {

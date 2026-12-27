@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate the English game dictionary from SCOWLv2 en_US Hunspell data.
 
-Inputs: Fedora hunspell-en-US-0.20260225-3.fc45, /usr/share/hunspell/en_US.{dic,aff}.
+Input: the bundled SCOWL 2026.02.25 en_US release ZIP or its extracted en_US.dic.
 The input digests are recorded in the output. Expand the simple prefix/suffix
 rules and their permitted cross products in this pinned affix file. Keep only
 lowercase ASCII letter forms, length 2–10, and exclude NOSUGGEST-flagged
@@ -17,12 +17,16 @@ import json
 import re
 import subprocess
 import sys
+import tempfile
+import zipfile
 from pathlib import Path
 
-DEFAULT = Path("/usr/share/hunspell/en_US.dic")
-OUTPUT = Path(__file__).resolve().parent.parent / "data" / "words-en.js"
-DIC_SHA = "36efe178f2cc05648a3c2746c1b202d2d09d3f7fa52dba124be92b97ca21b704"
-AFF_SHA = "9355d1788c8196b9fc5a3a15905008aa2cf5a697b5da562e158e48e7b9980a00"
+DATA = Path(__file__).resolve().parent.parent / "data"
+DEFAULT = DATA / "source" / "hunspell-en_US-2026.02.25.zip"
+OUTPUT = DATA / "words-en.js"
+ZIP_SHA = "ac8e73310e951d88c52c2cf2ba54ceaca34f8486a81630ac8a75dc5f931179f9"
+DIC_SHA = "ab012ae86ce4b46b60db5b150869288de9c4a87bc747911764e582125b1b961e"
+AFF_SHA = "526e1dc32d1c0e8806dd72809c017b5546f2104b08b9424a4c47311aca526cca"
 
 # Explicitly reviewed lowercase abbreviations/initialisms in the pinned source.
 # This is not exhaustive and must not remove ordinary homographs such as "id",
@@ -114,13 +118,21 @@ def build(dic: Path, aff: Path):
 def main():
     dic = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT
     output = Path(sys.argv[2]) if len(sys.argv) > 2 else OUTPUT
-    words = build(dic, dic.with_suffix(".aff"))
+    if dic.suffix == ".zip":
+        if sha(dic) != ZIP_SHA:
+            raise ValueError("Unexpected SCOWL release archive")
+        with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(dic) as archive:
+            for name in ("en_US.dic", "en_US.aff"):
+                (Path(tmp) / name).write_bytes(archive.read(name))
+            words = build(Path(tmp) / "en_US.dic", Path(tmp) / "en_US.aff")
+    else:
+        words = build(dic, dic.with_suffix(".aff"))
     payload = json.dumps("\n".join(words))
     output.write_text(f"""/*
  * English game word list (generated, do not edit).
  * Modified SCOWLv2 / en_US Hunspell dictionary, Copyright 2000-2026 by Kevin Atkinson.
  * Affix file Copyright 1993, Geoff Kuenning. See LICENSE-words-en.txt.
- * Fedora hunspell-en-US-0.20260225-3.fc45; dic SHA-256 {DIC_SHA},
+ * SCOWL en_US 2026.02.25; dic SHA-256 {DIC_SHA},
  * aff SHA-256 {AFF_SHA}. {len(words)} normalized forms; lengths 2..10.
  * Explicit abbreviation-only exclusions: see ABBREVIATION_ONLY in the generator.
  * Roman numerals are excluded unless listed in NUMERAL_WORDS there.

@@ -14,14 +14,22 @@ Modifications made by tools/build-wordlist.py in this repository:
 - only words of 2 to 10 letters kept, duplicates removed, sorted;
 - packaged as a JavaScript string.
 
-The original licence notice of el_GR 0.9 follows. The modified word list is
-distributed under the same terms; you may use it under any one of the MPL 1.1,
-the GPL 2.0 or later, or the LGPL 2.1 or later. The full text of the MPL 1.1 is
-in data/MPL-1.1.txt. The source of the modification is tools/build-wordlist.py;
-the unmodified dictionary is available from the elspell project and as the
-hunspell-el package of common Linux distributions.
+See data/source/README_el_GR.txt for the upstream history and original
+licence notice. Personal email addresses have been omitted there.
 
-Modifications first made 2026-11-26.
+Source and changes
+------------------
+2026-11-26: First game modifications, listed above.
+2026-12-27: Included the source and expanded the generated notice. No change
+to the word set. The unmodified dictionary from hunspell-el-0.9-21.fc45
+is included as data/source/el_GR.dic.gz (gzip, ISO-8859-7). From the root
+run python3 tools/build-wordlist.py to reproduce data/words-el.js.
+The generator verifies the uncompressed input before processing it.
+
+This distribution uses MPL 1.1 for the dictionary, including the game
+modifications. See data/MPL-1.1.txt. The alternatives in the original
+notice (GPL 2.0 or later or LGPL 2.1 or later) remain available to you.
+The application's MIT terms do not replace these rights.
 
 ----------------------------------------------------------------------------
 
@@ -30,12 +38,24 @@ Version: MPL 1.1/GPL 2.0/LGPL 2.1
 The contents of this file are subject to the Mozilla Public License Version
 1.1 (the "License"); you may not use this file except in compliance with
 the License. You may obtain a copy of the License at
-http://www.mozilla.org/MPL/
+https://www.mozilla.org/MPL/
 
 Software distributed under the License is distributed on an "AS IS" basis,
 WITHOUT WARRANTY OF ANY KIND, either express or implied. See the License
 for the specific language governing rights and limitations under the
 License.
+
+The Original Code is the Greek Hunspell dictionary el_GR 0.9 (elspell).
+
+Initial Developer attribution: the upstream notice does not designate a
+single Initial Developer. The 0.9 release credits Steve Stavropoulos and
+the earlier el_GR v.003 credits Evripidis Papakostas. Copyright in the
+respective portions remains with their authors. All Rights Reserved.
+
+Contributor(s): the upstream README credits Γιώργος Γέγος and Nick Demou
+for the additional words and acknowledges earlier work by Mitalas and
+Seraskeris, Voula Sanida and Panayotis Vryonis. Game modifications by
+the Letters & Numbers project, 2026.
 
 Alternatively, the contents of this file may be used under the terms of
 either the GNU General Public License Version 2 or later (the "GPL"), or

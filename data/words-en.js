@@ -2,8 +2,8 @@
  * English game word list (generated, do not edit).
  * Modified SCOWLv2 / en_US Hunspell dictionary, Copyright 2000-2026 by Kevin Atkinson.
  * Affix file Copyright 1993, Geoff Kuenning. See LICENSE-words-en.txt.
- * Fedora hunspell-en-US-0.20260225-3.fc45; dic SHA-256 36efe178f2cc05648a3c2746c1b202d2d09d3f7fa52dba124be92b97ca21b704,
- * aff SHA-256 9355d1788c8196b9fc5a3a15905008aa2cf5a697b5da562e158e48e7b9980a00. 62711 normalized forms; lengths 2..10.
+ * SCOWL en_US 2026.02.25; dic SHA-256 ab012ae86ce4b46b60db5b150869288de9c4a87bc747911764e582125b1b961e,
+ * aff SHA-256 526e1dc32d1c0e8806dd72809c017b5546f2104b08b9424a4c47311aca526cca. 62711 normalized forms; lengths 2..10.
  * Explicit abbreviation-only exclusions: see ABBREVIATION_ONLY in the generator.
  * Roman numerals are excluded unless listed in NUMERAL_WORDS there.
  * Reproduce with tools/build-wordlist-en.py and the pinned inputs, Hunspell 1.7.6.

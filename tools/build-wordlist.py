@@ -12,11 +12,12 @@ newline-separated string.
 Usage:
     python3 tools/build-wordlist.py [path/to/el_GR.dic] [output.js]
 
-Default input: /usr/share/hunspell/el_GR.dic (Fedora package hunspell-el).
+Default input: data/source/el_GR.dic.gz (the unmodified el_GR 0.9 data).
 """
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import json
 import sys
@@ -27,8 +28,9 @@ MAX_LENGTH = 10
 INPUT_SHA = "e5b9b9c2cf05bbc59e03fe302b462dae85968f822f4fc219a8ed2879d6943720"
 GREEK = set("ΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡΣΤΥΦΧΨΩ")
 VOWELS = set("ΑΕΗΙΟΥΩ")
-DEFAULT_INPUT = Path("/usr/share/hunspell/el_GR.dic")
-DEFAULT_OUTPUT = Path(__file__).resolve().parent.parent / "data" / "words-el.js"
+DATA = Path(__file__).resolve().parent.parent / "data"
+DEFAULT_INPUT = DATA / "source" / "el_GR.dic.gz"
+DEFAULT_OUTPUT = DATA / "words-el.js"
 
 HEADER = """/*
  * Greek word list for the letters round (generated, do not edit).
@@ -37,8 +39,7 @@ HEADER = """/*
  * (elspell, http://elspell.math.upatras.gr), {input_name} sha256 {input_sha}.
  * Words: {count}, lengths 2..{max_length}, normalised (upper case, no accents).
  *
- * This file is a modified version of that dictionary and is distributed under
- * the same terms: MPL 1.1 / GPL 2.0 / LGPL 2.1 (see data/LICENSE-words-el.txt).
+{notice}
  */
 """
 
@@ -63,6 +64,8 @@ def normalize(word: str) -> str:
 
 def build(source: Path) -> list[str]:
     raw = source.read_bytes()
+    if source.suffix == ".gz":
+        raw = gzip.decompress(raw)
     if hashlib.sha256(raw).hexdigest() != INPUT_SHA:
         raise ValueError("Unexpected el_GR source; review dictionary format and update the pin")
     lines = raw.decode("iso-8859-7").splitlines()
@@ -84,11 +87,12 @@ def main(argv: list[str]) -> int:
     source = Path(argv[1]) if len(argv) > 1 else DEFAULT_INPUT
     output = Path(argv[2]) if len(argv) > 2 else DEFAULT_OUTPUT
     words = build(source)
-    input_sha = INPUT_SHA
+    notice = (DATA / "LICENSE-words-el.txt").read_text(encoding="utf-8")
     payload = json.dumps("\n".join(words), ensure_ascii=False)
     text = HEADER.format(
-        input_name=source.name,
-        input_sha=input_sha,
+        input_name="el_GR.dic",
+        input_sha=INPUT_SHA,
+        notice="\n".join((" * " + line).rstrip() for line in notice.splitlines()),
         count=len(words),
         max_length=MAX_LENGTH,
     ) + WRAPPER.format(payload=payload)

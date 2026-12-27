@@ -20,8 +20,14 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-Scope: this grant applies to the project's original application code and its
-associated application documentation. Third-party materials and separately
-licensed data are not relicensed by this notice. See README.md and data/ for
-their provenance and applicable notices; the Gnostoa git submodule retains
-its own licence.
+Scope
+-----
+This grant covers the original application code, its supporting scripts,
+tests and application documentation. It includes the project's original
+selection, arrangement and explanations in data/projector-words-*.js,
+data/proper-names-*.js and src/classroom.js.
+
+Separate terms apply to the dictionaries and their sources (see
+data/LICENSE-words-el.txt and data/LICENSE-words-en.txt), Gnostoa and
+adapted templates (see NOTICE). This grant does not license third-party
+materials cited in research or confer rights in third-party marks.

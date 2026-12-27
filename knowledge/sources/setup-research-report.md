@@ -16,12 +16,13 @@ x-project-knowledge:
 
 The [setup report][report] synthesises four raw notes kept outside the bundle.
 The notes cover [format rules][format], [age and curriculum][age],
-[event design][event] and [Greek word games][wordgame]. The source revision
-is the baseline commit `cac7f4879874fb3f5e734e8b01fd503776bb3a3b`.
+[event design][event] and [Greek word games][wordgame].
 
-These are model-generated background sources with cited URLs. The current
-working copies generalise local event wording for school use; the original
-research remains available at the source revision above. The project
+These are model-generated background notes with cited URLs. They develop
+the [initial Wikipedia lead](wikipedia-grammata-kai-arithmoi.md) using
+recollections on Retromaniax and comparative research. Recollections are
+historical accounts, not verified production rules or permission to use a
+name or format. Keep research out of the classroom distribution. The project
 requirements and decisions record how the research is applied, including the
 rules for younger grades and the match tiebreak.
 

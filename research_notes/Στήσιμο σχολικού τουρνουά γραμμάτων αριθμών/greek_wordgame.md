@@ -16,11 +16,11 @@ Greek competitive Scrabble uses 24 plain uppercase tiles, with no tonos, no dial
 - The national body is the Πανελλήνια Ένωση Σκραμπλ (Π.Ε.Σ.), founded 2018. It has about 250 active members (as of the article's date, which I did not see; post-2018) in local clubs (Kastoria, Ptolemaida, Thessaloniki, Athens–Piraeus, Veria, Rhodes–Dodecanese, Milos, and the competitive club "ΛΕΞΙΣ" in Attica). Its president was Lena Didaskalou. It was founded to set "ενιαίους κανόνες" (unified rules). It runs a Panhellenic Championship and a summer meeting, and Greek players cannot play foreign players "λόγω γλώσσας" — [iefimerida.gr](https://www.iefimerida.gr/ellada/i-elliniki-koinotita-skrampl)
 - The Panhellenic Scrabble Championship (ΠΠΣ) has run since 2005. The Όμιλος Σκραμπλ Καστοριάς organised the first four, and the federation organised later ones — [el.wikipedia Scrabble](https://el.wikipedia.org/wiki/Scrabble)
 - Federation website: greekscrabble.gr — [iefimerida.gr](https://www.iefimerida.gr/ellada/i-elliniki-koinotita-skrampl). The site refused connections when I tried it (ECONNREFUSED), so I could not read its rules directly.
-- In 2019 the Κέντρο Ελληνικής Γλώσσας (ΚΕΓ) agreed to advise the federation on "ζητήματα ορθογραφικής παγίωσης για τη συμπλήρωση του «Πίνακα Αποδεκτών Λέξεων»". The two also agreed to use Scrabble as a teaching tool in diaspora schools, starting with Russia — [greek-language.gr ΚΕΓ blog, 7 May 2019](https://www.greek-language.gr/greekLang/portal/blog/archive/2019/05/07/8998.html)
+- In 2019 the Κέντρο Ελληνικής Γλώσσας (ΚΕΓ) agreed to advise the federation on spelling conventions for the accepted word list. The two also agreed to use Scrabble as a teaching tool in diaspora schools, starting with Russia — [greek-language.gr ΚΕΓ blog, 7 May 2019](https://www.greek-language.gr/greekLang/portal/blog/archive/2019/05/07/8998.html)
 - Scrabble in Greece is a Mattel trademark, distributed by Mattel ΑΕΒΕ — [greekscrabble.com](https://www.greekscrabble.com)
 
 **Accepted reference dictionaries (Thessaloniki club, "Όροι αποδοχής λέξεων")** — all from [scrabblethes.gr Όροι αποδοχής λέξεων](https://www.scrabblethes.gr/index.php/agonistiko-scrabble/oroi-apodoxis-lekseon)
-- Only Modern Greek words are accepted, and each must be supported by at least one listed aid: "Για να γίνει αποδεκτή λέξη, θα πρέπει να υποστηρίζεται τουλάχιστον από ένα από τα παραπάνω βοηθήματα."
+- Valid Modern Greek entries require support from at least one of the listed references.
 - The listed aids are:
   1. Ίδρυμα Τριανταφυλλίδη, *Λεξικό της Κοινής Νεοελληνικής*.
   2. Μπαμπινιώτης, *Λεξικό της Νέας Ελληνικής Γλώσσας*: 2nd ed. (1998/2005), 4th ed. (2012) and 5th ed. (2019). Only bold-type forms count.
@@ -59,10 +59,10 @@ Greek competitive Scrabble uses 24 plain uppercase tiles, with no tonos, no dial
 
 **Tiles, accents, final sigma**
 - The Greek set has 104 tiles: 2 blanks plus the 24 uppercase letters only — [el.wikipedia Scrabble](https://el.wikipedia.org/wiki/Scrabble); [en.wikipedia Scrabble letter distributions](https://en.wikipedia.org/wiki/Scrabble_letter_distributions). Neither page mentions tonos, dialytika or final sigma. The English Wikipedia note that diacritics are ignored is in the English section, not the Greek one ([en.wikipedia](https://en.wikipedia.org/wiki/Scrabble_letter_distributions)).
-- In the French "Des chiffres et des lettres" letters round, "Diacritics are not shown on the letters, but may be added as needed" (for example, *épeler* from E P E L E R) — [en.wikipedia Des chiffres et des lettres](https://en.wikipedia.org/wiki/Des_chiffres_et_des_lettres)
+- In the French "Des chiffres et des lettres" letters round, letters are shown without accents and players may add them when forming words (for example, *épeler* from E P E L E R) — [en.wikipedia Des chiffres et des lettres](https://en.wikipedia.org/wiki/Des_chiffres_et_des_lettres)
 
 **Official word list and tools**
-- greekscrabble.com ("Greek Scrabble Anagrammer") checks words online ("ΑΠΟΔΕΚΤΗ ΛΕΞΗ"/"ΜΗ ΑΠΟΔΕΚΤΗ ΛΕΞΗ"). It finds anagrams of up to 15 letters with one wildcard. It states "Οι λέξεις ακολουθούν τους επίσημους όρους αποδοχής λέξεων" of Π.Ε.Σ. It offers no download and states no data licence — [greekscrabble.com](https://www.greekscrabble.com)
+- greekscrabble.com ("Greek Scrabble Anagrammer") checks words online ("ΑΠΟΔΕΚΤΗ ΛΕΞΗ"/"ΜΗ ΑΠΟΔΕΚΤΗ ΛΕΞΗ"). It finds anagrams of up to 15 letters with one wildcard. It states that it follows official word rules of Π.Ε.Σ. It offers no download and states no data licence — [greekscrabble.com](https://www.greekscrabble.com)
 - The club "Βοηθήματα" page offers these downloads:
   - the Kastoria 2- and 3-letter word list (2nd ed., Oct 2021);
   - "Κρυμμένες λέξεις" (a 59-page referee aid listing words hidden inside other dictionary entries, 15th ed., 2019);
@@ -187,7 +187,7 @@ The Greek version of "Des chiffres et des lettres" ran on ERT1 from 1976 to 1981
   - the contestant chooses how many vowels go into a 10-letter selection;
   - letters are drawn unseen from all vowels or all consonants, and repeats are possible;
   - there are 30 seconds to find the longest word;
-  - "Diacritics are not shown on the letters, but may be added as needed."
+  - Tiles omit diacritics, which players can supply when needed.
   — [en.wikipedia Des chiffres et des lettres](https://en.wikipedia.org/wiki/Des_chiffres_et_des_lettres)
 - ERT's online archive is at archive.ert.gr. A search for the show's title restricted to that site returned no catalogued episode. This is weak negative evidence, since the site was not searched directly — [ERT archive](https://archive.ert.gr)
 
@@ -297,7 +297,7 @@ el_GR 0.9 (14 Mar 2015) is tri-licensed MPL 1.1 / GPL 2.0+ / LGPL 2.1+, and reci
 
 ### Cited Findings
 - **The el_GR 0.9 README.**
-  - Text: "Name: el_GR 0.9 version of the greek dictionary, dd/mm/yyyy: 14/03/2015, License: MPL 1.1/GPL 2.0/LGPL 2.1, contact: Steve Stavropoulos, URL: http://elspell.math.upatras.gr". It says about 240,259 new words were added in that release. It also credits the ispell-based work of Evripidis Papakostas, Panayotis Vryonis and Voula Sanida, based on "older work of Mitalas and Seraskeris". The tri-license boilerplate says: "a recipient may use your version of this file under the terms of any one of the MPL, the GPL or the LGPL", and someone redistributing may delete the MPL option to restrict the file to GPL/LGPL — local file `/usr/share/doc/hunspell-el/README_el_GR.txt`; mirrored at [Chromium hunspell_dictionaries README_el_GR](https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/master/README_el_GR.txt)
+  - The el_GR 0.9 release (14 March 2015) added about 240,259 entries. The upstream README describes its ispell lineage and offers MPL 1.1, GPL 2.0 or later, or LGPL 2.1 or later. See the credits and retained notice in `data/LICENSE-words-el.txt` and the Fedora source documentation in `/usr/share/doc/hunspell-el/README_el_GR.txt`. Mirror at [Chromium hunspell_dictionaries README_el_GR](https://chromium.googlesource.com/chromium/deps/hunspell_dictionaries/+/master/README_el_GR.txt)
   - Older releases (v.003, 0.6) were "GNU GPL" only. Use 0.9, or 0.7 or later — [Debian myspell-el-gr 0.7 README](https://sources.debian.org/src/myspell-el-gr/0.7-1/README_el_GR.txt/); the local README includes the v.003 history.
 - **Licence as packaged downstream.**
   - Fedora: "GPL-2.0-or-later OR LGPL-2.1-or-later OR MPL-1.1" (local `rpm -qi hunspell-el`); [Fedora spec](https://src.fedoraproject.org/rpms/hunspell-el).

@@ -163,6 +163,13 @@ textarea {
   color: var(--tile);
 }
 
+.home .origin {
+  max-width: 62ch;
+  margin: 0 auto 1rem;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
 .subtitle {
   color: var(--muted);
   font-size: 1.4rem;
