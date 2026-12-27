@@ -200,6 +200,9 @@ function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.
       handlers.input({ target: { dataset: { answer: String(team) }, value, selectionStart: value.length,
         setSelectionRange() {} } });
     },
+    editSetup(formId, values, event = "input") {
+      handlers[event]({ target: { form: { id: formId, values } } });
+    },
     submit(id, values) {
       handlers.submit({ target: { id, values }, preventDefault() {} });
       answerConfirmation();
@@ -1849,4 +1852,69 @@ test("pre-answer saved letter rounds cannot carry old rulings", async () => {
       assert.doesNotMatch(setupBrowser(clean).app.innerHTML,/data-action="recover-save"/);
     }
   }
+});
+
+test("setup edits, invalid submission and modal round trips stay isolated and private until committed", async () => {
+  const committed = tournament.createBracket(["Saved A", "Saved B"]);
+  const snapshot = { view:"home", settings:{language:"en",sound:false}, bracket:committed,
+    setupTeams:["Saved A","Saved B"], setupHeadStarts:[2,3], setupMatchFormat:"standard", setupFinalFormat:"final",
+    setupBracketDraw:"random" };
+  let approved=false;
+  const game=setupBrowser(snapshot,{confirm:()=>approved});
+  game.click("setup-tournament");
+  const invalid = { team:["Sensitive unsent name",""], headStart:["1e",""], matchFormat:"short", finalFormat:"standard", bracketDraw:"fixed" };
+  game.editSetup("tournament-form", invalid);
+  assert.match(game.app.innerHTML,/data-action="open-settings"/);
+  assert.match(game.app.innerHTML,/data-action="open-help"/);
+  game.click("open-settings"); game.click("close-modal");
+  assert.match(game.app.innerHTML,/value="Sensitive unsent name"/);
+  assert.match(game.app.innerHTML,/name="headStart"[^>]+value="1e"/);
+  assert.match(game.app.innerHTML,/option value="fixed" selected/);
+  game.click("open-help"); game.click("close-modal");
+  game.submit("tournament-form", invalid);
+  assert.match(game.setupStatus.textContent,/0–50/);
+  assert.deepEqual(game.state().setupTeams,snapshot.setupTeams);
+  // A structurally invalid single-team draft used to overwrite the committed defaults.
+  game.submit("tournament-form",{...invalid,headStart:["1",""]});
+  assert.match(game.setupStatus.textContent,/At least two teams/);
+  assert.deepEqual(game.state().setupTeams,snapshot.setupTeams);
+  game.click("go-home"); game.click("open-data"); game.click("export-save");
+  const exported=await game.downloads[0].text();
+  assert.ok(!exported.includes("Sensitive unsent name"),"data export must not persist a transient draft");
+  assert.ok(!JSON.stringify(game.state()).includes("Sensitive unsent name"));
+  game.click("close-modal");
+  game.click("setup-match");
+  const single={team:["Private single",""],headStart:["-","0"],format:"free"};
+  game.editSetup("match-form",single,"change");
+  game.click("go-home"); game.click("setup-tournament");
+  assert.match(game.app.innerHTML,/value="Sensitive unsent name"/);
+  game.click("reset-setup"); // canceled
+  assert.match(game.app.innerHTML,/value="Sensitive unsent name"/);
+  approved=true;
+  game.click("reset-setup");
+  assert.doesNotMatch(game.app.innerHTML,/Sensitive unsent name/);
+  assert.match(game.app.innerHTML,/value="Saved A"/);
+  assert.deepEqual(game.state().bracket,committed,"resetting a draft cannot replace the bracket");
+  game.click("go-home"); game.click("setup-match");
+  assert.match(game.app.innerHTML,/value="Private single"/);
+  assert.match(game.app.innerHTML,/name="headStart"[^>]+value="-"/);
+  assert.match(game.app.innerHTML,/option value="free" selected/);
+  game.submit("match-form",{team:["New A","New B"],headStart:["50",""],format:"free"});
+  assert.deepEqual(game.state().match.teams,["New A","New B"]);
+  assert.deepEqual(game.state().match.headStart,[50,0]);
+  game.click("go-home"); game.click("setup-match");
+  assert.doesNotMatch(game.app.innerHTML,/Private single|New A/);
+});
+
+test("setup head starts reject non-integers and out-of-range values without truncating drafts", () => {
+  for (const raw of ["-", "1e", "1.5", "-1", "51", "99999999999999999999999999999"]) {
+    const game=setupBrowser({view:"setup-match",settings:{language:"en"}});
+    game.submit("match-form",{team:["One","Two"],headStart:[raw,""],format:"short"});
+    assert.match(game.setupStatus.textContent,/0–50/);
+    assert.ok(game.app.innerHTML.includes('value="'+raw+'"'));
+    assert.equal(game.state().match,undefined);
+  }
+  const game=setupBrowser({view:"setup-match",settings:{language:"en"}});
+  game.submit("match-form",{team:["One","Two"],headStart:["05"," "],format:"short"});
+  assert.deepEqual(game.state().match.headStart,[5,0]);
 });

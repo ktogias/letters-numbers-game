@@ -637,6 +637,89 @@ async function checkDataBackups() {
   console.log("PASS local file import/export, exact prior-save backup and scoped deletion");
 }
 
+// Setup values (including selects) are observed through the actual form.
+async function draftValues(formId) {
+  return evaluate(`Array.from(new FormData(document.getElementById(${JSON.stringify(formId)})))`);
+}
+
+async function editDraft(formId, fields) {
+  await evaluate(`(()=>{
+    const form=document.getElementById(${JSON.stringify(formId)});
+    for(const [name,index,value,event] of ${JSON.stringify(fields)}){
+      const el=form.querySelectorAll('[name="'+name+'"]')[index];
+      el.value=value; el.dispatchEvent(new Event(event||"input",{bubbles:true}));
+    }
+    return true;
+  })()`);
+}
+
+async function checkSetupDrafts() {
+  await seed({view:"setup-match",settings:{language:"en",sound:false}});
+  const matchForm="match-form", tourForm="tournament-form";
+  const values = (id,name) => draftValues(id).then(entries=>entries.filter(([key])=>key===name).map(([,value])=>value));
+  await editDraft(matchForm,[["team",0,"Private Draft Red"],["team",1,"Draft Blue"],
+    ["headStart",0,"17"],["headStart",1,""],["format",0,"final","change"]]);
+  const start = await draftValues(matchForm);
+  // Established user path: Back -> Home -> Settings -> reenter setup.
+  await click('[data-action="go-home"]'); await click('[data-action="open-settings"]');
+  await click('[data-action="close-modal"]'); await click('[data-action="setup-match"]');
+  assert.deepEqual(await draftValues(matchForm),start,"Back/Home reentry preserves unsent fields");
+  // A text field with numeric input mode must preserve a raw incomplete token.
+  await editDraft(matchForm,[["headStart",0,"-"],["team",1,""]]);
+  const matchDraft=await draftValues(matchForm);
+  assert.deepEqual(await values(matchForm,"headStart"),["-",""]);
+  await click('[data-action="open-settings"]');
+  await evaluate(`(()=>{const e=document.querySelector('#settings-form [name=language]');e.value='el';e.dispatchEvent(new Event('input',{bubbles:true}));})()`);
+  await click('[data-action="close-modal"]');
+  assert.equal((await read()).settings.language,"en");
+  assert.deepEqual(await draftValues(matchForm),matchDraft,"cancel settings keeps both raw names and invalid numeric text");
+  await settings({language:"el"});
+  assert.equal((await read()).settings.language,"el");
+  assert.deepEqual(await draftValues(matchForm),matchDraft,"saving settings keeps exact draft despite language change");
+  await evaluate(`document.querySelector('[data-action="open-help"]').focus()`);
+  await click('[data-action="open-help"]'); await click('[data-action="close-modal"]');
+  assert.equal(await evaluate("document.activeElement.dataset.action"),"open-help");
+  assert.deepEqual(await draftValues(matchForm),matchDraft,"closing Help keeps draft");
+  await evaluate('document.getElementById("match-form").requestSubmit()');
+  assert.equal(await evaluate('!!document.querySelector("#setup-error")'),true);
+  assert.deepEqual(await draftValues(matchForm),matchDraft,"invalid submit leaves literal token intact");
+  assert.ok(!(await evaluate('localStorage.getItem("lng-state-v1")')).includes("Private Draft Red"));
+  // The other setup has independent transient state, including all selects.
+  await click('[data-action="go-home"]'); await click('[data-action="setup-tournament"]');
+  await editDraft(tourForm,[["team",0,"Private Tournament"],["team",1,"Yellow"],["team",2,""],["team",3,""],
+    ["headStart",0,"1e"],["headStart",1,"51"],["bracketDraw",0,"fixed","change"],
+    ["matchFormat",0,"short","change"],["finalFormat",0,"standard","change"]]);
+  const tourDraft=await draftValues(tourForm);
+  assert.deepEqual((await values(tourForm,"headStart")).slice(0,2),["1e","51"]);
+  await settings({language:"en"});
+  await click('[data-action="open-help"]'); await click('[data-action="close-modal"]');
+  assert.deepEqual(await draftValues(tourForm),tourDraft);
+  await evaluate('document.getElementById("tournament-form").requestSubmit()');
+  assert.match(await evaluate('document.querySelector("#setup-error").textContent'),/0–50/);
+  assert.deepEqual(await draftValues(tourForm),tourDraft);
+  assert.ok(!(await evaluate('localStorage.getItem("lng-state-v1")')).includes("Private Tournament"));
+  await click('[data-action="go-home"]'); await click('[data-action="setup-match"]');
+  assert.deepEqual(await draftValues(matchForm),matchDraft,"opening another setup does not overwrite this draft");
+  await click('[data-action="reset-setup"]'); await click('[data-action="close-modal"]');
+  assert.deepEqual(await draftValues(matchForm),matchDraft,"cancel resets does not discard a draft");
+  await click('[data-action="reset-setup"]'); await click('[data-action="confirm-action"]');
+  assert.deepEqual(await values(matchForm,"team"),["Team A","Team B"]);
+  assert.deepEqual(await values(matchForm,"headStart"),["0","0"]);
+  await editDraft(matchForm,[["team",0,"Committed Red"],["team",1,"Committed Blue"],
+    ["headStart",0,"5"],["headStart",1,"0"],["format",0,"short","change"]]);
+  await evaluate('document.getElementById("match-form").requestSubmit()');
+  assert.deepEqual((await read()).match.teams,["Committed Red","Committed Blue"]);
+  await click('[data-action="go-home"]'); await click('[data-action="setup-match"]');
+  assert.deepEqual(await values(matchForm,"team"),["Team A","Team B"],"successful submit clears this draft");
+  await click('[data-action="go-home"]'); await click('[data-action="setup-tournament"]');
+  assert.deepEqual(await draftValues(tourForm),tourDraft,"other draft survives single match start");
+  // A reload drops the ephemeral draft, while keeping only committed game.
+  await reload();
+  assert.ok(!(await values(tourForm,"team")).includes("Private Tournament"));
+  assert.deepEqual((await read()).match.teams,["Committed Red","Committed Blue"]);
+  console.log("PASS independent transient setup drafts across Back, settings, help, reset and submit");
+}
+
 async function checkFairDrawAndCaps() {
   await seed({ view:"setup-match", settings:{language:"en",sound:false} });
   await evaluate(`(()=>{window.LNG.random={...window.LNG.random,system:()=>0.999999};
@@ -690,6 +773,7 @@ async function main() {
   await checkRecovery(match, numbers);
   await checkRestoredTimer(match, numbers);
   await checkFairDrawAndCaps();
+  await checkSetupDrafts();
   await checkDataBackups();
   assert.deepEqual(exceptions, []);
   assert.deepEqual(requests.filter((u) => /^https?:/.test(u)), []);

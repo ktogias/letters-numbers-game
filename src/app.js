@@ -105,7 +105,8 @@
   let modalOpener = null;
   let pendingConfirmation = null;
   let modalTimerRound = null;
-  let setupDraft = null;
+  // Independent, current-page drafts are deliberately not part of saved state.
+  const setupDrafts = new Map();
   const MAX_LETTER_INPUT = 64;
   const MAX_CALC_INPUT = 1024;
   const MAX_TEAM_INPUT = 40;
@@ -375,7 +376,7 @@
 
   function currentSnapshot() {
     syncAcceptedWords();
-    return { ...state, modal: null, settingsError: null };
+    return { ...state, modal: null, settingsError: null, setupError: null };
   }
 
   // Detect a newer snapshot before writing. This is not a cross-tab lock.
@@ -1561,38 +1562,128 @@
       .join("");
   }
 
+  function setupDefaults(view) {
+    if (view === "setup-tournament") {
+      const names = state.setupTeams || [tr("Ε΄ – Ομάδα 1", "Grade 5 – Team 1"), tr("Ε΄ – Ομάδα 2", "Grade 5 – Team 2"),
+        tr("Στ΄ – Ομάδα 1", "Grade 6 – Team 1"), tr("Στ΄ – Ομάδα 2", "Grade 6 – Team 2")];
+      return {
+        names: Array.from({ length: T.MAX_TEAMS }, (_, i) => names[i] ?? ""),
+        headStarts: Array.from({ length: T.MAX_TEAMS }, (_, i) => String(state.setupHeadStarts?.[i] ?? 0)),
+        format: state.setupMatchFormat || "standard",
+        bracketDraw: state.setupBracketDraw || "random",
+        finalFormat: state.setupFinalFormat || "final",
+      };
+    }
+    return { names: [tr("Ομάδα Α", "Team A"), tr("Ομάδα Β", "Team B")], headStarts: ["0", "0"], format: "standard" };
+  }
+
+  function setupViewForForm(form) {
+    return form?.id === "tournament-form" ? "setup-tournament"
+      : form?.id === "match-form" ? "setup-match" : null;
+  }
+
+  function captureSetupDraft(form, data, force = false) {
+    const view = setupViewForForm(form);
+    if (!view || state.view !== view || state.modal) return null;
+    const defaults = setupDefaults(view);
+    const values = data || new FormData(form);
+    const draft = {
+      names: values.getAll("team").map(String),
+      headStarts: values.getAll("headStart").map(String),
+      format: values.get(view === "setup-tournament" ? "matchFormat" : "format") ?? defaults.format,
+      ...(view === "setup-tournament" ? {
+        bracketDraw: values.get("bracketDraw") ?? defaults.bracketDraw,
+        finalFormat: values.get("finalFormat") ?? defaults.finalFormat,
+      } : {}),
+    };
+    // Do not turn untouched translated default labels into a draft merely
+    // because the user opened Settings to change the interface language.
+    if (force || setupDrafts.has(view) || JSON.stringify(draft) !== JSON.stringify(defaults)) {
+      setupDrafts.set(view, draft);
+    }
+    return draft;
+  }
+
+  function captureVisibleSetup() {
+    if (state.modal) return;
+    const id = state.view === "setup-tournament" ? "tournament-form"
+      : state.view === "setup-match" ? "match-form" : null;
+    if (id) {
+      const form = app.querySelector("#" + id);
+      if (form) captureSetupDraft(form);
+    }
+  }
+
+  function resetSetupDraft() {
+    captureVisibleSetup();
+    const view = state.view;
+    if (!["setup-tournament", "setup-match"].includes(view) || state.modal) return;
+    const reset = () => {
+      if (state.view !== view) return;
+      setupDrafts.delete(view);
+      state.setupError = null;
+    };
+    if (setupDrafts.has(view)) askConfirmation(tr("Να επανέλθει η φόρμα στις αρχικές τιμές; Οι μη καταχωρισμένες αλλαγές θα χαθούν. Το παιχνίδι και το τουρνουά δεν αλλάζουν.",
+      "Reset this form to its initial values? Unsubmitted changes will be discarded. The game and tournament will not change."), reset);
+    else { reset(); render(); }
+  }
+
+  function setupControlsHtml() {
+    return `<div class="actions">
+      <button type="button" class="ghost" data-action="open-settings">${tr("Ρυθμίσεις", "Settings")}</button>
+      <button type="button" class="ghost" data-action="open-help">${tr("Κανόνες και πλήκτρα", "Rules and keys")}</button>
+      <button type="button" class="ghost" data-action="reset-setup">${tr("Επαναφορά φόρμας", "Reset form")}</button>
+    </div>`;
+  }
+
+  // Text with numeric input mode preserves partially typed tokens (e.g. "-")
+  // across a re-render; number inputs sanitize such edits to the empty string.
+  // Validate the same 0..50 whole-point range on actual submission.
+  function setupHeadStartValues(raw) {
+    const values = raw.map((entry) => {
+      const text = entry.trim();
+      return text === "" ? 0 : /^[0-9]+$/.test(text) ? Number(text) : NaN;
+    });
+    return values.every((number) => Number.isInteger(number) && number >= 0 && number <= 50) ? values : null;
+  }
+
+  function setupHeadStartError() {
+    return tr("Το αβάντζ πρέπει να είναι ακέραιος 0–50 (ή κενό για 0).", "Head starts must be whole numbers from 0–50 (or blank for 0).");
+  }
+
   function renderSetupTournament() {
-    const draft = setupDraft?.view === "setup-tournament" ? setupDraft : null;
-    const saved = draft?.names || state.setupTeams || [tr("Ε΄ – Ομάδα 1", "Grade 5 – Team 1"), tr("Ε΄ – Ομάδα 2", "Grade 5 – Team 2"), tr("Στ΄ – Ομάδα 1", "Grade 6 – Team 1"), tr("Στ΄ – Ομάδα 2", "Grade 6 – Team 2")];
-    const savedHs = draft?.headStarts || state.setupHeadStarts || [];
+    const draft = setupDrafts.get("setup-tournament") || setupDefaults("setup-tournament");
+    const saved = draft.names;
+    const savedHs = draft.headStarts;
     const described = state.setupError ? ' aria-describedby="setup-error"' : "";
     const rows = [];
     for (let i = 0; i < T.MAX_TEAMS; i += 1) {
       rows.push(`<div class="team-row"><input name="team"${described} maxlength="40" value="${esc(saved[i] || "")}" placeholder="${tr("Ομάδα", "Team")} ${i + 1}" aria-label="${tr("Ομάδα", "Team")} ${i + 1}">
-        <input name="headStart"${described} type="number" min="0" max="50" value="${Number(savedHs[i]) || 0}" aria-label="${tr("Αβάντζ ομάδας", "Team head start")} ${i + 1}" title="${tr("Αβάντζ (πόντοι εκκίνησης)", "Head start (starting points)")}"></div>`);
+        <input name="headStart"${described} type="text" inputmode="numeric" value="${esc(savedHs[i] ?? "0")}" aria-label="${tr("Αβάντζ ομάδας", "Team head start")} ${i + 1}" title="${tr("Αβάντζ (πόντοι εκκίνησης)", "Head start (starting points)")}"></div>`);
     }
     return `
       <main class="setup">
         <h1>${tr("Νέο τουρνουά (νοκ-άουτ)", "New knockout tournament")}</h1>
+        ${setupControlsHtml()}
         <p class="hint">${teamPrivacyHint()}</p>
         <p class="hint"> ${tr(`Γράψτε 2–${T.MAX_TEAMS} ομάδες. Με την προεπιλεγμένη κλήρωση, οι θέσεις και οι απευθείας προκρίσεις
           επιλέγονται τυχαία μία φορά. Για προκαθορισμένη σειρά αλλάξτε την επιλογή παρακάτω.
           Ο αριθμός δίπλα σε κάθε ομάδα είναι το <strong>αβάντζ</strong>: πόντοι με τους οποίους ξεκινά κάθε ματς της,
-          όταν μικρότερη τάξη παίζει με μεγαλύτερη (π.χ. Γ΄–Δ΄ με Ε΄–Στ΄). Αφήστε 0 όταν παίζουν ίδιες τάξεις.`,
+          όταν μικρότερη τάξη παίζει με μεγαλύτερη (π.χ. Γ΄–Δ΄ με Ε΄–Στ΄). Δώστε ακέραιο 0–50 (ή αφήστε κενό για 0).`,
           `Enter 2–${T.MAX_TEAMS} teams. By default, positions and byes are randomly drawn once.
           To use an agreed order, change the option below. The number beside each team is its <strong>head start</strong>:
-          starting points for each match when a younger grade plays an older one. Leave 0 for equal grades.`)}</p>
-        <form id="tournament-form">
+          starting points for each match when a younger grade plays an older one. Enter a whole number 0–50 (or leave blank for 0).`)}</p>
+        <form id="tournament-form" autocomplete="off">
           <div class="team-list">${rows.join("")}</div>
           <div class="field"><label for="bracketDraw">${tr("Σειρά ομάδων", "Team order")}</label>
             <select id="bracketDraw" name="bracketDraw">
-              <option value="random" ${(draft?.bracketDraw || state.setupBracketDraw) !== "fixed" ? "selected" : ""}>${tr("Τυχαία κλήρωση", "Random draw")}</option>
-              <option value="fixed" ${(draft?.bracketDraw || state.setupBracketDraw) === "fixed" ? "selected" : ""}>${tr("Με τη σειρά δήλωσης", "Entered order")}</option>
+              <option value="random" ${draft.bracketDraw !== "fixed" ? "selected" : ""}>${tr("Τυχαία κλήρωση", "Random draw")}</option>
+              <option value="fixed" ${draft.bracketDraw === "fixed" ? "selected" : ""}>${tr("Με τη σειρά δήλωσης", "Entered order")}</option>
             </select></div>
           <div class="field"><label for="matchFormat">${tr("Ματς πριν τον τελικό", "Matches before the final")}</label>
-            <select id="matchFormat" name="matchFormat">${formatOptions(draft?.format || state.setupMatchFormat || "standard")}</select></div>
+            <select id="matchFormat" name="matchFormat">${formatOptions(draft.format)}</select></div>
           <div class="field"><label for="finalFormat">${tr("Τελικός", "Final")}</label>
-            <select id="finalFormat" name="finalFormat">${formatOptions(draft?.finalFormat || state.setupFinalFormat || "final")}</select></div>
+            <select id="finalFormat" name="finalFormat">${formatOptions(draft.finalFormat)}</select></div>
           ${state.setupError ? `<p id="setup-error" class="error-text">${esc(state.setupError)}</p>` : ""}
           <div class="actions">
             <button type="button" data-action="go-home">${tr("Πίσω", "Back")}</button>
@@ -1603,23 +1694,23 @@
   }
 
   function renderSetupMatch() {
-    const draft = setupDraft?.view === "setup-match" ? setupDraft : null;
-    const defaults = [tr("Ομάδα Α", "Team A"), tr("Ομάδα Β", "Team B")];
+    const draft = setupDrafts.get("setup-match") || setupDefaults("setup-match");
     const described = state.setupError ? ' aria-describedby="setup-error"' : "";
     return `
       <main class="setup">
         <h1>${tr("Ένα ματς", "Single match")}</h1>
+        ${setupControlsHtml()}
         <p class="hint">${teamPrivacyHint()}</p>
-        <form id="match-form">
+        <form id="match-form" autocomplete="off">
           <div class="team-list">
-            <div class="team-row"><input name="team"${described} maxlength="40" value="${esc(draft?.names[0] ?? defaults[0])}" aria-label="${tr("Πρώτη ομάδα", "First team")}">
-              <input name="headStart" type="number" min="0" max="50" value="${esc(draft?.headStarts[0] ?? 0)}" aria-label="${tr("Αβάντζ πρώτης ομάδας", "First team head start")}" title="${tr("Αβάντζ (πόντοι εκκίνησης)", "Head start (starting points)")}"></div>
-            <div class="team-row"><input name="team"${described} maxlength="40" value="${esc(draft?.names[1] ?? defaults[1])}" aria-label="${tr("Δεύτερη ομάδα", "Second team")}">
-              <input name="headStart" type="number" min="0" max="50" value="${esc(draft?.headStarts[1] ?? 0)}" aria-label="${tr("Αβάντζ δεύτερης ομάδας", "Second team head start")}" title="${tr("Αβάντζ (πόντοι εκκίνησης)", "Head start (starting points)")}"></div>
+            <div class="team-row"><input name="team"${described} maxlength="40" value="${esc(draft.names[0] ?? "")}" aria-label="${tr("Πρώτη ομάδα", "First team")}">
+              <input name="headStart"${described} type="text" inputmode="numeric" value="${esc(draft.headStarts[0] ?? "0")}" aria-label="${tr("Αβάντζ πρώτης ομάδας", "First team head start")}" title="${tr("Αβάντζ (πόντοι εκκίνησης)", "Head start (starting points)")}"></div>
+            <div class="team-row"><input name="team"${described} maxlength="40" value="${esc(draft.names[1] ?? "")}" aria-label="${tr("Δεύτερη ομάδα", "Second team")}">
+              <input name="headStart"${described} type="text" inputmode="numeric" value="${esc(draft.headStarts[1] ?? "0")}" aria-label="${tr("Αβάντζ δεύτερης ομάδας", "Second team head start")}" title="${tr("Αβάντζ (πόντοι εκκίνησης)", "Head start (starting points)")}"></div>
           </div>
-          <p class="hint">${tr("Αβάντζ: πόντοι εκκίνησης για μικρότερη τάξη που παίζει με μεγαλύτερη· 0 για ίδιες τάξεις.", "Head start: starting points for a younger grade playing an older grade; 0 for equal grades.")}</p>
+          <p class="hint">${tr("Αβάντζ: πόντοι εκκίνησης για μικρότερη τάξη που παίζει με μεγαλύτερη· ακέραιος 0–50 (ή κενό για 0).", "Head start: starting points for a younger grade playing an older grade; whole number 0–50 (or blank for 0).")}</p>
           <div class="field"><label for="format">${tr("Μορφή", "Format")}</label>
-            <select id="format" name="format">${formatOptions(draft?.format || "standard", true)}</select></div>
+            <select id="format" name="format">${formatOptions(draft.format, true)}</select></div>
           ${state.setupError ? `<p id="setup-error" class="error-text">${esc(state.setupError)}</p>` : ""}
           <p class="hint">${tr("Γ = γύρος γραμμάτων, Α = γύρος αριθμών. Το «Ελεύθερο» ταιριάζει για ζέσταμα ή σκυταλοδρομία ομάδων.", "L = letters, N = numbers. Free play is useful for warm-ups and team relays.")}</p>
           <div class="actions">
@@ -2251,19 +2342,22 @@
       }
     },
     "enable-audio": activateAudio,
-    "go-home": () => { stopTimer(); update((s) => { s.view = "home"; s.modal = null; }); },
+    "go-home": () => { captureVisibleSetup(); stopTimer(); update((s) => { s.view = "home"; s.modal = null; }); },
     "resume-match": resumeMatch,
     "show-bracket": () => { stopTimer(); update((s) => { s.view = "bracket"; }); },
-    "setup-tournament": () => { setupDraft = null; update((s) => { s.view = "setup-tournament"; s.setupError = null; }); },
-    "setup-match": () => { setupDraft = null; update((s) => { s.view = "setup-match"; s.setupError = null; }); },
+    "setup-tournament": () => { update((s) => { s.view = "setup-tournament"; s.setupError = null; }); },
+    "setup-match": () => { update((s) => { s.view = "setup-match"; s.setupError = null; }); },
     "free-play": () => confirmReplacement(() => startMatch([tr("Ομάδα Α", "Team A"), tr("Ομάδα Β", "Team B")], "free")),
+    "reset-setup": resetSetupDraft,
     "open-settings": (el) => {
+      captureVisibleSetup();
       modalOpener = controlKey(el);
       modalTimerRound = state.view === "match" && state.round?.phase === "running" ? state.round : null;
       settingsDraft = { ...state.settings, title: activeTitle() };
       update((s) => { s.modal = "settings"; s.settingsError = null; });
     },
     "open-help": (el) => {
+      captureVisibleSetup();
       modalOpener = controlKey(el);
       modalTimerRound = state.view === "match" && state.round?.phase === "running" ? state.round : null;
       update((s) => { s.modal = "help"; });
@@ -2337,6 +2431,10 @@
   });
 
   app.addEventListener("change", (event) => {
+    if (setupViewForForm(event.target.form)) {
+      captureSetupDraft(event.target.form);
+      return;
+    }
     if (event.target.id !== "import-save-file") return;
     const file = event.target.files?.[0];
     event.target.value = ""; // Permit retrying the same file.
@@ -2347,6 +2445,10 @@
 
   app.addEventListener("input", (event) => {
     const el = event.target;
+    if (setupViewForForm(el.form)) {
+      captureSetupDraft(el.form);
+      return;
+    }
     if (el.form?.id === "settings-form") {
       settingsDraft[el.name] = el.type === "checkbox" ? el.checked : el.value;
       return;
@@ -2401,13 +2503,14 @@
     if (state.modal && (state.modal !== "settings" || form.id !== "settings-form")) return;
     const data = new FormData(form);
     if (form.id === "tournament-form") {
-      const rawNames = data.getAll("team").map((n) => String(n).trim());
-      const rawHs = data.getAll("headStart").map((n) => Number(n) || 0);
-      const matchFormat = data.get("matchFormat");
-      const finalFormat = data.get("finalFormat");
-      const bracketDraw = data.get("bracketDraw") === "fixed" ? "fixed" : "random";
-      setupDraft = { view: "setup-tournament", names: rawNames, headStarts: rawHs, format: matchFormat, bracketDraw, finalFormat };
-      const namesError = setupNamesError(rawNames);
+      const draft = captureSetupDraft(form, data, true);
+      if (!draft) return;
+      const rawNames = draft.names.map((n) => n.trim());
+      const rawHs = setupHeadStartValues(draft.headStarts);
+      const matchFormat = draft.format;
+      const finalFormat = draft.finalFormat;
+      const bracketDraw = draft.bracketDraw === "fixed" ? "fixed" : "random";
+      const namesError = setupNamesError(rawNames) || (rawHs === null ? setupHeadStartError() : null);
       if (namesError) {
         state.setupError = namesError;
         render();
@@ -2420,8 +2523,9 @@
           headStarts: rawHs,
           rng: bracketDraw === "random" ? LNG.random.system : undefined,
         });
+        state.setupError = null;
         confirmReplacement(() => {
-          setupDraft = null;
+          setupDrafts.delete("setup-tournament");
           update((s) => {
             s.bracket = bracket;
             s.setupTeams = rawNames;
@@ -2437,31 +2541,29 @@
           });
         }, { discardBracket: true });
       } catch (err) {
-        update((s) => {
-          s.setupTeams = rawNames;
-          s.setupHeadStarts = rawHs;
-          s.setupMatchFormat = matchFormat;
-          s.setupFinalFormat = finalFormat;
-          s.setupBracketDraw = bracketDraw;
-          s.setupError = state.settings.language === "en"
-            ? (rawNames.filter(Boolean).length < 2 ? "At least two teams are required." : "Check the number of teams and settings.")
-            : err.message;
-        });
+        // An unsuccessful submission remains a transient draft, not the
+        // next tournament's committed defaults or part of an exported game.
+        state.setupError = state.settings.language === "en"
+          ? (rawNames.filter(Boolean).length < 2 ? "At least two teams are required." : "Check the number of teams and settings.")
+          : err.message;
+        render();
       }
     } else if (form.id === "match-form") {
-      const rawNames = data.getAll("team").map((n) => String(n).trim());
+      const draft = captureSetupDraft(form, data, true);
+      if (!draft) return;
+      const rawNames = draft.names.map((n) => n.trim());
       const names = rawNames.map((name, i) => name || tr(`Ομάδα ${i + 1}`, `Team ${i + 1}`));
-      const headStart = data.getAll("headStart").map((n) => Number(n) || 0);
-      const format = data.get("format");
-      setupDraft = { view: "setup-match", names: rawNames, headStarts: headStart, format };
-      const error = setupNamesError(names);
+      const headStart = setupHeadStartValues(draft.headStarts);
+      const format = draft.format;
+      const error = setupNamesError(names) || (headStart === null ? setupHeadStartError() : null);
       if (error) {
         state.setupError = error;
         render();
         return;
       }
+      state.setupError = null;
       confirmReplacement(() => {
-        setupDraft = null;
+        setupDrafts.delete("setup-match");
         state.setupError = null;
         startMatch(names, format, null, headStart, { clearBracket: true });
       }, { discardBracket: true });
@@ -2493,6 +2595,7 @@
         if (error) {
           s.settingsError = error;
         } else {
+          if (["setup-tournament", "setup-match"].includes(s.view) && next.language !== s.settings.language) s.setupError = null;
           s.settings = Object.assign({}, s.settings, next);
           if (s.round?.type === T.LETTERS && s.round.phase === "pick" && !s.round.tiles.length) {
             s.round.englishBagVersion = 2;
