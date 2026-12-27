@@ -13,6 +13,9 @@
   const { greek, letters, numbers, tournament: T } = LNG;
 
   const STORAGE_KEY = "lng-state-v1";
+  const SAVE_FORMAT = "letters-numbers-game";
+  const SAVE_VERSION = 1;
+  const MAX_IMPORT_BYTES = 2 * 1024 * 1024;
   const DEFAULT_SETTINGS = Object.freeze({
     title: document.title,
     language: "el",
@@ -105,6 +108,8 @@
   const MAX_CALC_INPUT = 1024;
   const MAX_TEAM_INPUT = 40;
   const MAX_TITLE_INPUT = 60;
+  let dataError = null;
+  let importGeneration = 0;
 
   const FOCUSABLE = "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href]";
   const CONTROL_KEYS = ["id", "name", "data-action", "data-team", "data-answer", "data-round", "data-match",
@@ -339,18 +344,26 @@
     }
   }
 
+  function currentSnapshot() {
+    syncAcceptedWords();
+    return { ...state, modal: null, settingsError: null };
+  }
+
+  // Detect a newer snapshot before writing. This is not a cross-tab lock.
+  function sameStoredSnapshot() {
+    if (staleSnapshot || localStorage.getItem(STORAGE_KEY) !== lastSavedSnapshot) {
+      staleSnapshot = true;
+      return false;
+    }
+    return true;
+  }
+
   function saveState({ recover = false } = {}) {
     try {
-      syncAcceptedWords();
-      // Detect a newer snapshot before writing. This is not a cross-tab lock.
-      if (staleSnapshot || localStorage.getItem(STORAGE_KEY) !== lastSavedSnapshot) {
-        staleSnapshot = true;
-        return;
-      }
+      if (!sameStoredSnapshot()) return;
       // A rejected snapshot remains byte-for-byte intact until explicit recovery.
       if (restoreProblem && !recover) return;
-      const persisted = { ...state, modal: null, settingsError: null };
-      const snapshot = JSON.stringify(persisted);
+      const snapshot = JSON.stringify(currentSnapshot());
       localStorage.setItem(STORAGE_KEY, snapshot);
       lastSavedSnapshot = snapshot;
       restoreProblem = false;
@@ -367,13 +380,13 @@
     const notice = document.getElementById("save-notice");
     if (!notice || notice === app) return;
     const message = staleSnapshot
-      ? tr("Άλλη καρτέλα άλλαξε την αποθήκευση. Οι αλλαγές εδώ δεν αποθηκεύονται. Ανανεώστε τη σελίδα για να φορτώσετε το αποθηκευμένο παιχνίδι.", "Another tab changed the saved game. Changes here are not being saved. Reload to load the saved game.")
+      ? tr("Άλλη καρτέλα άλλαξε την αποθήκευση. Οι αλλαγές εδώ δεν αποθηκεύονται. Από την Αρχική μπορείτε να εξαγάγετε το τρέχον παιχνίδι πριν ανανεώσετε τη σελίδα.", "Another tab changed the saved game. Changes here are not being saved. You can export the current game from Home before reloading.")
       : restoreProblem
         ? tr("Το αποθηκευμένο παιχνίδι δεν μπορεί να ανακτηθεί με ασφάλεια. Το αρχικό αντίγραφο διατηρείται. Οι νέες αλλαγές δεν αποθηκεύονται μέχρι να επιλέξετε νέα αποθήκευση.",
           "The saved game cannot be restored safely. The original snapshot is preserved. New changes are not saved until you choose a new save.") +
           (saveFailed ? tr(" Η δημιουργία αντιγράφου ή η νέα αποθήκευση απέτυχε.", " The backup or new save failed.") : "")
         : saveFailed
-        ? tr("Ο browser δεν αποθήκευσε τις τελευταίες αλλαγές. Σημειώστε το σκορ και το ταμπλό πριν κλείσετε ή ανανεώσετε τη σελίδα.", "The browser did not save the latest changes. Write down the score and bracket before closing or reloading.")
+        ? tr("Ο browser δεν αποθήκευσε τις τελευταίες αλλαγές. Εξαγάγετε το τρέχον παιχνίδι ή σημειώστε το σκορ και το ταμπλό πριν κλείσετε ή ανανεώσετε τη σελίδα.", "The browser did not save the latest changes. Export the current game or write down the score and bracket before closing or reloading.")
         : "";
     if (notice.textContent !== message) {
       notice.hidden = !message;
@@ -389,14 +402,36 @@
     </div>`;
   }
 
+  function downloadJson(raw, filename) {
+    const url = URL.createObjectURL(new Blob([raw], { type: "application/json" }));
+    try {
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = filename;
+      anchor.click();
+    } finally {
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+  }
+
   function downloadOriginalSave() {
     if (!restoreProblem || lastSavedSnapshot === null) return;
-    const url = URL.createObjectURL(new Blob([lastSavedSnapshot], { type: "application/json" }));
-    const anchor = document.createElement("a");
-    anchor.href = url;
-    anchor.download = "letters-numbers-recovery.json";
-    anchor.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    downloadJson(lastSavedSnapshot, "letters-numbers-recovery.json");
+  }
+
+  // Preserve the exact bytes of the old save before any replacement. Do not
+  // overwrite prior backups. A quota/readback failure stops the replacement.
+  function backupSnapshot(raw) {
+    if (raw === null) return;
+    let key = STORAGE_KEY + "-recovery";
+    for (let i = 1; ; i += 1) {
+      const existing = localStorage.getItem(key);
+      if (existing === null) { localStorage.setItem(key, raw); break; }
+      if (existing === raw) break;
+      if (i >= 100) throw Error("No free recovery key");
+      key = STORAGE_KEY + "-recovery-" + i;
+    }
+    if (localStorage.getItem(key) !== raw) throw Error("Recovery backup mismatch");
   }
 
   // Confirmation is local UI state, never serialized into a saved game.
@@ -435,27 +470,195 @@
   function commitRecovery() {
     if (!restoreProblem || lastSavedSnapshot === null || staleSnapshot) return;
     try {
-      if (localStorage.getItem(STORAGE_KEY) !== lastSavedSnapshot) {
-        staleSnapshot = true;
-        return;
-      }
-      // Never overwrite an earlier recovery or erase the rejected snapshot
-      // unless a separate byte-identical backup has been read back.
-      let key = STORAGE_KEY + "-recovery";
-      for (let i = 1; ; i += 1) {
-        const existing = localStorage.getItem(key);
-        if (existing === null) { localStorage.setItem(key, lastSavedSnapshot); break; }
-        if (existing === lastSavedSnapshot) break;
-        if (i >= 100) throw Error("No free recovery key");
-        key = STORAGE_KEY + "-recovery-" + i;
-      }
-      if (localStorage.getItem(key) !== lastSavedSnapshot) throw Error("Recovery backup mismatch");
+      if (!sameStoredSnapshot()) return;
+      backupSnapshot(lastSavedSnapshot);
+      if (!sameStoredSnapshot()) return;
       saveState({ recover: true });
     } catch (err) {
       saveFailed = true;
     } finally {
       render();
     }
+  }
+
+  // JSON imports are untrusted local files: restrict size/shape before handing
+  // the snapshot to the normal restore path. Legacy raw game snapshots remain
+  // supported; a future explicit format version is never guessed or truncated.
+  function boundedJson(value, depth = 0, budget = { nodes: 100000 }) {
+    if (--budget.nodes < 0 || depth > 24) return false;
+    if (value === null || typeof value === "boolean" || string(value)) return true;
+    if (typeof value === "number") return Number.isFinite(value);
+    if (!isObject(value) && !Array.isArray(value)) return false;
+    return Object.entries(value).every(([key, child]) =>
+      !["__proto__", "constructor", "prototype"].includes(key) && boundedJson(child, depth + 1, budget));
+  }
+
+  function validImportedSettings(settings) {
+    if (settings == null) return true; // legacy snapshots may omit settings
+    if (!isObject(settings)) return false;
+    return Object.entries(DEFAULT_SETTINGS).every(([key, value]) => {
+      if (!Object.hasOwn(settings, key)) return true;
+      const candidate = settings[key];
+      if (typeof candidate !== typeof value) return false;
+      if (Object.hasOwn(NUMBER_SETTINGS_RANGES, key)) return validNumberSetting(key, candidate);
+      if (key === "language") return ["el", "en"].includes(candidate);
+      if (key === "scoring") return ["own", "classic"].includes(candidate);
+      return key !== "title" || Boolean(candidate.trim()) && candidate.length <= 256;
+    }) && (settings.titleIsCustom == null || typeof settings.titleIsCustom === "boolean") &&
+      !(Number.isFinite(settings.targetMin) && Number.isFinite(settings.targetMax) && settings.targetMin >= settings.targetMax) &&
+      !([settings.minVowels, settings.minConsonants, settings.letterCount].every(Number.isFinite) &&
+        settings.minVowels + settings.minConsonants > settings.letterCount);
+  }
+
+  function parseImportedSnapshot(raw) {
+    if (!string(raw) || raw.length > MAX_IMPORT_BYTES) throw Error("Import too large");
+    const parsed = JSON.parse(raw);
+    if (!isObject(parsed) || !boundedJson(parsed)) throw Error("Invalid JSON structure");
+    const hasFormat = Object.hasOwn(parsed, "format");
+    if (hasFormat && (parsed.format !== SAVE_FORMAT || parsed.version !== SAVE_VERSION)) {
+      throw Error("Unknown save format");
+    }
+    const saved = hasFormat ? parsed.state : parsed;
+    if (!isObject(saved) || !["home", "setup-tournament", "setup-match", "bracket", "match", "result"].includes(saved.view) ||
+        !validImportedSettings(saved.settings) || !validImportedSettings(saved.round?.settings)) throw Error("Invalid game state");
+    const { match, round } = saved;
+    // The usual restore path ignores an old orphaned match reference.
+    if (!validSavedGame(match == null && round == null ? { ...saved, matchRef: null } : saved)) throw Error("Invalid game");
+    const roundType = (type) => [T.LETTERS, T.NUMBERS].includes(type);
+    const points = (v) => Number.isSafeInteger(v) && v >= 0;
+    for (const key of ["acceptedWords", "acceptedWordsEn", "acceptedNamesEl", "acceptedNamesEn"]) {
+      if (Object.hasOwn(saved, key) &&
+          (!Array.isArray(saved[key]) || !saved[key].every((word) => string(word) && word.length <= 64))) throw Error("Invalid learned words");
+    }
+    if (match && (!pair(match.scores, points) || !match.rounds.every(roundType) ||
+        match.history.some((entry) => !roundType(entry.type) || !pair(entry.points, points)))) throw Error("Invalid score history");
+    if ((round?.phase === "reveal" && (!pair(round.points, points) || round.recorded === false)) ||
+        (round && Object.hasOwn(round, "recorded") && typeof round.recorded !== "boolean")) throw Error("Invalid round result");
+    if (saved.setupTeams?.length > T.MAX_TEAMS || saved.setupHeadStarts?.length > T.MAX_TEAMS) throw Error("Too many teams");
+    // Defensive import bounds are more generous than the editable controls for
+    // old snapshots; reject excessive values rather than ever truncating them.
+    const labels = [...(saved.setupTeams || []), ...(match?.teams || []), ...(saved.bracket?.teams || [])];
+    if (labels.some((label) => label.length > 256) ||
+        round?.answers?.some((answer) => answer.length > 4096)) throw Error("Oversized game input");
+    return JSON.stringify(saved);
+  }
+
+  function openData(el) {
+    importGeneration += 1;
+    dataError = null;
+    modalOpener = controlKey(el);
+    state.modal = "data";
+    render(); // Opening a backup panel must not save/replace anything.
+  }
+
+  function showDataError(el, en) {
+    dataError = tr(el, en);
+    state.modal = "data";
+    render();
+  }
+
+  function exportSave() {
+    try {
+      downloadJson(JSON.stringify({ format: SAVE_FORMAT, version: SAVE_VERSION, state: currentSnapshot() }),
+        "letters-numbers-save.json");
+    } catch (err) {
+      showDataError("Δεν ήταν δυνατή η εξαγωγή.", "Could not export the current game.");
+    }
+  }
+
+  function reloadChangedSave() {
+    stopTimer();
+    staleSnapshot = true; // An old in-memory game cannot write again before reload.
+    window.location.reload();
+  }
+
+  function replaceWithImportedSnapshot(snapshot) {
+    try {
+      if (!sameStoredSnapshot()) throw Error("Newer save");
+      backupSnapshot(lastSavedSnapshot);
+      if (!sameStoredSnapshot()) throw Error("Newer save");
+      localStorage.setItem(STORAGE_KEY, snapshot);
+      // A replacement may have been committed even if readback fails. Prevent
+      // any further write from this tab; do not try to undo a concurrent write.
+      staleSnapshot = true;
+      if (localStorage.getItem(STORAGE_KEY) !== snapshot) throw Error("Import readback mismatch");
+      reloadChangedSave();
+    } catch (err) {
+      showDataError("Η εισαγωγή δεν επιβεβαιώθηκε. Ελέγξτε την αποθήκευση σε νέα καρτέλα. Δεν θα αντικατασταθεί νεότερη αποθήκευση.", "Import could not be verified. Check the saved game in a new tab. A newer save will not be overwritten.");
+    }
+  }
+
+  async function importSaveFile(file) {
+    const generation = ++importGeneration;
+    if (!file || state.modal !== "data") return;
+    const stillCurrent = () => generation === importGeneration && state.modal === "data";
+    let snapshot;
+    try {
+      if (file.size > MAX_IMPORT_BYTES) throw Error("Import too large");
+      snapshot = parseImportedSnapshot(await file.text());
+    } catch (err) {
+      if (stillCurrent()) showDataError("Μη έγκυρο αρχείο παιχνιδιού ή μέγεθος πάνω από 2 MiB. Δεν άλλαξε η αποθήκευση.", "Invalid game file or larger than 2 MiB. The save was not changed.");
+      return;
+    }
+    if (!stillCurrent()) return;
+    try {
+      if (!sameStoredSnapshot()) throw Error("Newer save");
+      askConfirmation(tr("Να εισαχθεί το παιχνίδι από το αρχείο; Η τρέχουσα αποθήκευση θα διατηρηθεί ως ξεχωριστό αντίγραφο και η σελίδα θα ανανεωθεί. Τυχόν μη αποθηκευμένες αλλαγές θα χαθούν.", "Import this game? The existing save will be backed up and the page reloaded. Any unsaved changes will be lost."), () => replaceWithImportedSnapshot(snapshot));
+    } catch (err) {
+      showDataError("Δεν μπορεί να επιβεβαιωθεί η τρέχουσα αποθήκευση. Ανανεώστε πριν από εισαγωγή.", "Cannot verify the current save. Reload before importing.");
+    }
+  }
+
+  function gameStorageEntries() {
+    // Match only the exact main key and the bounded names backupSnapshot creates.
+    const entries = new Map();
+    for (let i = 0; i < localStorage.length; i += 1) {
+      const key = localStorage.key(i);
+      if (key === STORAGE_KEY || /^lng-state-v1-recovery(?:-[1-9][0-9]?)?$/.test(key || "")) {
+        entries.set(key, localStorage.getItem(key));
+      }
+    }
+    return entries;
+  }
+
+  function deleteGameData() {
+    try {
+      if (!sameStoredSnapshot()) throw Error("Newer save");
+      const entries = gameStorageEntries();
+      askConfirmation(tr("Να διαγραφούν οριστικά από αυτόν τον browser το παιχνίδι, οι αποθηκευμένες λέξεις και τα αντίγραφα ανάκτησης; Δεν διαγράφονται αρχεία που έχετε κατεβάσει.", "Permanently delete the game, learned words and recovery copies from this browser? Downloaded files are not deleted."), () => {
+        try {
+          if (!sameStoredSnapshot()) throw Error("Newer save");
+          const latest = gameStorageEntries();
+          if (entries.size !== latest.size || [...entries].some(([key, raw]) => latest.get(key) !== raw)) throw Error("Changed backups");
+          // Remove the main save last so a failure while deleting backups does
+          // not erase the still-readable current game.
+          const keys = [...entries.keys()].filter((key) => key !== STORAGE_KEY).concat(STORAGE_KEY);
+          for (const key of keys) {
+            if (!sameStoredSnapshot() || localStorage.getItem(key) !== (entries.get(key) ?? null)) throw Error("Changed save");
+            localStorage.removeItem(key);
+          }
+          staleSnapshot = true;
+          if (gameStorageEntries().size !== 0) throw Error("Deletion readback mismatch");
+          reloadChangedSave();
+        } catch (err) {
+          showDataError("Η διαγραφή δεν ολοκληρώθηκε με ασφάλεια. Ορισμένα αντίγραφα μπορεί να έχουν αφαιρεθεί. Ανανεώστε για έλεγχο.", "Deletion could not be completed safely. Some backups may have been removed. Reload to check.");
+        }
+      });
+    } catch (err) {
+      showDataError("Δεν μπορεί να επιβεβαιωθεί η τρέχουσα αποθήκευση. Ανανεώστε πριν από διαγραφή.", "Cannot verify the current save. Reload before deleting.");
+    }
+  }
+
+  function storageChanged(event) {
+    if (event.key !== null && event.key !== STORAGE_KEY) return;
+    try {
+      if (event.storageArea && event.storageArea !== localStorage) return;
+      sameStoredSnapshot();
+    } catch (err) {
+      saveFailed = true;
+    }
+    showSaveNotice();
+    if (state.modal === "data") render();
   }
 
   function update(mutator) {
@@ -1299,6 +1502,7 @@
           <button class="ghost" data-action="open-settings">${tr("Ρυθμίσεις", "Settings")}</button>
           <button class="ghost" data-action="open-help">${tr("Κανόνες και πλήκτρα", "Rules and keys")}</button>
           <button class="ghost" data-action="fullscreen">${tr("Πλήρης οθόνη", "Full screen")}</button>
+          <button class="ghost" data-action="open-data">${tr("Αποθήκευση και αντίγραφα", "Saves and backups")}</button>
         </p>
         <p class="hint">${tr("Λεξικό:", "Dictionary:")} ${loadedDictionary(state.settings.language)
           ? loadedDictionary(state.settings.language).dictionary.words.length.toLocaleString(state.settings.language) + " " + tr("λέξεις", "words")
@@ -1783,6 +1987,7 @@
     let html = "";
     if (state.modal === "settings") html = renderSettings();
     else if (state.modal === "help") html = renderHelp();
+    else if (state.modal === "data") html = renderData();
     else if (state.modal === "confirm" && pendingConfirmation) {
       html = `<div class="modal-backdrop"><section class="modal confirmation" role="alertdialog" aria-modal="true"
         aria-labelledby="confirm-heading" aria-describedby="confirm-question" tabindex="-1">
@@ -1801,6 +2006,23 @@
       html = html.replace("</h2>", `</h2><p class="modal-clock">${notice}</p>`);
     }
     return html;
+  }
+
+  function renderData() {
+    return `<div class="modal-backdrop">
+      <section class="modal" role="dialog" aria-modal="true" aria-labelledby="data-heading" tabindex="-1">
+        <h2 id="data-heading">${tr("Αποθήκευση και αντίγραφα", "Saves and backups")}</h2>
+        <p>${tr("Τα δεδομένα μένουν σε αυτόν τον browser. Σε αρχεία που ανοίγουν τοπικά (file://) η αποθήκευση μπορεί να διαφέρει ανά browser ή φάκελο. Χρησιμοποιείτε μία καρτέλα.", "Data stays in this browser. Storage for local files (file://) may differ by browser or folder. Use one tab.")}</p>
+        <p>${tr("Η εξαγωγή περιέχει το τρέχον παιχνίδι αυτής της καρτέλας, ακόμη και μη αποθηκευμένες αλλαγές. Μπορεί να περιλαμβάνει ονόματα ομάδων και απαντήσεις. Φυλάξτε το αρχείο ιδιωτικά.", "Export includes the current game in this tab, even unsaved changes. It may contain team names and answers. Keep the file private.")}</p>
+        <div class="controls"><button data-action="export-save">${tr("Εξαγωγή τρέχοντος παιχνιδιού", "Export current game")}</button></div>
+        <div class="field"><label for="import-save-file">${tr("Εισαγωγή JSON", "Import JSON")}</label>
+          <input type="file" id="import-save-file" accept=".json,application/json" ${staleSnapshot ? "disabled" : ""}>
+          <small>${tr("Μέγιστο μέγεθος 2 MiB. Η εισαγωγή διατηρεί αντίγραφο της προηγούμενης αποθήκευσης.", "Maximum 2 MiB. Import keeps a backup of the previous save.")}</small></div>
+        <div class="controls"><button data-action="delete-data" ${staleSnapshot ? "disabled" : ""}>${tr("Διαγραφή δεδομένων παιχνιδιού", "Delete game data")}</button></div>
+        ${dataError ? `<p class="error-text" role="alert">${esc(dataError)}</p>` : ""}
+        <div class="controls"><button data-action="close-modal" data-autofocus>${tr("Κλείσιμο", "Close")}</button></div>
+      </section>
+    </div>`;
   }
 
   function renderSettings() {
@@ -1970,6 +2192,9 @@
   }
 
   const actions = {
+    "open-data": openData,
+    "export-save": exportSave,
+    "delete-data": deleteGameData,
     "recover-save": recoverSave,
     "download-save": downloadOriginalSave,
     "retry-dictionary": (el) => {
@@ -2064,6 +2289,15 @@
       action(el);
     }
   });
+
+  app.addEventListener("change", (event) => {
+    if (event.target.id !== "import-save-file") return;
+    const file = event.target.files?.[0];
+    event.target.value = ""; // Permit retrying the same file.
+    return importSaveFile(file);
+  });
+
+  window.addEventListener?.("storage", storageChanged);
 
   app.addEventListener("input", (event) => {
     const el = event.target;

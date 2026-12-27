@@ -562,6 +562,56 @@ async function checkOperatorSafety(match, numbers) {
   console.log("PASS held shortcut suppression, explicit rulings, same-draw rescore, numpad and live fullscreen confirmation");
 }
 
+async function checkDataBackups() {
+  const snapshot = { view:"home", settings:{language:"en", sound:false}, acceptedWordsEn:["ZEBRATEST"] };
+  await seed(snapshot);
+  const original = JSON.stringify(snapshot);
+  const recoveryEntries = () => evaluate('Object.entries(localStorage).filter(([key]) => /^lng-state-v1-recovery(?:-[1-9][0-9]?)?$/.test(key))');
+  const previousBackups = Object.fromEntries(await recoveryEntries());
+  await click('[data-action="open-data"]');
+  assert.match(await evaluate('document.querySelector(".modal").textContent'), /unsaved changes/);
+  const downloads = path.join(profile, "backup-downloads");
+  fs.mkdirSync(downloads);
+  await command("Browser.setDownloadBehavior", { behavior:"allow", downloadPath:downloads });
+  await click('[data-action="export-save"]', true);
+  const exportedPath = path.join(downloads, "letters-numbers-save.json");
+  await until(() => fs.existsSync(exportedPath), "export download");
+  const exported = JSON.parse(fs.readFileSync(exportedPath,"utf8"));
+  assert.equal(exported.version, 1);
+  assert.deepEqual(exported.state.acceptedWordsEn, ["ZEBRATEST"]);
+
+  // Use an actual file input from the disposable browser profile. No server.
+  const source = path.join(profile,"import.json");
+  const imported = { ...snapshot, settings:{...snapshot.settings, title:"Imported classroom", titleIsCustom:true},
+    acceptedWordsEn:["IMPORTEDWORD"] };
+  fs.writeFileSync(source,JSON.stringify({format:"letters-numbers-game",version:1,state:imported}));
+  await command("DOM.enable");
+  const before = await evaluate("performance.timeOrigin");
+  const nodeId = (await command("DOM.getDocument")).root.nodeId;
+  const input = (await command("DOM.querySelector",{nodeId,selector:"#import-save-file"})).nodeId;
+  assert.ok(input);
+  await command("DOM.setFileInputFiles",{nodeId:input,files:[source]});
+  await until(() => evaluate('!!document.querySelector("[data-action=confirm-action]")'), "import confirmation");
+  await click('[data-action="confirm-action"]');
+  await ready(before);
+  assert.equal(await evaluate("document.title"),"Imported classroom");
+  assert.deepEqual((await read()).acceptedWordsEn,["IMPORTEDWORD"]);
+  const backups = Object.fromEntries(await recoveryEntries());
+  assert.ok(Object.values(backups).includes(original), "import keeps exact previous snapshot");
+  for (const [key, raw] of Object.entries(previousBackups)) assert.equal(backups[key], raw, "older backup survives");
+
+  await evaluate('localStorage.setItem("other-game-key","preserve")');
+  await click('[data-action="open-data"]');
+  const beforeDelete = await evaluate("performance.timeOrigin");
+  await click('[data-action="delete-data"]');
+  await click('[data-action="confirm-action"]');
+  await ready(beforeDelete);
+  assert.equal(await evaluate('localStorage.getItem("lng-state-v1")'),null);
+  assert.deepEqual(await recoveryEntries(), []);
+  assert.equal(await evaluate('localStorage.getItem("other-game-key")'),"preserve");
+  console.log("PASS local file import/export, exact prior-save backup and scoped deletion");
+}
+
 async function main() {
   await openOfflineGame();
   await checkLazyDictionaries();
@@ -578,6 +628,7 @@ async function main() {
   await checkOperatorSafety(match, numbers);
   await checkRecovery(match, numbers);
   await checkRestoredTimer(match, numbers);
+  await checkDataBackups();
   assert.deepEqual(exceptions, []);
   assert.deepEqual(requests.filter((u) => /^https?:/.test(u)), []);
   console.log("PASS no page HTTP(S) requests or uncaught exceptions");

@@ -116,13 +116,27 @@ function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.
   const setupStatus = { textContent: "" };
   const drawStatus = { textContent: "" };
   const callbacks = [];
+  const downloads = [];
+  let reloads = 0;
+  const keys = () => [...(storage.value == null ? [] : ["lng-state-v1"]), ...Object.keys(storage.backups || {})];
   const globals = {
     document: {
       title: "Γράμματα & Αριθμοί",
       getElementById: (id) => id === "app" ? app : id === "save-notice" ? notice : id === "settings-status" ? settingsStatus : id === "setup-status" ? setupStatus : id === "draw-status" ? drawStatus : null,
       addEventListener(name, handler) { handlers[name] = handler; },
+      createElement: () => ({ click() {} }),
     },
+    location: { reload() { reloads += 1; } },
+    Blob,
+    URL: { createObjectURL(blob) { downloads.push(blob); return "blob:test"; }, revokeObjectURL() {} },
     localStorage: {
+      get length() { return keys().length; },
+      key: (i) => keys()[i] ?? null,
+      removeItem(key) {
+        if (storage.error) throw storage.error;
+        if (key === "lng-state-v1") storage.value = null;
+        else delete storage.backups?.[key];
+      },
       getItem: (key) => key === "lng-state-v1" ? storage.value : storage.backups?.[key] ?? null,
       setItem(key, value) {
         if (storage.error || (key !== "lng-state-v1" && storage.backupError)) throw storage.error || storage.backupError;
@@ -167,6 +181,13 @@ function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.
     notice,
     settingsStatus, setupStatus, drawStatus,
     resize() { handlers.resize(); },
+    storageEvent(key = "lng-state-v1") { handlers.storage({ key, storageArea: globals.localStorage }); },
+    async importFile(text, size = Buffer.byteLength(text)) {
+      await handlers.change({ target: { id: "import-save-file", files: [{ size, text: async () => text }] } });
+      answerConfirmation();
+    },
+    downloads,
+    reloads: () => reloads,
     bracketFitCount: () => bracketFitCount,
     flushFrames() { while (frames.length) frames.shift()(); },
     flushCallbacks() { while (callbacks.length) callbacks.shift()(); },
@@ -1466,4 +1487,111 @@ test("an oversized proposed answer does not silently replace the accepted input,
   const restored = setupBrowser(legacy);
   restored.click("backspace",{team:"0"});
   assert.equal(restored.state().round.answers[0],"X".repeat(64));
+});
+
+test("the stale-tab event warns before the next write, and export retains unsaved edits", async () => {
+  const before = { view: "match", match: tournament.createMatch(["A", "B"], "short"),
+    round: { type: "numbers", phase: "choose", numbers: [], target: null, answers: ["", ""] } };
+  const storage = { value: JSON.stringify(before) };
+  const stale = setupBrowser(before, { storage });
+  const current = setupBrowser(before, { storage });
+  current.click("adjust", { team: "0", delta: "1" });
+  const newer = storage.value;
+  stale.storageEvent("unrelated");
+  assert.equal(stale.notice.hidden, true);
+  stale.storageEvent();
+  assert.equal(stale.notice.hidden, false);
+  assert.match(stale.notice.textContent, /Οι αλλαγές εδώ δεν αποθηκεύονται/);
+  stale.click("adjust", { team: "1", delta: "1" });
+  stale.click("go-home");
+  stale.click("open-data");
+  stale.click("export-save");
+  const exported = JSON.parse(await stale.downloads[0].text());
+  assert.equal(exported.version, 1);
+  assert.deepEqual(exported.state.match.scores, [0, 1], "the exported copy must contain the local unsaved edits");
+  assert.equal(storage.value, newer);
+});
+
+test("import rejects malformed or oversized data and requires confirmation; existing snapshot is backed up", async () => {
+  const existing = { view: "match", match: { teams: {} }, settings: { language: "en" } };
+  const raw = JSON.stringify(existing);
+  const storage = { value: raw };
+  let approve = false;
+  const game = setupBrowser(existing, { storage, confirm: () => approve });
+  const incoming = { view: "home", settings: { title: "Restored", titleIsCustom: true, language: "en" },
+    acceptedWords: ["ΟΚ"], acceptedWordsEn: ["CUSTOM"] };
+  game.click("open-data");
+  assert.match(game.app.innerHTML, /import-save-file/);
+  for (const bad of ["{}", "{broken", JSON.stringify({ ...incoming, acceptedWords: [42] }),
+    JSON.stringify({ ...incoming, view: "match", match: { teams: {} } }),
+    JSON.stringify({ ...incoming, settings: { ...incoming.settings, targetMin: 400, targetMax: 350 } }),
+    JSON.stringify({ ...incoming, setupTeams: ["A".repeat(257)] }),
+    '{"view":"home","__proto__":{"unsafe":true}}',
+    JSON.stringify({ format: "letters-numbers-game", version: 2, state: incoming })]) {
+    await game.importFile(bad);
+    assert.equal(storage.value, raw);
+    assert.equal(game.reloads(), 0);
+  }
+  await game.importFile(JSON.stringify(incoming), 2 * 1024 * 1024 + 1);
+  assert.equal(storage.value, raw);
+  await game.importFile(JSON.stringify(incoming));
+  assert.equal(storage.value, raw);
+  assert.equal(game.reloads(), 0);
+  approve = true;
+  storage.backupError = new Error("quota");
+  await game.importFile(JSON.stringify(incoming));
+  assert.equal(storage.value, raw);
+  assert.equal(game.reloads(), 0);
+  delete storage.backupError;
+  await game.importFile(JSON.stringify({ format: "letters-numbers-game", version: 1, state: incoming }));
+  assert.ok(Object.values(storage.backups).includes(raw));
+  assert.deepEqual(JSON.parse(storage.value), incoming);
+  assert.equal(game.reloads(), 1);
+});
+
+test("import and delete cannot mutate a newer main snapshot", async () => {
+  const before = { view: "home", settings: { language: "en" } };
+  const storage = { value: JSON.stringify(before), backups: { "lng-state-v1-recovery": "older" } };
+  const game = setupBrowser(before, { storage, confirm: () => true });
+  game.click("open-data");
+  storage.value = JSON.stringify({ ...before, acceptedWordsEn: ["NEWER"] });
+  const newer = storage.value;
+  await game.importFile(JSON.stringify({ ...before, acceptedWordsEn: ["IMPORTED"] }));
+  game.click("delete-data");
+  assert.equal(storage.value, newer);
+  assert.equal(storage.backups["lng-state-v1-recovery"], "older");
+  assert.equal(game.reloads(), 0);
+});
+
+test("confirmed deletion removes only game snapshot and generated recovery keys", () => {
+  const before = { view: "home", settings: { language: "en" } };
+  const storage = { value: JSON.stringify(before), backups: {
+    "lng-state-v1-recovery": "older", "lng-state-v1-recovery-1": "second",
+    "lng-state-v1-recovery-other": "preserve", "unrelated": "preserve",
+  } };
+  let approve = false;
+  const game = setupBrowser(before, { storage, confirm: () => approve });
+  game.click("open-data");
+  game.click("delete-data");
+  assert.notEqual(storage.value, null);
+  approve = true;
+  game.click("delete-data");
+  assert.equal(storage.value, null);
+  assert.deepEqual(storage.backups, { "lng-state-v1-recovery-other": "preserve", unrelated: "preserve" });
+  assert.equal(game.reloads(), 1);
+});
+
+test("a save changed while confirmation is open is not replaced or deleted", async () => {
+  const before = { view:"home", settings:{language:"en"} };
+  const newer = JSON.stringify({ ...before, acceptedWordsEn:["NEWER"] });
+  for (const action of ["import","delete"]) {
+    const storage = { value:JSON.stringify(before), backups:{"lng-state-v1-recovery":"old"} };
+    const game = setupBrowser(before,{storage,confirm:()=>{storage.value=newer;return true;}});
+    game.click("open-data");
+    if (action === "import") await game.importFile(JSON.stringify({ ...before, acceptedWordsEn:["IMPORTED"] }));
+    else game.click("delete-data");
+    assert.equal(storage.value,newer);
+    assert.deepEqual(storage.backups,{"lng-state-v1-recovery":"old"});
+    assert.equal(game.reloads(),0);
+  }
 });
