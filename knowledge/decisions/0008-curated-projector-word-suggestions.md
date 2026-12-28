@@ -77,6 +77,30 @@ A deterministic 200-draw regression covers English seven-letter suggestion
 availability; the target is no more than 20 empty draws for the fixed seeded
 sample, not a guarantee of any suggestion in every possible draw.
 
+The 2026-12-28 expansion responds to the reported Greek coverage gap with
+3,980 additional individually selected, familiar school-level forms: everyday
+verb paradigms and common inflections, people/home/school/transport, nature
+and elementary science, and descriptions/quantities/social vocabulary. It
+retains 80 explained forms and does not change player eligibility, bag
+frequencies, classroom filtering, or familiar-first ranking. The selection
+was authored by topic and inflection; the pinned dictionary is a spelling and
+membership check, not an automatic source of suggestions. The list continues
+to exclude proper-name-only and classroom-flagged forms. Every displayed
+accented spelling is verified against the pinned source except the four
+explicitly curated common loanwords in the dictionary generator. No source
+frequency or exhaustive age-suitability claim is made; editorial acceptance
+by the accountable owner remains required.
+
+The [Greek sample test](../../tests/regression/greek-projector-coverage.test.js)
+uses 400 deterministic legal draws at each supported size 7–10, varying the
+vowel/consonant selection where the minima permit it. At prior head
+`35cb91b`, mean best suggested lengths were 4.13, 4.645, 4.9925 and 5.5225,
+with 17, 5, 3 and 0 empty draws. The proposed expansion improves these to
+4.55, 5.1675, 5.5725 and 6.1775, with 9, 3, 2 and 0 empty draws. The first
+suggestion lengths (the observable familiar-first list) have minimum mean
+thresholds of 4.4, 5.0, 5.4 and 6.0; the test also bounds empty draws. These
+fixed-seed samples demonstrate improvement, not a universal guarantee.
+
 ## Consequences
 
 - Leave space empty when eligible entries run out. Derive proposals from the

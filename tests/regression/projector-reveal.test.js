@@ -23,7 +23,8 @@ test("the offline reveal scores answers and filters suggestions on new and resto
   const tiles = [..."ΥΥΡΟΟΩΔΦΠ"];
   let saved = JSON.stringify({
     view: "match",
-    settings: { sound: false },
+    // Request enough entries to exercise the explanation after familiar forms.
+    settings: { sound: false, bestWords: 12 },
     match: tournament.createMatch(["Όρκες", "Φλαμίνγκο"], "short"),
     round: {
       type: "letters",

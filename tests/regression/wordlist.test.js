@@ -66,9 +66,11 @@ test("the reported draw suggests familiar forms without changing dictionary answ
   const suggestions = suggest(tiles, 5);
   assert.equal(suggestions[0].word, "δώρου");
   assert.ok(suggestions.some(({ word }) => word === "δώρο"));
-  assert.ok(suggestions.some(({ word, explanation }) => word === "ύδωρ" && explanation.includes("νερό")));
+  const expanded = suggest(tiles, 20);
+  assert.ok(expanded.some(({ word, explanation }) => word === "ύδωρ" && explanation.includes("νερό")));
+  assert.ok(expanded.indexOf(expanded.find(({ word }) => word === "ύδωρ")) > expanded.findIndex(({ word }) => word === "δώρο"));
   for (const word of ["ΦΡΟΥΔΟΥ", "ΟΔΥΡΟΥ", "ΠΟΡΔΟΥ", "ΠΟΥΡΟΥ", "ΦΟΥΡΟΥ"]) {
-    assert.ok(suggestions.every((entry) => greek.normalize(entry.word) !== word), word);
+    assert.ok(expanded.every((entry) => greek.normalize(entry.word) !== word), word);
   }
   for (const word of ["ΔΩΡΟΥ", "ΥΔΩΡ", "ΦΡΟΥΔΟΥ"]) {
     assert.equal(letters.checkWord(word, tiles, dict).status, "valid");
