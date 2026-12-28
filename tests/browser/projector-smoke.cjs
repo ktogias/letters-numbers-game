@@ -499,11 +499,20 @@ async function checkCalculationInput(match, numbers) {
   assert.ok((await evaluate('Object.keys(localStorage).filter(k=>k.startsWith("lng-state-v1-recovery")).map(k=>localStorage.getItem(k))')).includes(rejectedRaw));
   assert.equal(await evaluate('document.querySelector("#save-notice").hidden'),true);
   await seed({ view:"match", match, round:numbers, settings:{language:"en",sound:false} });
+  await enterAnswer(0, "0");
+  await enterAnswer(1, "9007199254740993");
+  await click('[data-action="check"]');
+  assert.deepEqual((await read()).round.results.map((result)=>result.code),["unsafe-integer","unsafe-integer"]);
+  assert.match(await evaluate('document.querySelector(".verdict.bad .detail").textContent'),/whole numbers greater than zero.*not too large/);
+  await settings({language:"el"});
+  assert.match(await evaluate('document.querySelector(".verdict.bad .detail").textContent'),/μεγαλύτεροι από το μηδέν.*όχι υπερβολικά μεγάλοι/);
+  await settings({language:"en"});
+  await enterAnswer(1, "");
   await enterAnswer(0, "5*4+1");
   await click('[data-action="reveal"]');
   assert.equal((await read()).round.results[0].value, 21);
   assert.deepEqual((await read()).round.points,[10,0]);
-  console.log("PASS overcomplex paste localized, explicit oversized-save recovery, corrected calculation scores");
+  console.log("PASS overcomplex paste localized, explicit oversized-save recovery, bilingual zero/overflow feedback and corrected calculation scores");
 }
 
 async function checkRecovery(match, numbers) {

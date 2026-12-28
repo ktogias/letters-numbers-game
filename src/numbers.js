@@ -294,8 +294,8 @@
   }
 
   function unsafeInteger() {
-    return new CalcError("unsafe-integer", "Οι αριθμοί και τα αποτελέσματα πρέπει να είναι ασφαλείς θετικοί ακέραιοι.",
-      "Numbers and results must be safe positive integers.");
+    return new CalcError("unsafe-integer", "Οι αριθμοί και τα αποτελέσματα πρέπει να είναι ακέραιοι, μεγαλύτεροι από το μηδέν και όχι υπερβολικά μεγάλοι για το παιχνίδι.",
+      "Numbers and results must be whole numbers greater than zero and not too large for the game.");
   }
 
   function tokenize(text) {

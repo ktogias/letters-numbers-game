@@ -180,6 +180,21 @@ test("calculation failure evidence can be displayed in either UI language", () =
   assert.deepEqual(numbers.checkCalculation("7 + 3", [7, 3], "en"), numbers.checkCalculation("7 + 3", [7, 3]));
 });
 
+test("zero and numbers beyond the arithmetic limit get clear bilingual error messages", () => {
+  const max = Number.MAX_SAFE_INTEGER;
+  for (const [source, tiles] of [["0", [1, 2]], ["9007199254740993", [1, 2]], [`${max}+1`, [max, 1]]]) {
+    for (const language of ["el", "en"]) {
+      const result = numbers.checkCalculation(source, tiles, language);
+      assert.equal(result.ok, false, source);
+      assert.equal(result.code, "unsafe-integer", source);
+      assert.match(result.messageEl, /μεγαλύτεροι από το μηδέν.*όχι υπερβολικά μεγάλοι/);
+      assert.match(result.messageEn, /whole numbers greater than zero.*not too large/);
+      assert.equal(result.message, language === "en" ? result.messageEn : result.messageEl);
+    }
+  }
+  assert.equal(numbers.checkCalculation(`${max}`, [max]).value, max);
+});
+
 test("overlong, over-nested and over-tokenized calculations return localized errors, not exceptions", () => {
   const tiles = [1, 2, 3, 4, 5, 6];
   for (const language of ["el", "en"]) {

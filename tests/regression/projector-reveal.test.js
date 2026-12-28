@@ -749,6 +749,21 @@ test("pending numbers results are revalidated on reload and errors follow curren
   assert.equal(game.state().match.scores[1],10);
 });
 
+test("invalid zero and oversized numbers show pupil-friendly feedback in either UI language", () => {
+  const game=setupBrowser({view:"match", settings:{language:"el",sound:false},
+    match:tournament.createMatch(["A","B"],"free"), round:{type:"numbers",phase:"answers",numbers:[2,3,4,5],
+      target:20,answers:["0","9007199254740993"],results:null,recorded:false,
+      settings:{language:"el",targetMin:10}}});
+  game.click("check");
+  assert.deepEqual(game.state().round.results.map((result)=>result.code),["unsafe-integer","unsafe-integer"]);
+  assert.match(game.app.innerHTML,/μεγαλύτεροι από το μηδέν.*όχι υπερβολικά μεγάλοι/);
+  game.click("open-settings");
+  game.submit("settings-form",settingsForm(game.state().settings,{language:"en"}));
+  assert.match(game.app.innerHTML,/whole numbers greater than zero.*not too large/);
+  game.click("reveal");
+  assert.deepEqual(game.state().match.scores,[0,0]);
+});
+
 test("settings validation has a persistent accessible live region and clears on close or save", () => {
   assert.match(index, /id="settings-status"[^>]*role="alert"/);
   const game=setupBrowser({view:"home",settings:{language:"en",sound:false}});

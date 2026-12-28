@@ -44,7 +44,7 @@ ABBREVIATION_ONLY = frozenset("""
     cf dept etc excl govt incl intl kph ltd misc mph mtn natl oz pg pp
     qty resp rpm tsp tbsp univ vs wk yr yrs
     bpm vhf ssh hdqrs kg bps cpd cpl cwt db dbl dds dpt fps ftp ftps fwd
-    hgt hrs jct kph lbw mg mfg mfr mfrs mgr mpg mtg pct pkg pkt ppm ppr pvt
+    hgt hp hr hrs jct km kph lbw mg mfg mfr mfrs mgr mpg mtg pct pkg pkt ppm ppr pvt
     prev qts rcpt rps shpt sqq std tbs tnpk twp vlf wpm
 """.split())
 
