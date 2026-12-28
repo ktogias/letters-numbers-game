@@ -445,6 +445,25 @@ async function checkTournament() {
   console.log("PASS bracket winner correction, dependent results cleared, reload");
 }
 
+async function checkGreekSuggestionBalance(match) {
+  await seed({ view: "match", match, settings: { language: "el", sound: false, bestWords: 5 },
+    round: { type: "letters", phase: "answers", tiles: [..."ΕΣΚΕΔΟΗΑΒ"],
+      answers: ["ΕΔΕΣΑ", "ΚΑΔΟΣ"], results: null, overrides: [null, null], recorded: false } });
+  assert.equal(await evaluate('!!document.querySelector(".word-suggestions")'), false);
+  await click('[data-action="reveal"]', true);
+  const readSuggestions = () => evaluate(`Array.from(document.querySelectorAll(".word-suggestions li"), e => ({
+    word:e.firstChild.textContent.trim(), explanation:e.querySelector(".word-explanation")?.textContent || null
+  }))`);
+  const entries = await readSuggestions();
+  assert.deepEqual(entries.map(({word}) => word), ["έδεσα", "κάδος", "βάση", "δάση", "βοσκή"]);
+  assert.equal(entries.at(-1).explanation, "Όταν ζώα όπως τα πρόβατα τρώνε χορτάρι στο ύπαιθρο.");
+  assert.deepEqual((await read()).match.scores, [5, 5]);
+  await reload();
+  assert.deepEqual(await readSuggestions(), entries);
+  assert.deepEqual((await read()).match.scores, [5, 5]);
+  console.log("PASS Greek familiar lead, varied examples, explanation and score after reload");
+}
+
 async function checkProjectorAndNarrowLayouts(match) {
   const longBracket = (steps, count = 16, name = (i) => `${i + 1} `.padEnd(40, "Ω")) => {
     let b = T.createBracket(Array.from({ length: count }, (_, i) => name(i)));
@@ -1138,6 +1157,7 @@ async function main() {
   const match = T.createMatch(["Team A", "Team B"], "free");
   await checkClassroomFilter(match);
   await checkAttestedProperNames();
+  await checkGreekSuggestionBalance(match);
   await checkTournament();
   await checkProjectorAndNarrowLayouts(match);
   await checkAccessibleDialogAndFooter();

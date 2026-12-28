@@ -165,6 +165,13 @@ test("English draws, vowel constraints, alphabet and normalisation are independe
   assert.equal(letters.checkWord("apple", tiles, dict).status, "not-greek");
   const suggest = letters.createProjectorSuggestions({common:["apple", "cat", "άλογο"]}, dict, {language:"en"});
   assert.deepEqual(suggest(tiles).map((w)=>w.word), ["apple", "cat"]);
+  // The Greek ranking metadata never changes English length ordering.
+  const english = letters.createProjectorSuggestions({
+    common: ["apple", "plate", "tale"],
+    verbPractice: ["plate"],
+    explained: { pale: "Light in colour." },
+  }, createDictionary("APPLE\nPLATE\nTALE\nPALE"), {language:"en"});
+  assert.deepEqual(english([..."APPLET"], 3).map((w)=>w.word), ["apple", "plate", "tale"]);
 });
 
 test("mode-specific judge approval can be reconsidered as an ordinary word; seeded names stay gated", () => {
@@ -272,7 +279,9 @@ test("classroom filter can be disabled but projector suggestions always exclude 
     for (const word of [blocked, ambiguous]) {
       assert.equal(letters.checkWord(word, [...word], dictionary, {language, classroomFilter:false}).status, "valid");
     }
-    const suggest = letters.createProjectorSuggestions({common:[blocked,safe], explained:{[ambiguous]:"test meaning"}},dictionary,{language});
+    const suggest = letters.createProjectorSuggestions({
+      common:[blocked,safe], verbPractice:[blocked,safe,ambiguous], explained:{[ambiguous]:"test meaning"}
+    },dictionary,{language});
     assert.deepEqual(suggest([...blocked,...ambiguous,...safe],20).map(x=>x.word),[safe]);
   }
 });

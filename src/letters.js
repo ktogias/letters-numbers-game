@@ -226,7 +226,7 @@
     return found.slice(0, max);
   }
 
-  /** Suggest approved forms only, ordering each group by length. */
+  /** Suggest approved forms only; preserve the longest familiar example. */
   function createProjectorSuggestions(list, dictionary, { language = "el" } = {}) {
     const common = new Map();
     const explained = new Map();
@@ -240,8 +240,36 @@
         explained.set(key, Object.freeze({ word, length: key.length, explanation }));
       }
     }
+    // The Greek curated list explicitly identifies its extended practice
+    // paradigms. Do not infer familiarity from the shape of an inflection or
+    // claim corpus frequency. Other lists retain their usual ordering.
+    const practice = new Set((language === "el" ? list?.verbPractice || [] : [])
+      .map((word) => normalizeWord(word, language)).filter((key) => common.has(key)));
+    const everyday = practice.size ? [...common.keys()].filter((key) => !practice.has(key)) : [];
+    const byLength = (a, b) => b.length - a.length || a.localeCompare(b, "el");
+    const rank = (key) => key.length - Number(practice.has(key));
+    const byVariety = (a, b) => rank(b) - rank(a) ||
+      Number(practice.has(a)) - Number(practice.has(b)) || byLength(a, b);
+
     return function suggest(tiles, limit = 5) {
       if (!Number.isInteger(limit) || limit < 1) return [];
+      if (practice.size) {
+        const eligible = findLongestWords(tiles, everyday, limit, undefined, language)
+          .concat(findLongestWords(tiles, practice, limit, undefined, language)).sort(byLength);
+        // Keep the first familiar word identical to pure length ordering. In
+        // subsequent slots, prefer an ordinary/topic form to a practice form
+        // at equal effective length (at most one letter of actual difference).
+        const familiar = eligible.length
+          ? [eligible[0], ...eligible.slice(1).sort(byVariety)].slice(0, limit)
+          : [];
+        const withExplanations = findLongestWords(tiles, explained.keys(), limit, undefined, language);
+        // Reserve at most one slot on a full list, never the longest example.
+        // An explained form must be within one letter of the displaced word.
+        if (limit >= 3 && familiar.length === limit && withExplanations.length &&
+            withExplanations[0].length >= familiar.at(-1).length - 1) familiar.pop();
+        return familiar.map((key) => common.get(key)).concat(
+          withExplanations.slice(0, limit - familiar.length).map((key) => explained.get(key)));
+      }
       const familiar = findLongestWords(tiles, common.keys(), limit, undefined, language).map((key) => common.get(key));
       const remaining = limit - familiar.length;
       if (remaining === 0) return familiar;

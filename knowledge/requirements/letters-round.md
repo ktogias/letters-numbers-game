@@ -4,8 +4,8 @@ title: Letters round
 description: The choosing team calls vowel or consonant until the board is full (default 9 letters, at least 4 of each); teams write the longest word in the chosen language; eligible dictionary forms count and proper names are optional; the judge may override.
 status: draft
 generated:
-  by: claude/claude-opus-5-5
-  at: "2026-11-26T22:00:00Z"
+  by: codex/ranking-round12
+  at: "2026-12-28T20:39:09Z"
 x-project-knowledge:
   id: lng.requirement.letters-round
   owners:
@@ -84,11 +84,15 @@ x-project-knowledge:
    longest valid word (ties both score).
 7. After scoring, the app shows formable, approved word forms from the
    [projector list](../../data/projector-words-el.js). Familiar words appear
-   first, then less familiar entries where available. English suggestions are
-   selected from a separate
-   [English list](../../data/projector-words-en.js) for English rounds. Each
-   group is ordered longest first. The list can be shorter than the
-   configured maximum, including empty.
+   first, starting with the longest familiar example. Subsequent Greek
+   suggestions favour ordinary and thematic words over the explicit
+   verb-practice group when no more than one letter shorter, and may use
+   one comparable final slot for an explained word. English suggestions
+   are selected from a separate
+   [English list](../../data/projector-words-en.js) for English rounds,
+   ordered longest first within each group. The list can be shorter than
+   the configured maximum, including empty. Suggestions do not change
+   answer eligibility or scoring.
 
 ## Evidence
 

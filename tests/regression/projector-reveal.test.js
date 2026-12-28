@@ -221,6 +221,29 @@ function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.
   };
 }
 
+test("Greek reveal preserves scoring and displays a balanced example with its explanation", () => {
+  const game = setupBrowser({
+    view: "match",
+    settings: { sound: false, bestWords: 5 },
+    match: tournament.createMatch(["Α", "Β"], "short"),
+    round: {
+      type: "letters", phase: "answers", tiles: [..."ΕΣΚΕΔΟΗΑΒ"],
+      answers: ["ΕΔΕΣΑ", "ΚΑΔΟΣ"], results: null, overrides: [null, null], recorded: false,
+    },
+  });
+  assert.doesNotMatch(game.app.innerHTML, /Προτάσεις λέξεων/);
+  game.click("reveal");
+  assert.deepEqual(game.state().match.scores, [5, 5]);
+  const suggestions = game.app.innerHTML.match(/<ul class="word-suggestions">(.*?)<\/ul>/s)?.[1];
+  assert.ok(suggestions, "scored round should reveal suggestions");
+  assert.deepEqual([...suggestions.matchAll(/<li>([^<]+)<span class="len">/g)].map((match) => match[1]),
+    ["έδεσα", "κάδος", "βάση", "δάση", "βοσκή"]);
+  assert.match(suggestions, /βοσκή<span class="len">5.*?<span class="word-explanation">Όταν ζώα όπως τα πρόβατα τρώνε χορτάρι στο ύπαιθρο\.<\/span>/s);
+  const reopened = setupBrowser(game.state());
+  assert.deepEqual(reopened.state().match.scores, [5, 5]);
+  assert.ok(reopened.app.innerHTML.includes(suggestions));
+});
+
 test("the bracket resumes the same match without losing score, history or current round", () => {
   const match = tournament.recordRound(tournament.createMatch(["Α", "Β"], "short"),
     { type: "letters", points: [5, 3] });

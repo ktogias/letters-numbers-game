@@ -51,7 +51,10 @@ targets. With classic scoring only the best answer scores (both, if tied).
   count; accents are unnecessary in Greek. Proper names are excluded by
   default. Each valid letter earns one point; using all the tiles doubles the
   score. After scoring, suggested words are shown in the round's language,
-  with familiar words preferred.
+  starting with the longest familiar example. Greek suggestions then favour
+  everyday and thematic examples over verb-practice forms of comparable
+  length, and may include a comparable explained word. This does not change
+  scoring.
 - **Numbers:** choose up to four large numbers (25, 50, 75, 100; the
   grade 3 preset limits this to two, configurable in Settings); the rest are small
   (1–10). In 90 seconds, reach the target using + − × ÷. Use each drawn
