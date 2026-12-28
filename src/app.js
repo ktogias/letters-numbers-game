@@ -453,7 +453,9 @@
       // ready phase. Never guess elapsed time, start a timer, or overwrite
       // the original without explicit recovery and a verified backup.
       const interrupted = saved.round;
-      if (interrupted?.phase === "running" && Number.isSafeInteger(interrupted.endsAt) && interrupted.endsAt > 0) {
+      if (interrupted?.phase === "running" && roundType(interrupted.type) &&
+          Array.isArray(interrupted.type === T.LETTERS ? interrupted.tiles : interrupted.numbers) &&
+          Number.isSafeInteger(interrupted.endsAt) && interrupted.endsAt > 0) {
         const frozen = savedRoundSettings(interrupted, saved.settings);
         const seconds = interrupted.type === T.LETTERS ? frozen.secondsLetters : frozen.secondsNumbers;
         const now = Date.now();
@@ -2615,6 +2617,14 @@
   // clicks, manual score corrections and keypad editing are not throttled.
   let phaseClick = null;
   const rapidPointerActions = new Set(["adjust", "type", "backspace"]);
+  function samePhaseGesture(event, earlier) {
+    if (!earlier) return false;
+    const elapsed = event.timeStamp - earlier.time;
+    // Even a reported multi-click count must be recent and near the original
+    // position. A reset-to-one count uses a shorter recognition window.
+    return elapsed >= 0 && elapsed <= (event.detail > 1 ? 1000 : 400) &&
+      Math.hypot(event.clientX - earlier.x, event.clientY - earlier.y) <= 8;
+  }
   app.addEventListener("click", (event) => {
     const el = event.target.closest("[data-action]");
     if (!el || el.disabled || (state.modal && !el.closest(".modal"))) return;
@@ -2623,10 +2633,7 @@
     if (action) {
       event.preventDefault();
       const pointer = event.detail > 0 && Number.isFinite(event.timeStamp);
-      if (pointer && phaseClick && !rapidPointerActions.has(name) &&
-          (event.detail > 1 || (event.timeStamp >= phaseClick.time &&
-            event.timeStamp - phaseClick.time <= 400 &&
-            Math.hypot(event.clientX - phaseClick.x, event.clientY - phaseClick.y) <= 8))) return;
+      if (pointer && !rapidPointerActions.has(name) && samePhaseGesture(event, phaseClick)) return;
       phaseClick = null;
       const before = renderedView;
       const previousRound = state.round;

@@ -553,7 +553,21 @@ async function checkClockRecovery(match, numbers) {
   await click('[data-action="start-timer"]');
   await until(async()=> (await read()).round.phase==="running","explicit fresh countdown");
   assert.ok((await read()).round.endsAt<=Date.now()+31000);
-  console.log("PASS clock-discrepant local save retains scores and draw, backup, explicit fresh countdown");
+  const malformed={...interrupted,settings:{...interrupted.settings,title:"Saved classroom",titleIsCustom:true},
+    acceptedWordsEn:["XON",42],acceptedNamesEl:["ΠΑΤΡΑ"],round:{...interrupted.round}};
+  delete malformed.round.numbers;
+  await seed(malformed);
+  assert.match(await evaluate('document.querySelector("#save-notice").textContent'),/cannot be restored safely/);
+  assert.deepEqual(await read(),malformed);
+  await click('[data-action="recover-save"]',true);await click('[data-action="confirm-action"]');
+  await until(async()=> (await read()).round===null,"malformed draw explicit recovery");
+  const partial=await read();
+  assert.equal(partial.settings.language,"en");
+  assert.equal(partial.settings.title,"Saved classroom");
+  assert.deepEqual(partial.acceptedWordsEn,["XON"]);
+  assert.deepEqual(partial.acceptedNamesEl,["ΠΑΤΡΑ"]);
+  assert.ok((await evaluate('Object.keys(localStorage).filter(k=>k.startsWith("lng-state-v1-recovery")).map(k=>localStorage.getItem(k))')).includes(JSON.stringify(malformed)));
+  console.log("PASS clock-discrepant local save retains scores and draw, malformed draw retains settings/words, backup, explicit fresh countdown");
 }
 
 async function checkRestoredTimer(match, numbers) {
@@ -693,6 +707,14 @@ async function checkPhaseDoubleClick(numbers) {
     }
   }
   await command("Emulation.setDeviceMetricsOverride",{width:1600,height:900,deviceScaleFactor:1,mobile:false});
+  await seed(snapshots[1]);
+  const original=await point('[data-action="reveal"]');
+  await pointer(original,1);
+  const help=await point('[data-action="open-help"]');
+  assert.ok(Math.hypot(help.x-original.x,help.y-original.y)>8);
+  await pointer(help,2); // a separate distant multi-click must not be swallowed
+  assert.ok(await evaluate('Boolean(document.querySelector(".modal"))'));
+  await click('[data-action="close-modal"]');
   await seed(snapshots[1]);
   const plus=await point('[data-action="adjust"][data-team="0"][data-delta="1"]');
   await pointer(plus,1); await pointer(plus,2);

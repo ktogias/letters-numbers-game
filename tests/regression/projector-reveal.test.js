@@ -164,11 +164,11 @@ function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.
     }
     script.runInContext(context);
   }
-  function dispatchClick(action, attributes = {}, insideModal = true) {
+  function dispatchClick(action, attributes = {}, insideModal = true, pointer = {}) {
     const element = { dataset: { action, ...attributes }, closest(selector) {
       return selector === "[data-action]" || (selector === ".modal" && insideModal) ? element : null;
     } };
-    handlers.click({ target: element, preventDefault() {} });
+    handlers.click({ target: element, preventDefault() {}, ...pointer });
   }
   function answerConfirmation() {
     const prompt = app.innerHTML.match(/<p id="confirm-question">(.*?)<\/p>/s);
@@ -208,8 +208,8 @@ function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.
       handlers.submit({ target: { id, values }, preventDefault() {} });
       answerConfirmation();
     },
-    click(action, attributes = {}, { insideModal = true } = {}) {
-      dispatchClick(action, attributes, insideModal);
+    click(action, attributes = {}, { insideModal = true, pointer = {} } = {}) {
+      dispatchClick(action, attributes, insideModal, pointer);
       answerConfirmation();
     },
   };
@@ -2187,6 +2187,49 @@ test("unreleased saves with missing ruling or deadline require explicit recovery
     importer.click("open-data");await importer.importFile(raw);
     assert.equal(importer.reloads(),0);
     assert.deepEqual(importer.state(),prior);
+  }
+});
+
+test("independent pointer gestures are not blocked by a stale phase click count", () => {
+  const at=(x,y,timeStamp,detail)=>({pointer:{clientX:x,clientY:y,timeStamp,detail}});
+  for(const [x,y,t,detail] of [[400,100,150,2],[100,100,2000,2]]) {
+    const game=setupBrowser(judgeRound(["", ""]));
+    game.click("reveal",{},at(100,100,100,1));
+    assert.equal(game.state().round.phase,"reveal");
+    game.click("next-letters",{},at(x,y,t,detail));
+    assert.equal(game.state().round.phase,"pick","a distinct or stale gesture advances immediately");
+  }
+  for(const [t,detail] of [[300,1],[700,2]]) {
+    const game=setupBrowser(judgeRound(["", ""]));
+    game.click("reveal",{},at(100,100,100,1));
+    const before=game.state();
+    game.click("next-letters",{},at(104,100,t,detail));
+    assert.deepEqual(game.state(),before,"a nearby gesture still leaves the reveal intact");
+    game.click("next-letters",{},at(400,100,t+10,1));
+    assert.equal(game.state().round.phase,"pick");
+  }
+});
+
+test("malformed running draw with future deadline retains settings and learned words in explicit recovery", () => {
+  for(const type of ["letters","numbers"]) {
+    const snapshot=judgeRound(["", ""]);
+    snapshot.settings={...snapshot.settings,title:"Classroom saved title",titleIsCustom:true};
+    snapshot.acceptedWordsEn=["XON",42];
+    snapshot.acceptedNamesEl=["ΠΑΤΡΑ"];
+    snapshot.round={type,phase:"running",endsAt:Date.now()+3600000,answers:["", ""]};
+    const raw=JSON.stringify(snapshot),storage={value:raw};
+    const game=setupBrowser(snapshot,{storage,confirm:()=>true});
+    assert.match(game.notice.textContent,/cannot be restored safely/);
+    assert.doesNotMatch(game.app.innerHTML,/data-action="start-timer"/);
+    assert.equal(storage.value,raw);
+    game.click("recover-save");
+    assert.ok(Object.values(storage.backups).includes(raw));
+    assert.equal(game.state().settings.language,"en");
+    assert.equal(game.state().settings.title,"Classroom saved title");
+    assert.deepEqual(game.state().acceptedWordsEn,["XON"]);
+    assert.deepEqual(game.state().acceptedNamesEl,["ΠΑΤΡΑ"]);
+    assert.equal(game.state().round,null);
+    assert.equal(setupBrowser(game.state()).notice.hidden,true);
   }
 });
 
