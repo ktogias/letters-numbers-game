@@ -45,6 +45,12 @@ This record is draft; it does not claim human verification of every edge case.
   eligible; homographs and omitted names need judge judgement. Do not treat
   mere capitalisation or absence from a dictionary as proof of proper-name
   status. Existing alphabet, tile multiplicity and length scoring rules apply.
+  The 2026-12-28 expansion broadens the Greek list with conventional public
+  given names and familiar variants, Greek cities, islands and natural features,
+  countries, international cities, classical mythology and astronomy. Only
+  single-token spellings of 2–10 normalized Greek letters are included; do
+  not truncate longer names, derive entries from pupil records, or treat
+  the list as complete. Ordinary homographs retain their ordinary eligibility.
 - A judge may accept an otherwise formable unlisted word. Store approvals
   separately by language and by whether names were enabled. An unknown
   word accepted in either mode must never become automatically eligible in
@@ -98,7 +104,10 @@ common-word homographs, tile and alphabet rules, and fresh adjudication.
 The [entry-point regressions](../../tests/regression/projector-reveal.test.js)
 cover legacy names-off behavior, enabled acceptance, reload, disabled next
 round and preserved past scores; the [data tests](../../tests/regression/wordlist-en.test.js)
-cover both proper-name lists. Historical evidence: fdcd826 passed 71 regression
+cover both proper-name lists. The [Greek expansion regression](../../tests/regression/proper-names-el.test.js)
+checks the thirteen reported missing names, representative categories,
+canonical order, classroom content and unchanged ordinary homographs.
+Historical evidence: fdcd826 passed 71 regression
 and 45 fast tests; 3356d0b passed 75 regression and 46 fast tests in the pinned
 runtime, plus all [required PR jobs](https://github.com/ktogias/letters-numbers-game/actions/runs/51052637334).
 [Independent Claude CLI review of 3356d0b](https://github.com/ktogias/letters-numbers-game/pull/1#issuecomment-7952757024)
