@@ -888,9 +888,9 @@ textarea {
   color: var(--accent);
 }
 .audio-notice button { padding: .25em .6em; }
-#settings-form { width: min(74rem, 94vw); }
+#settings-dialog { width: min(74rem, 94vw); }
 @media (min-aspect-ratio: 5/3) and (max-height: 1000px) {
-  #settings-form { padding: .9rem 1.5rem; }
+  #settings-dialog { padding: .9rem 1.5rem; }
   #settings-form .field { gap: .3rem .6rem; margin: .15rem 0; }
   #settings-form .actions { margin-top: .6rem; }
   #settings-form h2 { margin-bottom: .4rem; }
@@ -929,15 +929,18 @@ textarea {
   }
 
   .bracket-large .bracket-round { flex: 1 0 14rem; }
+
+  /* Long presenter labels also need to reflow in medium windows and at zoom. */
+  .footer,
+  .footer .left,
+  .footer .right { flex-wrap: wrap; }
+  .footer .left,
+  .footer .right { min-width: 0; }
 }
 
 @media (max-width: 40rem) {
   .answers,
   .team-list { grid-template-columns: minmax(0, 1fr); }
-
-  .footer,
-  .footer .left,
-  .footer .right { flex-wrap: wrap; }
 
   .topbar { grid-template-columns: minmax(0, 1fr); gap: 0.4rem; }
 }

@@ -478,6 +478,45 @@ async function checkProjectorAndNarrowLayouts(match) {
   console.log("PASS 1600×900 bracket, both settings languages and checked words");
 }
 
+// Browser semantics and 200%-equivalent reflow for the presenter controls.
+async function checkAccessibleDialogAndFooter() {
+  const match = T.createMatch(["LongTeamNameLongTeamNameLongTeamName1234", "ΜΕΓΑΛΗΟΜΑΔΑΜΕΓΑΛΗΟΜΑΔΑΜΕΓΑΛΗΟΜΑΔΑ1234"], "free");
+  const numbers = { type: "numbers", phase: "answers", numbers: [1,2,3,4,5,6], target: 21,
+    solution: { steps: [{ a:5,op:"*",b:4,result:20 },{ a:20,op:"+",b:1,result:21 }] },
+    answers: ["",""], results: null, recorded: false };
+  for (const language of ["el","en"]) {
+    const settings = { language, sound:false, targetMin:10 };
+    await command("Emulation.setDeviceMetricsOverride", { width:1600,height:900,deviceScaleFactor:1,mobile:false });
+    await seed({ view:"home",settings });
+    await evaluate('document.querySelector("[data-action=open-settings]").focus()');
+    await click('[data-action="open-settings"]');
+    assert.equal(await evaluate(`(()=>{const form=document.querySelector("#settings-form"),d=form.closest('[role=dialog]');
+      return Boolean(d && d!==form && d.getAttribute("aria-modal")==="true" && document.getElementById(d.getAttribute("aria-labelledby")) && d.contains(document.activeElement));})()`),true,
+      language + ": the semantic dialog contains the form and initial focus");
+    for (const modifiers of [0,8]) {
+      for (const type of ["keyDown","keyUp"]) await command("Input.dispatchKeyEvent",{type,key:"Tab",code:"Tab",windowsVirtualKeyCode:9,modifiers});
+      assert.equal(await evaluate('Boolean(document.activeElement.closest(".modal"))'),true);
+    }
+    await click('[data-action="close-modal"]');
+    assert.equal(await evaluate("document.activeElement.dataset.action"),"open-settings");
+    await seed({view:"bracket",bracket:T.createBracket(["A","B"]),settings});
+    assert.equal(await evaluate('Boolean(document.querySelector("header.bracket-stage"))'),true);
+    await seed({view:"match",match,settings,round:{...numbers,settings:{...settings,secondsNumbers:30},phase:"running",endsAt:Date.now()+20000}});
+    await click('[data-action="end-timer"]');
+    assert.equal(await evaluate('Boolean(document.querySelector(".modal-clock [role=timer]")?.getAttribute("aria-label"))'),true);
+    await click('[data-action="confirm-action"]');
+    await enterAnswer(0,"5*4=20\n20+1=21");
+    await click('[data-action="reveal"]');
+    await command("Emulation.setDeviceMetricsOverride", { width:800,height:450,deviceScaleFactor:2,mobile:false });
+    const g=await geometry();
+    assert.ok(g.w <= g.vw+1, language + ": presenter footer must wrap at the 800px CSS viewport: " + JSON.stringify(g));
+    assert.equal(await evaluate(`(()=>{const e=document.querySelector("[data-action=undo]"); if(!e)return false;
+      e.scrollIntoView({block:"center"});const b=e.getBoundingClientRect();return b.x>=0&&b.right<=innerWidth+1&&e.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height/2));})()`),true);
+  }
+  await command("Emulation.setDeviceMetricsOverride", { width:1600,height:900,deviceScaleFactor:1,mobile:false });
+  console.log("PASS semantic settings dialog, keyboard focus, tournament landmark, named confirmation timer and bilingual 200%-equivalent footer reflow");
+}
+
 async function checkCalculationInput(match, numbers) {
   await seed({ view:"match", match, round:numbers, settings:{language:"en",sound:false} });
   const oversized = "(".repeat(20000) + "1" + ")".repeat(20000);
@@ -1002,6 +1041,7 @@ async function main() {
   await checkClassroomFilter(match);
   await checkTournament();
   await checkProjectorAndNarrowLayouts(match);
+  await checkAccessibleDialogAndFooter();
   const numbers = { type: "numbers", phase: "answers", numbers: [1,2,3,4,5,6], target: 21,
     solution: { steps: [{ a:5,op:"*",b:4,result:20 },{ a:20,op:"+",b:1,result:21 }] },
     answers: ["",""], results: null, recorded: false, settings: { language:"en", secondsNumbers:30,targetMin:10 } };

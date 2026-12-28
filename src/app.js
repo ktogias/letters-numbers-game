@@ -1964,7 +1964,7 @@
            <div class="who">${esc(b.teams[champion])}</div><div class="message">${tr("Πρωταθλητές!", "Champions!")}</div></div>${confettiHtml()}`
       : `<div class="message">${esc(activeTitle())} · ${tr("Ανεξάρτητο σχολικό παιχνίδι · απομένουν περίπου", "Independent classroom game · about")} ${T.remainingRounds(b)} ${tr("γύροι", "rounds remaining")}</div>`;
     return `
-      <div class="stage-area bracket-stage ${champion !== null && b.rounds.length === 4 ? "bracket-stage--champion-large" : ""}">${banner}</div>
+      <header class="stage-area bracket-stage ${champion !== null && b.rounds.length === 4 ? "bracket-stage--champion-large" : ""}">${banner}</header>
       <main class="bracket ${b.rounds.length === 4 ? "bracket-large" : ""}"><h1 class="screen-reader-only">${tr("Ταμπλό", "Bracket")}</h1>${columns}</main>
       ${footerHtml()}`;
   }
@@ -2333,7 +2333,7 @@
     if (modalTimerRound && modalTimerRound === state.round) {
       const running = state.round.phase === "running";
       const notice = running
-        ? `${tr("Ο χρόνος συνεχίζει", "Timer continues")}: <span id="modal-timer-seconds" role="timer">${Math.ceil(Math.max(0, state.round.endsAt - Date.now()) / 1000)}</span>″`
+        ? `${tr("Ο χρόνος συνεχίζει", "Timer continues")}: <span id="modal-timer-seconds" role="timer" aria-label="${tr("Χρόνος", "Time")}">${Math.ceil(Math.max(0, state.round.endsAt - Date.now()) / 1000)}</span>″`
         : tr("Ο χρόνος έληξε.", "Time ended.");
       html = html.replace("</h2>", `</h2><p class="modal-clock">${notice}</p>`);
     }
@@ -2368,7 +2368,8 @@
     };
     return `
       <div class="modal-backdrop">
-        <form class="modal" id="settings-form" role="dialog" aria-modal="true" aria-labelledby="settings-heading" tabindex="-1">
+        <section class="modal" id="settings-dialog" role="dialog" aria-modal="true" aria-labelledby="settings-heading" tabindex="-1">
+        <form id="settings-form">
           <h2 id="settings-heading">${tr("Ρυθμίσεις", "Settings")}</h2>
           <div class="field"><span>${tr("Έτοιμο επίπεδο", "Difficulty preset")}</span>
             <div class="controls" style="justify-content:flex-start">${Object.keys(PRESETS)
@@ -2413,6 +2414,7 @@
             <button type="submit" class="primary" ${state.settingsError ? 'aria-describedby="settings-error"' : ""}>${tr("Αποθήκευση", "Save")}</button>
           </div>
         </form>
+        </section>
       </div>`;
   }
 
