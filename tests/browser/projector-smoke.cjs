@@ -517,6 +517,41 @@ async function checkAccessibleDialogAndFooter() {
   console.log("PASS semantic settings dialog, keyboard focus, tournament landmark, named confirmation timer and bilingual 200%-equivalent footer reflow");
 }
 
+// A long team name may wrap, but +10 and the maximal +20 badge must stay
+// readable as a single number, even at a narrow/200%-equivalent viewport.
+async function checkRevealedScoreBadges() {
+  const match=T.createMatch(["LongTeamNameLongTeamNameLongTeamName1234", "ΜΕΓΑΛΗΟΜΑΔΑΜΕΓΑΛΗΟΜΑΔΑΜΕΓΑΛΗΟΜΑΔΑ1234"],"free");
+  for (const language of ["el","en"]) {
+    const settings={language,sound:false,targetMin:10,letterCount:10,minVowels:3,minConsonants:4};
+    const word=language==="el"?"ΑΝΘΡΩΠΙΝΟΣ":"PLAYGROUND";
+    const rounds=[
+      {type:"numbers",phase:"answers",numbers:[1,2,3,4,5,6],target:21,
+        solution:{steps:[{a:5,op:"*",b:4,result:20},{a:20,op:"+",b:1,result:21}]},
+        answers:["5*4=20\n20+1=21",""],results:null,recorded:false,settings},
+      {type:"letters",phase:"answers",tiles:[...word],answers:[word,""],overrides:[null,null],results:null,recorded:false,settings},
+    ];
+    for (const round of rounds) {
+      await command("Emulation.setDeviceMetricsOverride",{width:1600,height:900,deviceScaleFactor:1,mobile:false});
+      await seed({view:"match",match,settings,round});
+      await click('[data-action="reveal"]');
+      const points=round.type==="numbers"?"+10":"+20";
+      for (const [width,height,deviceScaleFactor] of [[800,450,2],[320,640,1]]) {
+        await command("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor,mobile:false});
+        const r=await evaluate(`(()=>{const e=document.querySelector(".answer .points"),range=document.createRange();
+          range.selectNodeContents(e);
+          const lines=Array.from(range.getClientRects()).filter(b=>b.width>0);
+          const box=e.getBoundingClientRect();
+          return {text:e.textContent,lines:lines.length,left:box.left,right:box.right,vw:innerWidth,scrollWidth:document.documentElement.scrollWidth};})()`);
+        assert.equal(r.text,points,language + " scoring fixture");
+        assert.ok(r.lines===1&&r.left>=0&&r.right<=r.vw+1&&r.scrollWidth<=r.vw+1,
+          language + " " + round.type + " " + width + "px: a score badge must stay in one readable line: " + JSON.stringify(r));
+      }
+    }
+  }
+  await command("Emulation.setDeviceMetricsOverride",{width:1600,height:900,deviceScaleFactor:1,mobile:false});
+  console.log("PASS +10/+20 score badges stay intact in both languages, mobile widths and 200%-equivalent reflow");
+}
+
 async function checkCalculationInput(match, numbers) {
   await seed({ view:"match", match, round:numbers, settings:{language:"en",sound:false} });
   const oversized = "(".repeat(20000) + "1" + ")".repeat(20000);
@@ -1074,6 +1109,7 @@ async function main() {
   await checkTournament();
   await checkProjectorAndNarrowLayouts(match);
   await checkAccessibleDialogAndFooter();
+  await checkRevealedScoreBadges();
   const numbers = { type: "numbers", phase: "answers", numbers: [1,2,3,4,5,6], target: 21,
     solution: { steps: [{ a:5,op:"*",b:4,result:20 },{ a:20,op:"+",b:1,result:21 }] },
     answers: ["",""], results: null, recorded: false, settings: { language:"en", secondsNumbers:30,targetMin:10 } };

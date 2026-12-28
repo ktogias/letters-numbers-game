@@ -602,6 +602,8 @@ textarea {
 }
 
 .points {
+  flex-shrink: 0;
+  white-space: nowrap;
   font-size: 2.2rem;
   font-weight: 800;
   color: var(--accent);
