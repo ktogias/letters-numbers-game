@@ -5,6 +5,7 @@ const assert = require("node:assert/strict");
 const letters = require("../../src/letters.js");
 const classroom = require("../../src/classroom.js");
 const words = { el: require("../../data/words-el.js").split("\n"), en: require("../../data/words-en.js").split("\n") };
+const properNames = { el: require("../../data/proper-names-el.js").split("\n"), en: require("../../data/proper-names-en.js").split("\n") };
 const curated = { el: require("../../data/projector-words-el.js"), en: require("../../data/projector-words-en.js") };
 
 // Every bundled form that begins with one of these reviewed stems is flagged,
@@ -29,9 +30,12 @@ const STEMS = {
 
 test("reviewed stems leave no bundled inflection unclassified", () => {
   for (const [language, entries] of Object.entries(STEMS)) {
+    // The enabled name mode can introduce forms absent from the ordinary
+    // dictionary, so scan both sources, not just ordinary inflections.
+    const bundled = [...new Set([...words[language], ...properNames[language]])];
     for (const [stem, innocent] of entries) {
       const allowed = new Set(innocent.split(" "));
-      assert.deepEqual(words[language].filter((word) => stem.test(word) && !allowed.has(word) &&
+      assert.deepEqual(bundled.filter((word) => stem.test(word) && !allowed.has(word) &&
         !letters.classroomContent(word, language)), [], String(stem));
     }
   }
@@ -47,6 +51,7 @@ test("classroom lists are normalized, disjoint and leave innocent words and sugg
     // entries are expected now; projector eligibility is still rechecked.
     const suggested = [...curated[language].common, ...Object.keys(curated[language].explained)];
     assert.deepEqual(suggested.filter((word) => letters.classroomContent(word, language)), []);
+    assert.deepEqual(properNames[language].filter((word) => letters.classroomContent(word, language)), []);
   }
   for (const word of ["ΓΑΜΟΣ", "ΓΑΜΗΛΙΟΣ", "ΣΚΑΤΖΑ", "ΑΡΑΠΟΣΙΤΙ", "ΚΩΛΟΦΩΤΙΑ", "ΣΠΕΡΜΑ", "ΧΕΡΙ", "ΚΛΑΣΜΑ",
     "ΒΥΖΑΝΤΙΝΟΣ", "ΜΟΥΝΤΖΑ", "ΣΕΞΠΙΡΙΚΟΣ", "ΒΙΑΣΤΗΚΑ", "ΣΚΡΟΦΙΤΣΑ"]) {

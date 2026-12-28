@@ -51,7 +51,52 @@ test("proper-name examples are separate normalized lists covering each requested
   ]) {
     assert.ok(entries.every((word) => pattern.test(word)));
     assert.equal(new Set(entries).size, entries.length);
+    assert.deepEqual([...entries].sort(), entries);
     for (const sample of examples) assert.ok(entries.includes(sample), sample);
+  }
+});
+
+test("the curated English list includes all single-token EU country names that fit the draw", () => {
+  // Public labels: https://european-union.europa.eu/principles-countries-history/eu-countries_en
+  // NETHERLANDS is eleven letters: omit it rather than truncate it.
+  const shortlist = "AUSTRIA BELGIUM BULGARIA CROATIA CYPRUS CZECHIA DENMARK ESTONIA FINLAND FRANCE GERMANY GREECE HUNGARY IRELAND ITALY LATVIA LITHUANIA LUXEMBOURG MALTA POLAND PORTUGAL ROMANIA SLOVAKIA SLOVENIA SPAIN SWEDEN".split(" ");
+  for (const country of shortlist) assert.ok(properEn.includes(country), country);
+  assert.ok(!properEn.includes("NETHERLANDS"));
+});
+
+test("attested Greek city variants are admitted alongside the familiar existing spellings", () => {
+  for (const spelling of ["ΜΑΡΣΕΙΓ", "ΜΑΣΣΑΛΙΑ", "ΒΑΛΕΤΑ", "ΒΑΛΕΤΤΑ"]) {
+    assert.ok(properEl.includes(spelling), spelling);
+  }
+});
+
+test("all bundled names preserve ordinary homographs and proper-only mode and tile rules", () => {
+  const { createDictionary } = require("../../src/dictionary.js");
+  const { checkWord } = require("../../src/letters.js");
+  for (const [language, entries, ordinaryWords] of [
+    ["en", properEn, words], ["el", properEl, require("../../data/words-el.js").split("\n")],
+  ]) {
+    const dictionary = createDictionary(ordinaryWords.join("\n"));
+    const properNames = createDictionary(entries.join("\n"));
+    const ordinary = new Set(ordinaryWords);
+    for (const word of entries) {
+      const opts = { language, properNames, allowProperNames: false };
+      if (ordinary.has(word)) {
+        for (const allowProperNames of [false, true]) {
+          const result = checkWord(word, [...word], dictionary, { ...opts, allowProperNames });
+          assert.equal(result.status, "valid", word);
+          assert.equal(result.properName, undefined, word);
+        }
+        continue;
+      }
+      assert.equal(checkWord(word, [...word], dictionary, opts).status, "proper-name", word);
+      const enabled = { ...opts, allowProperNames: true };
+      const result = checkWord(word, [...word], dictionary, enabled);
+      assert.equal(result.status, "valid", word);
+      assert.equal(result.properName, true, word);
+      assert.equal(result.length, word.length, word);
+      assert.equal(checkWord(word, [...word].slice(1), dictionary, enabled).status, "letters", word);
+    }
   }
 });
 

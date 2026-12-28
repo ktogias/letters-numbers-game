@@ -379,6 +379,37 @@ async function checkClassroomFilter(match) {
   console.log("PASS classroom filter default, live masking, explicit ruling across reload and scoring");
 }
 
+async function checkAttestedProperNames() {
+  for (const [language, word, tiles] of [["en", "IRELAND", "IRELANDOT"], ["el", "ΜΑΣΣΑΛΙΑ", "ΜΑΣΣΑΛΙΑΡ"]]) {
+    for (const allowProperNames of [false, true]) {
+      const settings = { language, sound: false, classroomFilter: true, allowProperNames };
+      await seed({ view: "match", match: T.createMatch(["A", "B"], "free"), settings,
+        round: { type: "letters", phase: "answers", settings, tiles: [...tiles],
+          answers: ["", ""], results: null, overrides: [null, null], recorded: false } });
+      await enterAnswer(0, word);
+      await click('[data-action="check"]');
+      const result = (await read()).round.results[0];
+      assert.equal(result.status, allowProperNames ? "valid" : "proper-name", word);
+      if (allowProperNames) assert.equal(result.properName, true, word);
+      else {
+        assert.equal(await evaluate(`document.querySelector('[data-action="reveal"]').disabled`), true);
+        await click('[data-action="override"][data-team="0"][data-value="reject"]');
+      }
+      await click('[data-action="reveal"]');
+      const points = [allowProperNames ? word.length : 0, 0];
+      assert.deepEqual((await read()).match.scores, points);
+      await reload();
+      assert.deepEqual((await read()).match.scores, points);
+      assert.equal((await read()).round.phase, "reveal");
+      await until(() => evaluate('!!document.querySelector(".word-suggestions li")'), "restored ordinary suggestions");
+      const suggestions = await evaluate(`Array.from(document.querySelectorAll(".word-suggestions li"),
+        el => LNG.letters.normalizeWord(el.firstChild.textContent, ${JSON.stringify(language)}))`);
+      assert.ok(suggestions.length > 0 && !suggestions.includes(word), word + " must stay out of automatic suggestions");
+    }
+  }
+  console.log("PASS attested proper names in both languages: opt-in, scoring, reload and projector exclusion");
+}
+
 async function checkTournament() {
   const bracket = T.createBracket(Array.from({ length: 16 }, (_, i) => "Team " + (i + 1)));
   for (const language of ["en", "el"]) {
@@ -1106,6 +1137,7 @@ async function main() {
   await checkFreePlay();
   const match = T.createMatch(["Team A", "Team B"], "free");
   await checkClassroomFilter(match);
+  await checkAttestedProperNames();
   await checkTournament();
   await checkProjectorAndNarrowLayouts(match);
   await checkAccessibleDialogAndFooter();

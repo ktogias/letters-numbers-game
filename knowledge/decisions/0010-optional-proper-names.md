@@ -5,7 +5,7 @@ description: Keep ordinary-word rules as default and add opt-in proper names wit
 status: draft
 generated:
   by: openai/dot
-  at: "2026-12-22T11:38:00Z"
+  at: "2026-12-28T20:37:22Z"
 x-project-knowledge:
   id: lng.decision.0010-optional-proper-names
   owners:
@@ -51,6 +51,20 @@ This record is draft; it does not claim human verification of every edge case.
   single-token spellings of 2–10 normalized Greek letters are included; do
   not truncate longer names, derive entries from pupil records, or treat
   the list as complete. Ordinary homographs retain their ordinary eligibility.
+  The later name-list review adds a bounded, source-backed set: missing
+  single-token English EU country labels of 2–10 letters (Czechia, Estonia,
+  Hungary, Ireland, Latvia, Lithuania, Luxembourg, Malta, Slovakia, Slovenia),
+  checked against the [EU country profiles](https://european-union.europa.eu/principles-countries-history/eu-countries_en).
+  Netherlands has eleven letters and remains omitted; do not truncate it.
+  In Greek, retain Μαρσέιγ alongside Μασσαλία, attested by the
+  [Greek Ministry of Foreign Affairs](https://www.mfa.gr/france/ellada/ellada-kai-gallia/),
+  and Βαλέτα alongside Βαλέττα, attested in the
+  [Greek text of the protocol published in 1991](https://eur-lex.europa.eu/legal-content/EL/TXT/PDF/?uri=CELEX%3A21991A0509%2801%29#page=1) and the [Greek Foreign Ministry statement of 5 February 2020](https://www.mfa.gr/missionsabroad/malta/news/delose-upourgou-exoterikon-dendia-meta-to-peras-tes-sunanteses-tou-me-ton-proedro-tes-maltas-george-vella-baletta-phebrouariou-2020.html).
+  These are independent eligible spellings, not automatic substitutions or
+  proof of equal coverage across languages. Other unlisted names still need
+  a teacher ruling; the lists are not exhaustive and no equal-count target
+  is imposed. These references substantiate only the new selected entries,
+  not all historical entries or claims of current official preferred spelling.
 - A judge may accept an otherwise formable unlisted word. Store approvals
   separately by language and by whether names were enabled. An unknown
   word accepted in either mode must never become automatically eligible in
@@ -107,6 +121,17 @@ round and preserved past scores; the [data tests](../../tests/regression/wordlis
 cover both proper-name lists. The [Greek expansion regression](../../tests/regression/proper-names-el.test.js)
 checks the thirteen reported missing names, representative categories,
 canonical order, classroom content and unchanged ordinary homographs.
+The [bilingual list regression](../../tests/regression/wordlist-en.test.js)
+checks the bounded English EU cohort, the attested Greek city variants,
+all bundled ordinary homographs and proper-only forms, and tile consumption.
+The [packaged Chrome smoke](../../tests/browser/projector-smoke.cjs)
+checks IRELAND and ΜΑΣΣΑΛΙΑ in both mode settings, score restoration, and
+exclusion from displayed suggestions.
+The [classroom regression](../../tests/regression/classroom-words.test.js)
+now scans reviewed stems in the union of ordinary and proper-name data for
+both languages, and tests both bundled name lists against exact classroom
+flags. This is coverage of the existing reviewed stems, not a universal
+appropriateness guarantee. The accountable owner still reviews additions.
 Historical evidence: fdcd826 passed 71 regression
 and 45 fast tests; 3356d0b passed 75 regression and 46 fast tests in the pinned
 runtime, plus all [required PR jobs](https://github.com/ktogias/letters-numbers-game/actions/runs/51052637334).
