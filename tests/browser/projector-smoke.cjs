@@ -636,6 +636,64 @@ async function checkOperatorSafety(match, numbers) {
   console.log("PASS held shortcut suppression, explicit rulings, same-draw rescore, numpad and live fullscreen confirmation");
 }
 
+async function checkPhaseDoubleClick(numbers) {
+  // Use real pointer events at the first button's screen coordinates; the
+  // DOM is replaced on click, so the second click can hit a different control.
+  const point = (selector) => evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});
+    const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
+  const pointer = async (position, clickCount) => {
+    for (const type of ["mousePressed","mouseReleased"])
+      await command("Input.dispatchMouseEvent", {type,...position,button:"left",clickCount});
+  };
+  const settings={language:"en",sound:false,letterCount:9};
+  const snapshots=[
+    {view:"match",match:T.createMatch(["Team A","Team B"],"standard"),settings,
+      round:{type:"letters",phase:"answers",settings,tiles:[..."STONEAIRL"],answers:["STONE","AIR"],results:null,overrides:[null,null],recorded:false}},
+    {view:"match",match:T.createMatch(["Team A","Team B"],"free"),settings,
+      round:{...numbers,answers:["5*4+1","5*4"]}},
+  ];
+  for(const [width,height] of [[1366,768],[1600,900],[1920,1080]]) {
+    await command("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false});
+    for (const snapshot of snapshots) {
+      await seed(snapshot);
+      const p=await point('[data-action="reveal"]');
+      await pointer(p,1);
+      const revealed=await read();
+      assert.equal(revealed.round.phase,"reveal");
+      assert.equal(revealed.match.history.length,1);
+      await sleep(180);
+      const second=await evaluate(`document.elementFromPoint(${p.x},${p.y})?.closest('[data-action]')?.dataset.action`);
+      assert.ok(["next","next-letters","next-numbers"].includes(second),`second pointer click should hit next action on ${width} ${snapshot.round.type}, got ${second}`);
+      // Some platforms reset click detail after the DOM replacement. Cover
+      // both the ordinary two-click sequence and a reset-to-one sequence.
+      await pointer(p,width===1600?1:2);
+      assert.deepEqual(await read(),revealed,`second pointer click must not skip the ${snapshot.round.type} reveal at ${width}x${height}`);
+      assert.ok(await evaluate('Boolean(document.querySelector("[data-action=rescore]"))'));
+      // A deliberate keyboard/script activation remains responsive, with no
+      // waiting for the pointer suppression interval to expire.
+      if (width===1600) {
+        await evaluate(`document.querySelector('[data-action="${second}"]').focus()`);
+        for (const type of ["keyDown","keyUp"])
+          await command("Input.dispatchKeyEvent", {type,key:"Enter",code:"Enter",windowsVirtualKeyCode:13,nativeVirtualKeyCode:13});
+      } else if (width===1920) {
+        await sleep(450);
+        await pointer(p,1); // A later deliberate pointer click advances.
+      } else await click(`[data-action="${second}"]`); // accessibility/programmatic activation
+      assert.notEqual((await read()).round.phase,"reveal");
+    }
+  }
+  await command("Emulation.setDeviceMetricsOverride",{width:1600,height:900,deviceScaleFactor:1,mobile:false});
+  await seed(snapshots[1]);
+  const plus=await point('[data-action="adjust"][data-team="0"][data-delta="1"]');
+  await pointer(plus,1); await pointer(plus,2);
+  assert.equal((await read()).match.scores[0],2,"two fast +1 clicks both count");
+  await enterAnswer(0,"");
+  const keypad=await point('[data-action="type"][data-team="0"][data-text="1"]');
+  await pointer(keypad,1); await pointer(keypad,2);
+  assert.equal((await read()).round.answers[0],"11","two fast keypad clicks both count");
+  console.log("PASS pointer double click preserves reveal on letters and numbers at three projector sizes; rapid controls remain enabled");
+}
+
 async function checkResultCorrection() {
   await seed({view:"home",settings:{language:"en",sound:false}});
   await click('[data-action="setup-match"]');
@@ -898,6 +956,7 @@ async function main() {
     answers: ["",""], results: null, recorded: false, settings: { language:"en", secondsNumbers:30,targetMin:10 } };
   await checkCalculationInput(match, numbers);
   await checkOperatorSafety(match, numbers);
+  await checkPhaseDoubleClick(numbers);
   await checkResultCorrection();
   await checkRecovery(match, numbers);
   await checkClockRecovery(match, numbers);

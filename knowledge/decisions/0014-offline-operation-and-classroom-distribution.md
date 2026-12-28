@@ -66,6 +66,10 @@ devices.
   must not begin before its required data are ready.
 - One physical shortcut press invokes at most one action, including
   activation on a focused button. Text entry may still repeat normally.
+  A repeated pointer click after a phase/view/dialog transition cannot
+  activate the replacement control under the pointer. Account for a reset
+  click count using a bounded same-location check; do not throttle keyboard
+  activation, independent pointer clicks, score adjustments or keypad input.
   Scoring a formable word not in the applicable lists requires explicit
   adjudication before recording points. Preserve the classroom filter and
   the distinction between round-only and remembered approval.

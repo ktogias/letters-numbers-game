@@ -2607,14 +2607,34 @@
     backspace: (el) => backspace(Number(el.dataset.team)),
   };
 
+  // A phase-changing pointer click can replace the DOM under the pointer.
+  // The next click in the same gesture must not activate its replacement
+  // (e.g. reveal -> next round). Some engines reset detail on replacement,
+  // so also recognize a short, near-stationary second pointer click.
+  // Keyboard/assistive/synthetic activation (detail 0), independent pointer
+  // clicks, manual score corrections and keypad editing are not throttled.
+  let phaseClick = null;
+  const rapidPointerActions = new Set(["adjust", "type", "backspace"]);
   app.addEventListener("click", (event) => {
     const el = event.target.closest("[data-action]");
     if (!el || el.disabled || (state.modal && !el.closest(".modal"))) return;
-    const action = actions[el.dataset.action];
+    const name = el.dataset.action;
+    const action = actions[name];
     if (action) {
       event.preventDefault();
-      if (event.isTrusted && el.dataset.action !== "enable-audio") activateAudio();
+      const pointer = event.detail > 0 && Number.isFinite(event.timeStamp);
+      if (pointer && phaseClick && !rapidPointerActions.has(name) &&
+          (event.detail > 1 || (event.timeStamp >= phaseClick.time &&
+            event.timeStamp - phaseClick.time <= 400 &&
+            Math.hypot(event.clientX - phaseClick.x, event.clientY - phaseClick.y) <= 8))) return;
+      phaseClick = null;
+      const before = renderedView;
+      const previousRound = state.round;
+      if (event.isTrusted && name !== "enable-audio") activateAudio();
       action(el);
+      if (pointer && (renderedView !== before || state.round !== previousRound)) {
+        phaseClick = { time: event.timeStamp, x: event.clientX, y: event.clientY };
+      }
     }
   });
 
