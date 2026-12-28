@@ -53,8 +53,9 @@ targets. With classic scoring only the best answer scores (both, if tied).
   score. After scoring, suggested words are shown in the round's language,
   starting with the longest familiar example. Greek suggestions then favour
   everyday and thematic examples over verb-practice forms of comparable
-  length, and may include a comparable explained word. This does not change
-  scoring.
+  length, and may include an explained word no more than one letter shorter
+  than the last replaced familiar example (longer words are welcome). This
+  does not change scoring.
 - **Numbers:** choose up to four large numbers (25, 50, 75, 100; the
   grade 3 preset limits this to two, configurable in Settings); the rest are small
   (1–10). In 90 seconds, reach the target using + − × ÷. Use each drawn

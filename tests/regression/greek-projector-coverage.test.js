@@ -133,3 +133,16 @@ test("a substantially shorter explained entry cannot displace a familiar form", 
   assert.deepEqual(suggest(tiles, 0), []);
   assert.deepEqual(suggest(tiles, 2.5), []);
 });
+
+// The educational reservation bounds a length loss, not a length gain.
+test("a longer explained entry can replace a shorter secondary familiar one", () => {
+  const tiles = [..."ΝΗΔΕΣΟ"];
+  const familiar = letters.createProjectorSuggestions({ ...list, explained: {} }, dictionary);
+  const baseline = familiar(tiles, 5);
+  const selected = suggest(tiles, 5);
+  assert.deepEqual(baseline.map(({word}) => word), ["νέος", "δεν", "νέο", "δε", "σε"]);
+  assert.deepEqual(selected.slice(0, -1), baseline.slice(0, -1));
+  assert.equal(selected.at(-1).word, "δόση");
+  assert.ok(selected.at(-1).explanation);
+  assert.equal(selected.at(-1).length - baseline.at(-1).length, 2);
+});

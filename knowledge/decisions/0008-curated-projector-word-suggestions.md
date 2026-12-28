@@ -4,8 +4,8 @@ title: Curated projector word suggestions
 description: Use an approved vocabulary for automatic suggestions after a letters round, prioritising familiar forms and explaining less familiar ones.
 status: draft
 generated:
-  by: codex/ranking-round12
-  at: "2026-12-28T20:40:48Z"
+  by: openai/dot
+  at: "2026-12-28T20:52:24Z"
 x-project-knowledge:
   id: lng.decision.0008-curated-projector-word-suggestions
   owners:
@@ -71,7 +71,8 @@ dictionary and presenter rulings implement eligibility for player answers.
   on a tie, then by alphabetical order. Less familiar examples follow
   with a short, original Greek explanation. The final slot of a full list
   with at least three slots may show one explained form when it is at most
-  one letter shorter than the displaced familiar form. If familiar entries
+  one letter shorter than the displaced familiar form (a longer explanation
+  is allowed; the bound limits lost length, not gained length). If familiar entries
   run out, fill the remaining slots with explained forms in length order.
   English retains familiar-first ordering by length within each group.
 

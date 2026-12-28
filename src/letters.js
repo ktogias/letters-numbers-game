@@ -264,7 +264,8 @@
           : [];
         const withExplanations = findLongestWords(tiles, explained.keys(), limit, undefined, language);
         // Reserve at most one slot on a full list, never the longest example.
-        // An explained form must be within one letter of the displaced word.
+        // An explained form may be longer, but must be no more than one
+        // letter shorter than the displaced word.
         if (limit >= 3 && familiar.length === limit && withExplanations.length &&
             withExplanations[0].length >= familiar.at(-1).length - 1) familiar.pop();
         return familiar.map((key) => common.get(key)).concat(

@@ -4,8 +4,8 @@ title: Letters round
 description: The choosing team calls vowel or consonant until the board is full (default 9 letters, at least 4 of each); teams write the longest word in the chosen language; eligible dictionary forms count and proper names are optional; the judge may override.
 status: draft
 generated:
-  by: codex/ranking-round12
-  at: "2026-12-28T20:39:09Z"
+  by: openai/dot
+  at: "2026-12-28T20:52:24Z"
 x-project-knowledge:
   id: lng.requirement.letters-round
   owners:
@@ -87,7 +87,9 @@ x-project-knowledge:
    first, starting with the longest familiar example. Subsequent Greek
    suggestions favour ordinary and thematic words over the explicit
    verb-practice group when no more than one letter shorter, and may use
-   one comparable final slot for an explained word. English suggestions
+   the final slot of a full list of at least three for an explained word that
+   is longer or no more than one letter shorter than the displaced example.
+   English suggestions
    are selected from a separate
    [English list](../../data/projector-words-en.js) for English rounds,
    ordered longest first within each group. The list can be shorter than
