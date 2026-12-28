@@ -139,6 +139,8 @@ async function runCell(language,width,height,touch) {
   await command("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:touch});
   await command("Emulation.setTouchEmulationEnabled",{enabled:touch,maxTouchPoints:touch?5:1});
   await seed({view:"home",settings:{language,sound:false}});
+  assert.equal((await read()).view,"home",key+" home snapshot loads");
+  assert.equal((await read()).settings.language,language,key+" selected interface language");
   await inspect(key+" home");
   await physical('[data-action="open-settings"]',touch);await inspect(key+" settings");
   await physical('#settings-form button[type=submit]',touch);
@@ -148,7 +150,12 @@ async function runCell(language,width,height,touch) {
   await physical('[data-action="open-data"]',touch);await inspect(key+" data");await physical('[data-action="close-modal"]',touch);
   assert.ok(!await evaluate('Boolean(document.querySelector(".modal"))'),key+" data closes");
   await physical('[data-action="setup-match"]',touch);await inspect(key+" setup match");
-  await physical('#match-form button[type=submit]',touch);await inspect(key+" letters pick");
+  await physical('#match-form button[type=submit]',touch);
+  const started = await read();
+  assert.equal(started.view,"match",key+" match form starts a match");
+  assert.equal(started.round?.type,"letters",key+" initial round is letters");
+  assert.equal(started.round.phase,"pick",key+" initial letter selection phase");
+  await inspect(key+" letters pick");
   const langSettings={language,sound:false,letterCount:9,secondsLetters:45,secondsNumbers:30,targetMin:10};
   const match=T.createMatch((process.env.LNG_UX_LONG_NAMES ? ["A".repeat(40),"B".repeat(40)] : ["Team A","Team B"]),"free");
   const letters={type:"letters",phase:"answers",settings:langSettings,tiles:[...(language==="el"?"ΠΟΡΤΑΝΕΙΣ":"STONEAIRL")],answers:language==="el"?["ΠΟΡΤΑ","ΝΕΡΟ"]:["STONE","AIR"],results:null,overrides:[null,null],recorded:false};
@@ -156,19 +163,44 @@ async function runCell(language,width,height,touch) {
   await inspect(key+" letters answers");
   await physical('[data-action="check"]',touch);
   await inspect(key+" letters checked");
-  const reveal=await evaluate('document.querySelector("[data-action=reveal]")?.disabled');
-  if(reveal) { const selectors=await evaluate('[...document.querySelectorAll("[data-action=override][data-value=reject]")].map(e=>e.dataset.team)');for(const team of selectors)await physical('[data-action=override][data-value=reject][data-team="'+team+'"]',touch); }
+  const checkedLetters = await read();
+  assert.deepEqual(checkedLetters.round.results?.map((result) => result?.status),["valid","valid"],
+    key+" known words need no manual ruling");
+  assert.deepEqual(checkedLetters.round.results.map((result) => result.length),language==="el"?[5,4]:[5,3],
+    key+" correct lengths");
   await physical('[data-action="reveal"]',touch);
-  assert.equal((await read()).round.phase,"reveal");await inspect(key+" letters reveal");
-  const revealed=await read();await reload();assert.deepEqual((await read()).round,revealed.round);
+  const revealed=await read();
+  const expectedLettersPoints=language==="el"?[5,4]:[5,3];
+  assert.equal(revealed.round.phase,"reveal");
+  assert.deepEqual(revealed.round.points,expectedLettersPoints,key+" known words score");
+  assert.equal(revealed.match.history.length,1,key+" one recorded letters round");
+  assert.deepEqual(revealed.match.scores,expectedLettersPoints,key+" letters match score");
+  await inspect(key+" letters reveal");
+  await reload();
+  assert.deepEqual((await read()).round,revealed.round);
+  assert.deepEqual((await read()).match,revealed.match);
   const numbers={type:"numbers",phase:"answers",numbers:[1,2,3,4,5,6],target:21,solution:{steps:[{a:5,op:"*",b:4,result:20},{a:20,op:"+",b:1,result:21}]},answers:["5*4+1","5*4"],results:null,recorded:false,settings:langSettings};
   await seed({view:"match",match,settings:langSettings,round:numbers});
   await inspect(key+" numbers answers");await physical('[data-action=check]',touch);await inspect(key+" numbers checked");await physical('[data-action=reveal]',touch);assert.equal((await read()).round.phase,"reveal");await inspect(key+" numbers reveal");
-  assert.deepEqual((await read()).round.points,[10,7]); // exact and one-away awards
+  const revealedNumbers=await read();
+  assert.deepEqual(revealedNumbers.round.points,[10,7]); // exact and one-away awards
+  assert.equal(revealedNumbers.match.history.length,1,key+" one recorded numbers round");
+  assert.deepEqual(revealedNumbers.match.scores,[10,7],key+" numbers match score");
+  await reload();
+  assert.deepEqual((await read()).round,revealedNumbers.round);
+  assert.deepEqual((await read()).match,revealedNumbers.match);
   await seed({view:"home",settings:{language,sound:false}});
   await physical('[data-action=setup-tournament]',touch);await inspect(key+" tournament setup");
-  await evaluate(`(()=>{const f=document.querySelector("#tournament-form");for(const [i,e] of [...f.querySelectorAll("[name=team]")].entries()){e.value=(i+1)+"-"+"Α".repeat(36);e.dispatchEvent(new Event("input",{bubbles:true}));}})()`);
-  await physical('#tournament-form button[type=submit]',touch);await inspect(key+" 16team bracket");
+  const bracketNames=Array.from({length:16},(_,i)=>(i+1)+"-"+"Α".repeat(36));
+  await evaluate(`(()=>{const f=document.querySelector("#tournament-form");const inputs=[...f.querySelectorAll("[name=team]")];
+    const names=${JSON.stringify(bracketNames)};if(inputs.length!==names.length)throw Error("Expected 16 team inputs");
+    for(const [i,e] of inputs.entries()){e.value=names[i];e.dispatchEvent(new Event("input",{bubbles:true}));}})()`);
+  await physical('#tournament-form button[type=submit]',touch);
+  const bracket=await read();
+  assert.equal(bracket.view,"bracket",key+" tournament form creates bracket");
+  assert.deepEqual(bracket.bracket?.teams,bracketNames,key+" all 16 long team names persist");
+  assert.deepEqual(bracket.bracket.rounds.map((round)=>round.length),[8,4,2,1],key+" 16-team bracket shape");
+  await inspect(key+" 16team bracket");
   console.log("CELL PASS",key);
 }
 async function gestureMatrix() {
@@ -238,7 +270,7 @@ async function gestureMatrix() {
     }
   }
   fs.writeFileSync(output("gestures.json"), JSON.stringify(results,null,2), {flag:"wx"});
-  console.log("GESTURES",JSON.stringify(results.filter(r=>r.phase!=="reveal")));
+  console.log("GESTURE OUTCOMES (including delayed retries)",JSON.stringify(results.filter(r=>r.phase!=="reveal")));
   const initialFailures = results.filter(r => r.initialPhase !== undefined);
   assert.deepEqual(initialFailures, [], "the first explicit reveal must succeed");
   if (process.env.LNG_UX_REQUIRE_GESTURE_SAFE !== "0") {
@@ -246,6 +278,13 @@ async function gestureMatrix() {
     assert.equal(rapid.length,48);
     assert.deepEqual(rapid.filter(r=>r.phase!=="reveal" || r.history!==1), [],
       "rapid same-area repeated pointer must preserve the scored reveal");
+    // Native mouse double-click detail reports the longer repeat interval.
+    // Touch and ordinary single clicks at 500 ms are not the same gesture:
+    // keep observing them, without asserting an unsupported invariant.
+    const delayedDoubles=results.filter(r=>!r.touch && r.variant[2]===500 && r.variant[3]===2);
+    assert.equal(delayedDoubles.length,8);
+    assert.deepEqual(delayedDoubles.filter(r=>r.phase!=="reveal" || r.history!==1),[],
+      "500 ms native mouse double-click must preserve the scored reveal");
   }
 }
 
