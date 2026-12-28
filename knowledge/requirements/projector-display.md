@@ -36,10 +36,12 @@ x-project-knowledge:
 5. Operator controls: F vowel, S consonant, 0–4 large numbers, Space start
    timer, Enter score/reveal or advance a fixed-format match (in free play
    explicitly choose the next round type); on-screen tiles and keypads to type answers without
-   a physical keyboard. A second pointer click in the same gesture must not
-   advance a different phase control after a re-render (including the reveal
-   screen). Independent keyboard/assistive activation and rapid keypad and
-   score adjustments remain available. Greek mode maps Latin keys with Greek-letter equivalents
+   a physical keyboard. A displaced or sustained pointer burst in a vacated
+   phase control's screen footprint must not activate its replacement after a
+   re-render (including leaving the reveal screen or starting a draw). The
+   brief ambiguity ends after a quiet interval, a distinct click elsewhere,
+   or fresh keyboard/assistive input. A deliberate repeat after that interval
+   and rapid same-phase tile, keypad and score adjustments remain available. Greek mode maps Latin keys with Greek-letter equivalents
    (Q has no equivalent and remains invalid), and English mode takes Latin letters. Interface labels, help, settings and verdicts
    follow the selected UI language; active letter rounds retain their own
    alphabet and word policy. Help shows the active round’s frozen rules for

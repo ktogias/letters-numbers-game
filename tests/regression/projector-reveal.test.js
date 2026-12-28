@@ -146,6 +146,8 @@ function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.
     addEventListener(name, handler) { handlers[name] = handler; },
     requestAnimationFrame(callback) { frames.push(callback); },
     setTimeout(callback) { callbacks.push(callback); },
+    setInterval() {},
+    clearInterval() {},
     FormData: class {
       constructor(form) { this.values = form.values; }
       get(key) { return this.values[key] ?? null; }
@@ -166,7 +168,9 @@ function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.
     script.runInContext(context);
   }
   function dispatchClick(action, attributes = {}, insideModal = true, pointer = {}) {
-    const element = { dataset: { action, ...attributes }, closest(selector) {
+    const element = { dataset: { action, ...attributes }, getBoundingClientRect: () =>
+      pointer.bounds || { left: pointer.clientX - 40, right: pointer.clientX + 40,
+        top: pointer.clientY - 20, bottom: pointer.clientY + 20 }, closest(selector) {
       return selector === "[data-action]" || (selector === ".modal" && insideModal) ? element : null;
     } };
     handlers.click({ target: element, preventDefault() {}, ...pointer });
@@ -2209,6 +2213,72 @@ test("independent pointer gestures are not blocked by a stale phase click count"
     game.click("next-letters",{},at(400,100,t+10,1));
     assert.equal(game.state().round.phase,"pick");
   }
+});
+
+test("the vacated phase button protects a continuous pointer burst, including overlapping rapid controls", () => {
+  const box = {left:20,right:180,top:80,bottom:120};
+  const at=(x,y,timeStamp,detail=1)=>({pointer:{clientX:x,clientY:y,timeStamp,detail,bounds:box}});
+  for(const [x,y] of [[109,100],[115,100],[165,110],[185,100]]) {
+    const game=setupBrowser(judgeRound(["",""]));
+    game.click("reveal",{},at(100,100,100));
+    const revealed=game.state();
+    game.click("next-letters",{},at(x,y,280));
+    assert.deepEqual(game.state(),revealed,"a click inside the former control or its edge slop must not leave the reveal");
+  }
+
+  const game=setupBrowser(judgeRound(["",""]));
+  game.click("reveal",{},at(100,100,100));
+  const revealed=game.state();
+  // A button replacement can reset detail to 1 after every click. Protect
+  // the entire ongoing burst, not only the first second.
+  for(const time of [400,700,1000,1300,1600]) {
+    game.click("next-letters",{},at(100,100,time));
+    assert.deepEqual(game.state(),revealed);
+  }
+  game.click("adjust",{team:"0",delta:"1"},at(115,100,1900));
+  assert.deepEqual(game.state(),revealed,"a replacement rapid control must not receive the old phase gesture");
+  // A genuinely separate click elsewhere remains immediate despite its count.
+  game.click("adjust",{team:"0",delta:"1"},at(400,100,1910,2));
+  game.click("adjust",{team:"0",delta:"1"},at(400,100,1920,3));
+  assert.equal(game.state().match.scores[0],revealed.match.scores[0]+2);
+  // A quiet interval permits intentionally clicking the replacement itself.
+  const resumed=setupBrowser(judgeRound(["",""]));
+  resumed.click("reveal",{},at(100,100,100));
+  resumed.click("next-letters",{},at(115,100,280));
+  assert.equal(resumed.state().round.phase,"reveal");
+  resumed.click("next-letters",{},at(115,100,780));
+  assert.equal(resumed.state().round.phase,"pick");
+  // Keyboard/assistive activation is never throttled.
+  const accessible=setupBrowser(judgeRound(["",""]));
+  accessible.click("reveal",{},at(100,100,100));
+  accessible.click("next-letters");
+  assert.equal(accessible.state().round.phase,"pick");
+});
+
+test("ordinary modal navigation does not throttle a distinct nearby close", () => {
+  const box={left:20,right:180,top:80,bottom:120};
+  const at=(x,timeStamp)=>({pointer:{clientX:x,clientY:100,timeStamp,detail:1,bounds:box}});
+  const game=setupBrowser(judgeRound(["",""]));
+  game.click("open-data",{},at(100,100));
+  assert.match(game.app.innerHTML,/data-action="close-modal"/);
+  game.click("close-modal",{},at(120,200));
+  assert.doesNotMatch(game.app.innerHTML,/data-action="close-modal"/);
+});
+
+test("keyboard Escape cancels a pointer-opened timer prompt and permits an immediate pointer retry", () => {
+  const snapshot=judgeRound(["",""]);
+  snapshot.round.phase="running";
+  snapshot.round.endsAt=Date.now()+10000;
+  const game=setupBrowser(snapshot,{autoConfirm:false});
+  const at=(timeStamp)=>({pointer:{clientX:100,clientY:100,timeStamp,detail:1}});
+  game.click("end-timer",{},at(100));
+  assert.match(game.app.innerHTML,/id="confirm-question"/);
+  game.key("Escape");
+  assert.doesNotMatch(game.app.innerHTML,/id="confirm-question"/);
+  assert.equal(game.state().round.phase,"running");
+  game.click("end-timer",{},at(200));
+  assert.match(game.app.innerHTML,/id="confirm-question"/);
+  assert.equal(game.state().round.phase,"running");
 });
 
 test("malformed running draw with future deadline retains settings and learned words in explicit recovery", () => {

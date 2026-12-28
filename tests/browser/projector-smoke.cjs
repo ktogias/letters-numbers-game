@@ -702,9 +702,12 @@ async function checkPhaseDoubleClick(numbers) {
   // Use real pointer events at the first button's screen coordinates; the
   // DOM is replaced on click, so the second click can hit a different control.
   const point = (selector) => evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});
-    const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
-  const pointer = async (position, clickCount) => {
-    for (const type of ["mousePressed","mouseReleased"])
+    e.scrollIntoView({block:"center"});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
+  const pointer = async (position, clickCount, touch = false) => {
+    if (touch) {
+      await command("Input.dispatchTouchEvent", {type:"touchStart",touchPoints:[position]});
+      await command("Input.dispatchTouchEvent", {type:"touchEnd",touchPoints:[]});
+    } else for (const type of ["mousePressed","mouseReleased"])
       await command("Input.dispatchMouseEvent", {type,...position,button:"left",clickCount});
   };
   const settings={language:"en",sound:false,letterCount:9};
@@ -714,38 +717,53 @@ async function checkPhaseDoubleClick(numbers) {
     {view:"match",match:T.createMatch(["Team A","Team B"],"free"),settings,
       round:{...numbers,answers:["5*4+1","5*4"]}},
   ];
-  for(const [width,height] of [[1366,768],[1600,900],[1920,1080]]) {
-    await command("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:false});
+  for(const [width,height,touch] of [[320,568,true],[390,844,true],[1366,768,false],[1600,900,false],[1920,1080,false]]) {
+    await command("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:touch});
+    await command("Emulation.setTouchEmulationEnabled",{enabled:touch,maxTouchPoints:touch?5:1});
     for (const snapshot of snapshots) {
       await seed(snapshot);
       const p=await point('[data-action="reveal"]');
-      await pointer(p,1);
+      await pointer(p,1,touch);
       const revealed=await read();
       assert.equal(revealed.round.phase,"reveal");
       assert.equal(revealed.match.history.length,1);
       await sleep(180);
-      const second=await evaluate(`document.elementFromPoint(${p.x},${p.y})?.closest('[data-action]')?.dataset.action`);
-      assert.ok(["next","next-letters","next-numbers"].includes(second),`second pointer click should hit next action on ${width} ${snapshot.round.type}, got ${second}`);
-      // Some platforms reset click detail after the DOM replacement. Cover
-      // both the ordinary two-click sequence and a reset-to-one sequence.
-      await pointer(p,width===1600?1:2);
-      assert.deepEqual(await read(),revealed,`second pointer click must not skip the ${snapshot.round.type} reveal at ${width}x${height}`);
+      // Actual hand or touch displacement, even when the browser resets detail
+      // after DOM replacement, must not activate a control in the former box.
+      const offset={x:p.x+(width===1600?15:9),y:p.y};
+      await pointer(offset,width===1600?1:2,touch);
+      assert.deepEqual(await read(),revealed,`displaced second pointer click must not skip the ${snapshot.round.type} reveal at ${width}x${height}`);
+      if(width===320||width===1600) {
+        // Sustained presses can last longer than the old one-second cutoff.
+        for(let i=0;i<5;i++) {
+          await sleep(300);
+          await pointer(p,1,touch);
+          assert.deepEqual(await read(),revealed,`continuing pointer burst must keep the ${snapshot.round.type} reveal at ${width}x${height}`);
+        }
+      }
       assert.ok(await evaluate('Boolean(document.querySelector("[data-action=rescore]"))'));
+      const next = await evaluate(`document.querySelector('[data-action="next"],[data-action="next-letters"],[data-action="next-numbers"]').dataset.action`);
       // A deliberate keyboard/script activation remains responsive, with no
       // waiting for the pointer suppression interval to expire.
       if (width===1600) {
-        await evaluate(`document.querySelector('[data-action="${second}"]').focus()`);
+        await evaluate(`document.querySelector('[data-action="${next}"]').focus()`);
         for (const type of ["keyDown","keyUp"])
           await command("Input.dispatchKeyEvent", {type,key:"Enter",code:"Enter",windowsVirtualKeyCode:13,nativeVirtualKeyCode:13,
             ...(type==="keyDown"?{text:"\r",unmodifiedText:"\r"}:{})});
-      } else if (width===1920) {
-        await sleep(450);
-        await pointer(p,1); // A later deliberate pointer click advances.
-      } else await click(`[data-action="${second}"]`); // accessibility/programmatic activation
+      } else if (width===1920 || touch) {
+        await sleep(500);
+        // Retry at the original location when it still contains a next
+        // control; otherwise deliberately choose the visible next action.
+        const hit = await evaluate(`document.elementFromPoint(${p.x},${p.y})?.closest("[data-action]")?.dataset.action`);
+        const nextPosition=["next","next-letters","next-numbers"].includes(hit)
+          ? p : await point(`[data-action="${next}"]`);
+        await pointer(nextPosition,1,touch);
+      } else await click(`[data-action="${next}"]`); // accessibility/programmatic activation
       assert.notEqual((await read()).round.phase,"reveal",`intentional activation must advance at ${width}x${height} ${snapshot.round.type}`);
     }
   }
   await command("Emulation.setDeviceMetricsOverride",{width:1600,height:900,deviceScaleFactor:1,mobile:false});
+  await command("Emulation.setTouchEmulationEnabled",{enabled:false,maxTouchPoints:1});
   await seed(snapshots[1]);
   const original=await point('[data-action="reveal"]');
   await pointer(original,1);
@@ -753,6 +771,15 @@ async function checkPhaseDoubleClick(numbers) {
   assert.ok(Math.hypot(help.x-original.x,help.y-original.y)>8);
   await pointer(help,2); // a separate distant multi-click must not be swallowed
   assert.ok(await evaluate('Boolean(document.querySelector(".modal"))'));
+  await click('[data-action="close-modal"]');
+  await seed({...snapshots[1],round:{...snapshots[1].round,phase:"running",endsAt:Date.now()+10000,answers:["",""]}});
+  const end=await point('[data-action="end-timer"]');
+  await pointer(end,1);
+  assert.ok(await evaluate('Boolean(document.querySelector("#confirm-question"))'));
+  for(const type of ["keyDown","keyUp"]) await command("Input.dispatchKeyEvent",{type,key:"Escape",code:"Escape",windowsVirtualKeyCode:27,nativeVirtualKeyCode:27});
+  assert.equal(await evaluate('Boolean(document.querySelector("#confirm-question"))'),false);
+  await pointer(end,1);
+  assert.ok(await evaluate('Boolean(document.querySelector("#confirm-question"))'),"immediate deliberate retry after keyboard cancellation");
   await click('[data-action="close-modal"]');
   await seed(snapshots[1]);
   const plus=await point('[data-action="adjust"][data-team="0"][data-delta="1"]');
@@ -762,7 +789,12 @@ async function checkPhaseDoubleClick(numbers) {
   const keypad=await point('[data-action="type"][data-team="0"][data-text="1"]');
   await pointer(keypad,1); await pointer(keypad,2);
   assert.equal((await read()).round.answers[0],"11","two fast keypad clicks both count");
-  console.log("PASS pointer double click preserves reveal on letters and numbers at three projector sizes; rapid controls remain enabled");
+  await seed({...snapshots[0],round:{...snapshots[0].round,phase:"pick",tiles:[],answers:["",""]}});
+  for(let i=0;i<3;i++) {
+    await pointer(await point('[data-action="vowel"]'),i+1);
+    assert.equal((await read()).round.tiles.length,i+1,"three fast same-phase vowel choices all count");
+  }
+  console.log("PASS displaced mouse/touch and sustained burst preserve reveal at five sizes; independent and rapid controls remain enabled");
 }
 
 async function checkResultCorrection() {

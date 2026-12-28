@@ -2628,38 +2628,63 @@
     backspace: (el) => backspace(Number(el.dataset.team)),
   };
 
-  // A phase-changing pointer click can replace the DOM under the pointer.
-  // The next click in the same gesture must not activate its replacement
-  // (e.g. reveal -> next round). Some engines reset detail on replacement,
-  // so also recognize a short, near-stationary second pointer click.
-  // Keyboard/assistive/synthetic activation (detail 0), independent pointer
-  // clicks, manual score corrections and keypad editing are not throttled.
+  // A game phase can replace its button with a different actionable control
+  // under the pointer. Protect the old button's actual viewport footprint
+  // (plus edge slop for touch/tremor), not just the first click's coordinates.
+  // Renew the quiet interval on a suppressed click so a sustained burst
+  // cannot leave the phase merely because one second has passed.
+  // Ordinary navigation/dialog transitions retain a narrow point guard:
+  // a relocated Close button must not be mistaken for the old opener.
   let phaseClick = null;
+  const phaseEdgeSlop = 16;
   const rapidPointerActions = new Set(["adjust", "type", "backspace"]);
   function samePhaseGesture(event, earlier) {
     if (!earlier) return false;
     const elapsed = event.timeStamp - earlier.time;
-    // Even a reported multi-click count must be recent and near the original
-    // position. A reset-to-one count uses a shorter recognition window.
-    return elapsed >= 0 && elapsed <= (event.detail > 1 ? 1000 : 400) &&
-      Math.hypot(event.clientX - earlier.x, event.clientY - earlier.y) <= 8;
+    // Some engines reset detail when the DOM is replaced; still recognize a
+    // short burst in that case, and the longer genuine multi-click interval.
+    if (elapsed < 0 || elapsed > (event.detail > 1 ? 1000 : 400)) return false;
+    if (!earlier.bounds) return Math.hypot(event.clientX - earlier.x, event.clientY - earlier.y) <= 8;
+    const { left, right, top, bottom } = earlier.bounds;
+    return event.clientX >= left - phaseEdgeSlop && event.clientX <= right + phaseEdgeSlop &&
+      event.clientY >= top - phaseEdgeSlop && event.clientY <= bottom + phaseEdgeSlop;
   }
+
   app.addEventListener("click", (event) => {
+    const pointer = event.detail > 0 && Number.isFinite(event.timeStamp);
+    if (phaseClick?.bounds) {
+      if (pointer && samePhaseGesture(event, phaseClick)) {
+        // Even a replacement rapid score, keypad or tile control, or
+        // temporarily empty space, belongs to the old phase burst.
+        event.preventDefault();
+        phaseClick.time = event.timeStamp;
+        return;
+      }
+      // A click elsewhere or fresh keyboard/assistive input is independent.
+      phaseClick = null;
+    }
     const el = event.target.closest("[data-action]");
     if (!el || el.disabled || (state.modal && !el.closest(".modal"))) return;
     const name = el.dataset.action;
     const action = actions[name];
     if (action) {
       event.preventDefault();
-      const pointer = event.detail > 0 && Number.isFinite(event.timeStamp);
       if (pointer && !rapidPointerActions.has(name) && samePhaseGesture(event, phaseClick)) return;
       phaseClick = null;
+      // Capture the footprint before the action replaces the DOM.
+      const bounds = pointer ? el.getBoundingClientRect() : null;
       const before = renderedView;
+      const previousView = state.view;
       const previousRound = state.round;
+      const previousPhase = previousRound?.phase;
       if (event.isTrusted && name !== "enable-audio") activateAudio();
       action(el);
       if (pointer && (renderedView !== before || state.round !== previousRound)) {
-        phaseClick = { time: event.timeStamp, x: event.clientX, y: event.clientY };
+        const gameTransition = ["match", "result"].includes(previousView) &&
+          ["match", "result"].includes(state.view) &&
+          (state.round !== previousRound || state.round?.phase !== previousPhase || state.view !== previousView);
+        phaseClick = { time: event.timeStamp, x: event.clientX, y: event.clientY,
+          bounds: gameTransition ? bounds : null };
       }
     }
   });
@@ -2850,6 +2875,7 @@
   });
 
   document.addEventListener("keydown", (event) => {
+    if (!event.repeat) phaseClick = null;
     if (event.isTrusted && !event.repeat) activateAudio();
     const tag = (event.target.tagName || "").toLowerCase();
     const typing = tag === "input" || tag === "textarea" || tag === "select" || event.target.isContentEditable;
