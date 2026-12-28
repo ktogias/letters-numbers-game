@@ -18,8 +18,10 @@ const suggest = letters.createProjectorSuggestions(list, dictionary);
 // proof or a target for substituting unchecked full-dictionary suggestions.
 const samples = 400;
 const metrics = [];
-for (const total of [7, 8, 9, 10]) {
-  const minimum = total === 7 ? 3 : 4;
+for (const total of [6, 7, 8, 9, 10]) {
+  // Six is a custom draw size, not a grade preset. Two of each kind
+  // permits varied legal selections; the school presets retain their minima.
+  const minimum = total === 6 ? 2 : total === 7 ? 3 : 4;
   const rng = random.seeded(257319 + total);
   let empty = 0;
   let best = 0;
@@ -48,7 +50,7 @@ for (const total of [7, 8, 9, 10]) {
 }
 
 test("Greek curated projector suggestions cover varied legal draws", (t) => {
-  const targets = { 7: [12, 4.4], 8: [4, 5.0], 9: [3, 5.4], 10: [1, 6.0] };
+  const targets = { 6: [36, 3.4], 7: [12, 4.4], 8: [4, 5.0], 9: [3, 5.4], 10: [1, 6.0] };
   for (const result of metrics) {
     t.diagnostic(JSON.stringify(result));
     const [maxEmpty, minMean] = targets[result.total];

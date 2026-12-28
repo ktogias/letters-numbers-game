@@ -92,8 +92,12 @@ frequency or exhaustive age-suitability claim is made; editorial acceptance
 by the accountable owner remains required.
 
 The [Greek sample test](../../tests/regression/greek-projector-coverage.test.js)
-uses 400 deterministic legal draws at each supported size 7–10, varying the
-vowel/consonant selection where the minima permit it. At prior head
+uses 400 deterministic legal draws at each supported size 6–10, varying the
+vowel/consonant selection where the minima permit it. The six-tile custom
+case uses compatible minima of two vowels and two consonants; the grade
+presets are unchanged. At the same seed and cap, six-tile mean best length
+improves from 3.22 to 3.565 and empty draws from 42/400 to 30/400;
+the minimum mean first suggestion is 3.4 and maximum empty count is 36. At prior head
 `35cb91b`, mean best suggested lengths were 4.13, 4.645, 4.9925 and 5.5225,
 with 17, 5, 3 and 0 empty draws. The proposed expansion improves these to
 4.55, 5.1675, 5.5725 and 6.1775, with 9, 3, 2 and 0 empty draws. The first
