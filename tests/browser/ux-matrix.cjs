@@ -2,6 +2,8 @@
 // Optional real-browser UX matrix (Node 22+, Chrome/Chromium, no npm dependencies).
 // Run: LNG_CHROME_BIN=/path/to/chrome node tests/browser/ux-matrix.cjs
 // LNG_GAME_ROOT points to an unpacked classroom ZIP or another checkout.
+// Use a trusted game build matching the harness revision; it is loaded only
+// in the browser, never required into the developer's Node process.
 // LNG_UX_OUTPUT points to an evidence directory (default: a new temp dir).
 // LNG_UX_LONG_NAMES=1 uses deliberately extreme 40-character team labels.
 // LNG_UX_REQUIRE_GESTURE_SAFE=0 collects baseline evidence without asserting
@@ -17,7 +19,7 @@ const { pathToFileURL } = require("node:url");
 const { spawn } = require("node:child_process");
 const { once } = require("node:events");
 const root = process.env.LNG_GAME_ROOT ? path.resolve(process.env.LNG_GAME_ROOT) : path.resolve(__dirname, "../..");
-const T = require(path.join(root, "src/tournament.js"));
+const T = require("../../src/tournament.js");
 const evidence = process.env.LNG_UX_OUTPUT
   ? path.resolve(process.env.LNG_UX_OUTPUT)
   : fs.mkdtempSync(path.join(os.tmpdir(), "lng-ux-evidence-"));
