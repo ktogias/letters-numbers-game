@@ -79,7 +79,8 @@ proposed knowledge, not owner semantic acceptance or merge authority.
    validate the same draw in ready phase. Preserve match, bracket and original
    bytes; only explicit recovery with a verified backup permits a fresh
    teacher-started countdown. No elapsed time is guessed and invalid imports
-   retain the strict deadline bound.
+   retain the strict deadline bound, rechecked at confirmation and again
+   immediately before replacing the current save after its backup.
    Reject unsupported top-level game
    and version-envelope fields, and bound individual keys and text values.
    The existing 2 MiB import size and structural budget remain transport

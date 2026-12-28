@@ -95,7 +95,7 @@ test("the offline reveal scores answers and filters suggestions on new and resto
 });
 
 function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.stringify(initial) },
-    dictionaryUpdate = {}, drawFailure = false, drawRng, autoConfirm = true } = {}) {
+    dictionaryUpdate = {}, drawFailure = false, drawRng, autoConfirm = true, clockNow = Date.now } = {}) {
   const handlers = {};
   const frames = [];
   let bracketFitCount = 0;
@@ -124,6 +124,7 @@ function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.
       createElement: () => ({ click() {} }),
     },
     location: { reload() { reloads += 1; } },
+    Date: class extends Date { static now() { return clockNow(); } },
     Blob,
     URL: { createObjectURL(blob) { downloads.push(blob); return "blob:test"; }, revokeObjectURL() {} },
     localStorage: {
@@ -138,7 +139,7 @@ function setupBrowser(initial, { confirm = () => false, storage = { value: JSON.
       setItem(key, value) {
         if (storage.error || (key !== "lng-state-v1" && storage.backupError)) throw storage.error || storage.backupError;
         if (key === "lng-state-v1") storage.value = value;
-        else (storage.backups ||= {})[key] = value;
+        else { (storage.backups ||= {})[key] = value; storage.afterBackup?.(); }
       },
     },
     confirm,
@@ -2230,6 +2231,35 @@ test("malformed running draw with future deadline retains settings and learned w
     assert.deepEqual(game.state().acceptedNamesEl,["ΠΑΤΡΑ"]);
     assert.equal(game.state().round,null);
     assert.equal(setupBrowser(game.state()).notice.hidden,true);
+  }
+});
+
+test("running import rechecks its deadline at confirmation and immediately before replacement", async () => {
+  const original=JSON.stringify({view:"home",settings:{language:"en"},acceptedWordsEn:["XON"]});
+  const incoming=judgeRound(["", ""]);
+  incoming.round.phase="running";
+  const now=Date.now(); incoming.round.endsAt=now+10000;
+  const raw=JSON.stringify(incoming);
+  for(const stage of ["confirmation","backup","unchanged"]) {
+    let time=now;
+    const storage={value:original};
+    const game=setupBrowser(JSON.parse(original),{storage,clockNow:()=>time,autoConfirm:false});
+    game.click("open-data");await game.importFile(raw);
+    assert.match(game.app.innerHTML,/id="confirm-question"/);
+    assert.equal(storage.value,original);
+    if(stage==="confirmation") time-=3600000;
+    if(stage==="backup") storage.afterBackup=()=>{time-=3600000;};
+    game.click("confirm-action");
+    if(stage==="unchanged") {
+      assert.equal(storage.value,raw);
+      assert.equal(game.reloads(),1);
+      assert.ok(Object.values(storage.backups).includes(original));
+    } else {
+      assert.equal(storage.value,original);
+      assert.equal(game.reloads(),0);
+      assert.match(game.app.innerHTML,/deadline|clock/i);
+      if(stage==="confirmation") assert.equal(Object.keys(storage.backups||{}).length,0);
+    }
   }
 });
 

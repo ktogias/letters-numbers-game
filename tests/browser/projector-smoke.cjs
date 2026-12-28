@@ -825,6 +825,25 @@ async function checkDataBackups() {
 
   // Use an actual file input from the disposable browser profile. No server.
   const source = path.join(profile,"import.json");
+  // An import that was valid at selection can become invalid if only the
+  // page clock moves backward while confirmation is open. Do not change the
+  // actual machine clock; the disposable page is the only affected context.
+  const running={view:"match",settings:snapshot.settings,match:T.createMatch(["A","B"],"free"),
+    round:{type:"letters",phase:"running",settings:{...snapshot.settings,letterCount:9},
+      tiles:[..."STONEAIRL"],answers:["",""],results:null,overrides:[null,null],recorded:false,endsAt:Date.now()+10000}};
+  fs.writeFileSync(source,JSON.stringify(running));
+  await command("DOM.enable");
+  const pendingRoot=(await command("DOM.getDocument")).root.nodeId;
+  const pendingInput=(await command("DOM.querySelector",{nodeId:pendingRoot,selector:"#import-save-file"})).nodeId;
+  await command("DOM.setFileInputFiles",{nodeId:pendingInput,files:[source]});
+  await until(()=>evaluate('!!document.querySelector("[data-action=confirm-action]")'),"running import confirmation");
+  await evaluate('window.originalNow=Date.now;Date.now=()=>window.originalNow()-3600000');
+  try {
+    await click('[data-action="confirm-action"]');
+    assert.match(await evaluate('document.querySelector(".modal").textContent'),/deadline.*device clock/);
+    assert.equal(await evaluate('localStorage.getItem("lng-state-v1")'),original);
+    assert.deepEqual(Object.fromEntries(await recoveryEntries()),previousBackups);
+  } finally { await evaluate('Date.now=window.originalNow;delete window.originalNow'); }
   const imported = { ...snapshot, settings:{...snapshot.settings, title:"Imported classroom", titleIsCustom:true},
     acceptedWordsEn:["IMPORTEDWORD"] };
   fs.writeFileSync(source,JSON.stringify({format:"letters-numbers-game",version:1,state:imported}));
@@ -852,7 +871,7 @@ async function checkDataBackups() {
   assert.equal(await evaluate('localStorage.getItem("lng-state-v1")'),null);
   assert.deepEqual(await recoveryEntries(), []);
   assert.equal(await evaluate('localStorage.getItem("other-game-key")'),"preserve");
-  console.log("PASS local file import/export, exact prior-save backup and scoped deletion");
+  console.log("PASS local file import/export, deadline rechecked at confirmation, exact prior-save backup and scoped deletion");
 }
 
 // Setup values (including selects) are observed through the actual form.

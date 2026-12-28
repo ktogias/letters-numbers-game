@@ -372,6 +372,13 @@
     return samePair(round.points, actual);
   }
 
+  function validRoundDeadline(round, settings) {
+    const deadline = round.endsAt;
+    if (round.phase !== "running") return deadline == null;
+    const seconds = round.type === T.LETTERS ? settings.secondsLetters : settings.secondsNumbers;
+    return Number.isSafeInteger(deadline) && deadline > 0 && deadline <= Date.now() + seconds * 1000 + 1000;
+  }
+
   // This is the single semantic validator used by on-disk restore and import.
   // It verifies consistency, not authenticity: an offline operator owns data.
   function validSavedGame(saved) {
@@ -423,9 +430,7 @@
     if (round.phase !== "choose" && !(round.phase === "pick" && round.tiles.length === 0) &&
         Object.keys(NUMBER_SETTINGS_RANGES).some((key) => round.settings && Object.hasOwn(round.settings,key) &&
           round.settings[key] !== settings[key])) return false;
-    const deadline = round.endsAt;
-    const seconds = isLetters ? settings.secondsLetters : settings.secondsNumbers;
-    if (round.phase === "running" ? !Number.isSafeInteger(deadline) || deadline <= 0 || deadline > Date.now() + seconds * 1000 + 1000 : deadline != null) return false;
+    if (!validRoundDeadline(round, settings)) return false;
     if (isLetters ? !(round.overrides == null || pair(round.overrides, (v) =>
         v === null || ["accept", "accept-once", "accept-ordinary", "accept-classroom", "reject", "reject-forget"].includes(v))) ||
         !validLetterDraw(round, settings) : round.overrides != null || !validNumberDraw(round, settings)) return false;
@@ -748,9 +753,21 @@
 
   function replaceWithImportedSnapshot(snapshot) {
     try {
+      // The selected source is an immutable, already validated JSON string.
+      // Its wall-clock-dependent deadline can change validity while the
+      // confirmation is open or while the destination backup is written.
+      const saved = JSON.parse(snapshot);
+      const running = saved.round?.phase === "running" ? saved.round : null;
+      const frozen = running ? savedRoundSettings(running, saved.settings) : null;
+      const deadlineStillValid = () => !running || validRoundDeadline(running, frozen);
+      const rejectDeadline = () => showDataError(
+        "Η προθεσμία του εισαγόμενου γύρου δεν συμφωνεί πλέον με το ρολόι της συσκευής. Η τρέχουσα αποθήκευση δεν άλλαξε.",
+        "The imported round deadline no longer matches the device clock. The current save was not changed.");
       if (!sameStoredSnapshot()) throw Error("Newer save");
+      if (!deadlineStillValid()) return rejectDeadline();
       backupSnapshot(lastSavedSnapshot);
       if (!sameStoredSnapshot()) throw Error("Newer save");
+      if (!deadlineStillValid()) return rejectDeadline();
       localStorage.setItem(STORAGE_KEY, snapshot);
       // A replacement may have been committed even if readback fails. Prevent
       // any further write from this tab; do not try to undo a concurrent write.

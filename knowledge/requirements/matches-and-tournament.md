@@ -71,7 +71,9 @@ x-project-knowledge:
    recover the same draw in ready phase and retain scores and bracket.
    The teacher must confirm recovery with a verified original backup before
    deliberately starting a fresh timer; correcting the device clock and
-   reloading also remains possible. Invalid imports still fail closed.
+   reloading also remains possible. Invalid imports still fail closed;
+   a running imported deadline must also remain valid at confirmation and
+   immediately before replacement after the destination backup.
    An invalid local snapshot leaves its original bytes intact and shows an
    explicit recovery warning; ordinary navigation cannot overwrite it.
    Explicit new saving requires confirmation and a separate verified backup,
