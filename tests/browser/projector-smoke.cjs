@@ -683,12 +683,13 @@ async function checkPhaseDoubleClick(numbers) {
       if (width===1600) {
         await evaluate(`document.querySelector('[data-action="${second}"]').focus()`);
         for (const type of ["keyDown","keyUp"])
-          await command("Input.dispatchKeyEvent", {type,key:"Enter",code:"Enter",windowsVirtualKeyCode:13,nativeVirtualKeyCode:13});
+          await command("Input.dispatchKeyEvent", {type,key:"Enter",code:"Enter",windowsVirtualKeyCode:13,nativeVirtualKeyCode:13,
+            ...(type==="keyDown"?{text:"\r",unmodifiedText:"\r"}:{})});
       } else if (width===1920) {
         await sleep(450);
         await pointer(p,1); // A later deliberate pointer click advances.
       } else await click(`[data-action="${second}"]`); // accessibility/programmatic activation
-      assert.notEqual((await read()).round.phase,"reveal");
+      assert.notEqual((await read()).round.phase,"reveal",`intentional activation must advance at ${width}x${height} ${snapshot.round.type}`);
     }
   }
   await command("Emulation.setDeviceMetricsOverride",{width:1600,height:900,deviceScaleFactor:1,mobile:false});
