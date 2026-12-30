@@ -7,6 +7,7 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { spawn } = require("node:child_process");
 const { once } = require("node:events");
+const pointerSequence = require("./pointer-sequence.cjs");
 const T = require("../../src/tournament.js");
 const root = process.env.LNG_GAME_ROOT ? path.resolve(process.env.LNG_GAME_ROOT) : path.resolve(__dirname, "../..");
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), "lng-browser-"));
@@ -788,13 +789,6 @@ async function checkPhaseDoubleClick(numbers) {
   // DOM is replaced on click, so the second click can hit a different control.
   const point = (selector) => evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});
     e.scrollIntoView({block:"center"});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
-  const pointer = async (position, clickCount, touch = false) => {
-    if (touch) {
-      await command("Input.dispatchTouchEvent", {type:"touchStart",touchPoints:[position]});
-      await command("Input.dispatchTouchEvent", {type:"touchEnd",touchPoints:[]});
-    } else for (const type of ["mousePressed","mouseReleased"])
-      await command("Input.dispatchMouseEvent", {type,...position,button:"left",clickCount});
-  };
   const settings={language:"en",sound:false,letterCount:9};
   const snapshots=[
     {view:"match",match:T.createMatch(["Team A","Team B"],"standard"),settings,
@@ -808,21 +802,22 @@ async function checkPhaseDoubleClick(numbers) {
     for (const snapshot of snapshots) {
       await seed(snapshot);
       const p=await point('[data-action="reveal"]');
-      await pointer(p,1,touch);
+      const sequence=pointerSequence(command,touch);
+      await sequence.click(p,1);
       const revealed=await read();
       assert.equal(revealed.round.phase,"reveal");
       assert.equal(revealed.match.history.length,1);
-      await sleep(180);
+      await sequence.wait(180);
       // Actual hand or touch displacement, even when the browser resets detail
       // after DOM replacement, must not activate a control in the former box.
       const offset={x:p.x+(width===1600?15:9),y:p.y};
-      await pointer(offset,width===1600?1:2,touch);
+      await sequence.click(offset,width===1600?1:2);
       assert.deepEqual(await read(),revealed,`displaced second pointer click must not skip the ${snapshot.round.type} reveal at ${width}x${height}`);
       if(width===320||width===1600) {
         // Sustained presses can last longer than the old one-second cutoff.
         for(let i=0;i<5;i++) {
-          await sleep(300);
-          await pointer(p,1,touch);
+          await sequence.wait(300);
+          await sequence.click(p,1);
           assert.deepEqual(await read(),revealed,`continuing pointer burst must keep the ${snapshot.round.type} reveal at ${width}x${height}`);
         }
       }
@@ -836,13 +831,13 @@ async function checkPhaseDoubleClick(numbers) {
           await command("Input.dispatchKeyEvent", {type,key:"Enter",code:"Enter",windowsVirtualKeyCode:13,nativeVirtualKeyCode:13,
             ...(type==="keyDown"?{text:"\r",unmodifiedText:"\r"}:{})});
       } else if (width===1920 || touch) {
-        await sleep(500);
+        await sequence.wait(500);
         // Retry at the original location when it still contains a next
         // control; otherwise deliberately choose the visible next action.
         const hit = await evaluate(`document.elementFromPoint(${p.x},${p.y})?.closest("[data-action]")?.dataset.action`);
         const nextPosition=["next","next-letters","next-numbers"].includes(hit)
           ? p : await point(`[data-action="${next}"]`);
-        await pointer(nextPosition,1,touch);
+        await sequence.click(nextPosition,1);
       } else await click(`[data-action="${next}"]`); // accessibility/programmatic activation
       assert.notEqual((await read()).round.phase,"reveal",`intentional activation must advance at ${width}x${height} ${snapshot.round.type}`);
     }
@@ -850,6 +845,8 @@ async function checkPhaseDoubleClick(numbers) {
   await command("Emulation.setDeviceMetricsOverride",{width:1600,height:900,deviceScaleFactor:1,mobile:false});
   await command("Emulation.setTouchEmulationEnabled",{enabled:false,maxTouchPoints:1});
   await seed(snapshots[1]);
+  // Independent clicks below use the current time on each dispatch.
+  const pointer=(position,count)=>pointerSequence(command).click(position,count);
   const original=await point('[data-action="reveal"]');
   await pointer(original,1);
   const help=await point('[data-action="open-help"]');

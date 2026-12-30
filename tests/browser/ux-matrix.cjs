@@ -18,6 +18,7 @@ const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const { spawn } = require("node:child_process");
 const { once } = require("node:events");
+const pointerSequence = require("./pointer-sequence.cjs");
 const root = process.env.LNG_GAME_ROOT ? path.resolve(process.env.LNG_GAME_ROOT) : path.resolve(__dirname, "../..");
 const T = require("../../src/tournament.js");
 const evidence = process.env.LNG_UX_OUTPUT
@@ -238,18 +239,12 @@ async function gestureMatrix() {
         const [dx,dy,pause,count] = variant;
         await seed(snapshot);
         const p = await point();
-        const dispatch = async (position, clickCount) => {
-          if (touch) {
-            await command("Input.dispatchTouchEvent",
-              {type:"touchStart",touchPoints:[position]});
-            await command("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
-          } else {
-            for (const type of ["mousePressed","mouseReleased"])
-              await command("Input.dispatchMouseEvent",
-                {type,...position,button:"left",clickCount});
-          }
-        };
-        await dispatch(p,1);
+        // Each seed reloads the document. Observe the actual event times,
+        // including clicks the game suppresses after replacing the button.
+        await evaluate(`window.gestureTimes=[];
+          document.addEventListener("click", e=>window.gestureTimes.push(e.timeStamp), true)`);
+        const sequence=pointerSequence(command,touch);
+        await sequence.click(p,1);
         const after = await read();
         if (after.round.phase !== "reveal") {
           results.push({w,h,touch,kind:snapshot.round.type,variant,initialPhase:after.round.phase});
@@ -258,12 +253,14 @@ async function gestureMatrix() {
         const second = {x:p.x+dx,y:p.y+dy};
         let hit;
         for (let i=1;i<(count===5?5:2);i++) {
-          await sleep(pause);
+          await sequence.wait(pause);
           hit = await evaluate(`document.elementFromPoint(${second.x},${second.y})?.closest("[data-action]")?.dataset.action`);
-          await dispatch(second,count===5?i+1:count);
+          await sequence.click(second,count===5?i+1:count);
         }
         const last = await read();
-        results.push({w,h,touch,kind:snapshot.round.type,variant,p,second,hit,
+        const times = await evaluate("window.gestureTimes");
+        const intervals = times.slice(1).map((t,i)=>Math.round(t-times[i]));
+        results.push({w,h,touch,kind:snapshot.round.type,variant,p,second,hit,intervals,
           phase:last.round.phase,history:last.match.history.length,
           tiles:last.round.tiles,numbers:last.round.numbers});
       }
@@ -273,6 +270,11 @@ async function gestureMatrix() {
   console.log("GESTURE OUTCOMES (including delayed retries)",JSON.stringify(results.filter(r=>r.phase!=="reveal")));
   const initialFailures = results.filter(r => r.initialPhase !== undefined);
   assert.deepEqual(initialFailures, [], "the first explicit reveal must succeed");
+  for (const r of results) {
+    const [, , pause, count] = r.variant;
+    assert.deepEqual(r.intervals, Array(count === 5 ? 4 : 1).fill(pause),
+      `unexpected click intervals for ${r.kind} at ${r.w}x${r.h} (${r.variant})`);
+  }
   if (process.env.LNG_UX_REQUIRE_GESTURE_SAFE !== "0") {
     const rapid = results.filter(r => r.variant[2]===180 || r.variant[3]===5);
     assert.equal(rapid.length,48);
