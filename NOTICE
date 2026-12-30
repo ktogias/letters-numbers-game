@@ -1,0 +1,7 @@
+Gnostoa
+Copyright 2026 Konstantinos Togias
+
+The development repository adapts Gnostoa templates for AGENTS.md,
+.github/CODEOWNERS, .github/pull_request_template.md and
+.github/emergency-change-record.md. See LICENSES/Apache-2.0.txt.
+The Gnostoa submodule retains its own LICENSE and NOTICE.

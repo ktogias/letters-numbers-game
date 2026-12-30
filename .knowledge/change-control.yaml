@@ -1,0 +1,9 @@
+id: letters-numbers-game-change-control
+version: "0.1.0"
+owner: human:ktogias
+extends:
+  - ../.knowledge-kit/core/change-control.yaml
+
+# No stricter overrides yet: one accountable maintainer, zero required
+# approvals, protected main, Change Request and required checks for every
+# change (inherited from the core policy).

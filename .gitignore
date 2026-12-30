@@ -1,0 +1,6 @@
+# Local tooling
+.venv-knowledge/
+node_modules/
+*.log
+
+# Evidence bundles from gnostoa adoption-check are kept outside the project.
