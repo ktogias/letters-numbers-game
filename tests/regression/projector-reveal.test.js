@@ -1306,7 +1306,7 @@ test("saved number solution steps must be arithmetically correct, use available 
   assert.match(legacy.app.innerHTML, /στόχος είναι ένας από τους αριθμούς/);
   const missing = setupBrowser({ view: "match", match, round });
   assert.equal(missing.notice.hidden, true);
-  assert.doesNotMatch(missing.app.innerHTML, /στόχος είναι ένας από τους αριθμούς/);
+  assert.match(missing.app.innerHTML, / = 20<\/span>/, "reveal shows the recovered exact solution");
 });
 
 test("ruling buttons identify the team in their accessible names and numeric help labels its field", () => {
@@ -2403,3 +2403,110 @@ test("recovery from a malformed snapshot without title uses a safe default", () 
   assert.equal(typeof game.state().settings.title,"string");
   assert.equal(setupBrowser(game.state()).notice.hidden,true);
 });
+
+function savedFreeRound(round) {
+  return {
+    view: "match",
+    settings: { language: "en", sound: false },
+    match: tournament.createMatch(["Blue", "Orange"], "free"),
+    round: { answers: ["", ""], ...round },
+  };
+}
+
+const beforeNumberDraw = { type: "numbers", phase: "choose", numbers: [], target: null };
+const savedBracket = tournament.createBracket(["Blue", "Orange"]);
+
+test("save boundary restores a missing solution without changing the saved draw or score", async () => {
+  const state = savedFreeRound({ type: "numbers", phase: "ready", numbers: [1, 2, 25, 100], target: 125 });
+  const storage = { value: JSON.stringify({ view: "home" }) };
+  const game = setupBrowser(null, { storage, confirm: () => true });
+  game.click("open-data");
+  await game.importFile(JSON.stringify(state));
+  assert.equal(game.reloads(), 1);
+  assert.deepEqual(game.state(), state, "import preserves the selected snapshot before play resumes");
+  const resumed = setupBrowser(null, { storage, confirm: () => true });
+  resumed.click("start-timer");
+  resumed.click("end-timer");
+  resumed.enterAnswer(0, "100 + 25");
+  resumed.click("reveal");
+  assert.deepEqual(resumed.state().match.scores, [10, 0]);
+  assert.deepEqual(resumed.state().round.numbers, state.round.numbers);
+  assert.match(resumed.app.innerHTML, /100 \+ 25 = 125/);
+  const reloaded = setupBrowser(null, { storage });
+  assert.equal(reloaded.notice.hidden, true);
+  assert.match(reloaded.app.innerHTML, /100 \+ 25 = 125/);
+});
+
+for (const [label, state] of [
+  ["numbers with non-iterable letter tiles", savedFreeRound({ ...beforeNumberDraw, tiles: {} })],
+  ["inferred count of two numbers", savedFreeRound({
+    type: "numbers", phase: "ready", numbers: [25, 100], target: 125,
+  })],
+  ["inferred count of seven numbers", savedFreeRound({
+    type: "numbers", phase: "ready", numbers: [1, 2, 3, 4, 5, 25, 100], target: 125,
+  })],
+  ["inferred count of five letters", savedFreeRound({ type: "letters", phase: "ready", tiles: [..."ΣΠΙΤΙ"] })],
+  ["inferred count of eleven letters", savedFreeRound({ type: "letters", phase: "ready", tiles: [..."ΕΛΕΥΘΕΡΙΑΣΑ"] })],
+  ["array as match format", {
+    ...savedFreeRound(beforeNumberDraw), match: { ...tournament.createMatch(["Blue", "Orange"], "free"), format: ["free"] },
+  }],
+  ["array as bracket match format", { view: "bracket", bracket: { ...savedBracket, matchFormat: ["short"] } }],
+  ["free play as bracket final", { view: "bracket", bracket: { ...savedBracket, finalFormat: ["free"] } }],
+  ["object as setup match format", { view: "home", setupMatchFormat: { toString: null } }],
+  ["free play as setup final", { view: "home", setupFinalFormat: "free" }],
+  ["invalid setup draw", { view: "home", setupBracketDraw: ["random"] }],
+]) {
+  test("save boundary rejects import before replacement - " + label, async () => {
+    const original = JSON.stringify({ view: "home", settings: { language: "en", title: "Keep me" } });
+    const storage = { value: original };
+    const game = setupBrowser(null, { storage, confirm: () => true });
+    game.click("open-data");
+    await game.importFile(JSON.stringify({ format: "letters-numbers-game", version: 1, state }));
+    assert.equal(game.reloads(), 0, "an invalid import must not trigger replacement and reload");
+    assert.equal(storage.value, original);
+    assert.equal(storage.backups, undefined);
+    assert.match(game.app.innerHTML, /Invalid game file/);
+  });
+
+  test("save boundary preserves local bytes and offers recovery - " + label, () => {
+    const raw = JSON.stringify(state);
+    const storage = { value: raw };
+    const game = setupBrowser(null, { storage });
+    assert.ok(game.app.innerHTML.includes('data-action="recover-save"'), "recovery must be available");
+    game.click("setup-match");
+    assert.equal(storage.value, raw);
+  });
+}
+
+for (const [label, round] of [
+  ["numbers before draw", beforeNumberDraw],
+  ["inferred count of four numbers", { type: "numbers", phase: "ready", numbers: [1, 2, 25, 100], target: 125 }],
+  ["inferred count of six numbers", { type: "numbers", phase: "ready", numbers: [1, 2, 3, 4, 25, 100], target: 125 }],
+  ["inferred count of six letters", { type: "letters", phase: "ready", tiles: [..."ΝΗΔΕΣΟ"] }],
+  ["inferred count of ten letters", { type: "letters", phase: "ready", tiles: [..."ΕΛΕΥΘΕΡΙΑΣ"] }],
+]) {
+  test("save boundary accepts a compatible legacy round through two reloads - " + label, async () => {
+    const original = JSON.stringify({ view: "home", settings: { language: "en" } });
+    const storage = { value: original };
+    const game = setupBrowser(null, { storage, confirm: () => true });
+    game.click("open-data");
+    await game.importFile(JSON.stringify(savedFreeRound(round)));
+    assert.equal(game.reloads(), 1);
+    assert.ok(Object.values(storage.backups).includes(original));
+    const first = setupBrowser(null, { storage });
+    assert.equal(first.notice.hidden, true);
+    first.click("go-home");
+    const second = setupBrowser(null, { storage });
+    assert.equal(second.notice.hidden, true);
+    second.click("resume-match");
+    assert.equal(second.state().view, "match");
+    const resumed = second.state().round;
+    assert.equal(resumed.phase, round.phase);
+    assert.equal(resumed.target, round.target);
+    assert.deepEqual(resumed.numbers ?? resumed.tiles, round.numbers ?? round.tiles);
+    if (round.phase === "ready") {
+      if (round.type === "letters") assert.equal(resumed.settings.letterCount, round.tiles.length);
+      else assert.equal(resumed.settings.numberCount, round.numbers.length);
+    }
+  });
+}

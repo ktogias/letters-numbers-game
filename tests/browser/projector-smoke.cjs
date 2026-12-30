@@ -961,6 +961,40 @@ async function checkResultCorrection() {
   console.log("PASS result preview return, manual correction, same-draw rescore, reload and explicit tiebreak reconciliation");
 }
 
+async function selectImportFile(source, snapshot) {
+  fs.writeFileSync(source, JSON.stringify(snapshot));
+  await command("DOM.enable");
+  const nodeId = (await command("DOM.getDocument")).root.nodeId;
+  const input = (await command("DOM.querySelector", { nodeId, selector: "#import-save-file" })).nodeId;
+  assert.ok(input);
+  await command("DOM.setFileInputFiles", { nodeId: input, files: [source] });
+}
+
+async function checkIncompatibleDraws() {
+  const original = { view: "home", settings: { language: "en", sound: false } };
+  const match = T.createMatch(["A", "B"], "free");
+  for (const round of [
+    { type: "numbers", phase: "choose", numbers: [], target: null, tiles: {} },
+    { type: "numbers", phase: "ready", numbers: [25, 100], target: 125 },
+    { type: "letters", phase: "ready", tiles: [..."ΣΠΙΤΙ"] },
+  ]) {
+    const invalid = { ...original, view: "match", match, round: { ...round, answers: ["", ""] } };
+    await seed(original);
+    await click('[data-action="open-data"]');
+    await selectImportFile(path.join(profile, "invalid.json"), invalid);
+    await until(() => evaluate('!!document.querySelector(".modal .error-text")'), "invalid import message");
+    assert.match(await evaluate('document.querySelector(".modal .error-text").textContent'), /Invalid game file/);
+    assert.equal(await evaluate('!!document.querySelector("[data-action=confirm-action]")'), false);
+    assert.equal(await evaluate('localStorage.getItem("lng-state-v1")'), JSON.stringify(original));
+
+    // The same bytes already on disk must leave the app usable for recovery.
+    await seed(invalid);
+    assert.equal(await evaluate('!!document.querySelector("[data-action=recover-save]")'), true);
+    assert.equal(await evaluate('localStorage.getItem("lng-state-v1")'), JSON.stringify(invalid));
+  }
+  console.log("PASS incompatible draws rejected on file import and preserved for local recovery");
+}
+
 async function checkDataBackups() {
   const snapshot = { view:"home", settings:{language:"en", sound:false}, acceptedWordsEn:["ZEBRATEST"] };
   await seed(snapshot);
@@ -987,11 +1021,7 @@ async function checkDataBackups() {
   const running={view:"match",settings:snapshot.settings,match:T.createMatch(["A","B"],"free"),
     round:{type:"letters",phase:"running",settings:{...snapshot.settings,letterCount:9},
       tiles:[..."STONEAIRL"],answers:["",""],results:null,overrides:[null,null],recorded:false,endsAt:Date.now()+10000}};
-  fs.writeFileSync(source,JSON.stringify(running));
-  await command("DOM.enable");
-  const pendingRoot=(await command("DOM.getDocument")).root.nodeId;
-  const pendingInput=(await command("DOM.querySelector",{nodeId:pendingRoot,selector:"#import-save-file"})).nodeId;
-  await command("DOM.setFileInputFiles",{nodeId:pendingInput,files:[source]});
+  await selectImportFile(source, running);
   await until(()=>evaluate('!!document.querySelector("[data-action=confirm-action]")'),"running import confirmation");
   await evaluate('window.originalNow=Date.now;Date.now=()=>window.originalNow()-3600000');
   try {
@@ -1002,13 +1032,8 @@ async function checkDataBackups() {
   } finally { await evaluate('Date.now=window.originalNow;delete window.originalNow'); }
   const imported = { ...snapshot, settings:{...snapshot.settings, title:"Imported classroom", titleIsCustom:true},
     acceptedWordsEn:["IMPORTEDWORD"] };
-  fs.writeFileSync(source,JSON.stringify({format:"letters-numbers-game",version:1,state:imported}));
-  await command("DOM.enable");
   const before = await evaluate("performance.timeOrigin");
-  const nodeId = (await command("DOM.getDocument")).root.nodeId;
-  const input = (await command("DOM.querySelector",{nodeId,selector:"#import-save-file"})).nodeId;
-  assert.ok(input);
-  await command("DOM.setFileInputFiles",{nodeId:input,files:[source]});
+  await selectImportFile(source, { format: "letters-numbers-game", version: 1, state: imported });
   await until(() => evaluate('!!document.querySelector("[data-action=confirm-action]")'), "import confirmation");
   await click('[data-action="confirm-action"]');
   await ready(before);
@@ -1174,6 +1199,7 @@ async function main() {
   await checkRestoredTimer(match, numbers);
   await checkFairDrawAndCaps();
   await checkSetupDrafts();
+  await checkIncompatibleDraws();
   await checkDataBackups();
   assert.deepEqual(exceptions, []);
   assert.deepEqual(requests.filter((u) => /^https?:/.test(u)), []);

@@ -145,7 +145,10 @@ test("only a played match can be corrected", () => {
 });
 
 test("a bracket needs formats that produce a winner", () => {
-  for (const options of [{ matchFormat: "free" }, { finalFormat: "free" }, { matchFormat: "unknown" }, { finalFormat: "toString" }]) {
+  for (const options of [
+    { matchFormat: "free" }, { finalFormat: "free" }, { matchFormat: "unknown" }, { finalFormat: "toString" },
+    { matchFormat: ["short"] }, { finalFormat: ["free"] },
+  ]) {
     assert.throws(() => T.createBracket(["1", "2"], options), JSON.stringify(options));
   }
 });
@@ -156,8 +159,10 @@ test("a decided match changes winner only through correction", () => {
   assert.equal(T.correctWinner(b, 0, 0).rounds[0][0].winner, 1);
 });
 
-test("an unknown or inherited format name falls back to the standard format", () => {
-  for (const id of ["unknown", "toString", "__proto__", undefined]) assert.equal(T.formatById(id), T.FORMATS.standard);
+test("an unknown, inherited or non-string format falls back to the standard format", () => {
+  for (const id of ["unknown", "toString", "__proto__", undefined, ["free"], { toString: null }]) {
+    assert.equal(T.formatById(id), T.FORMATS.standard);
+  }
 });
 
 test("an injected fair first chooser persists through alternating play, reveal, reload and undo", () => {

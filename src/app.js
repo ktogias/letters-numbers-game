@@ -95,8 +95,10 @@
     checkNumberAnswers(restoredPendingRound);
     restoredPendingRound = null;
   }
-  let letterSource = letters.createLetterSource({ language: roundSettings().language, picked: state.round?.tiles,
-    englishBagVersion: state.round?.englishBagVersion ?? (state.round?.tiles?.length ? 1 : 2) });
+  let letterSource = state.round?.type === T.LETTERS && state.round.phase === "pick"
+    ? letters.createLetterSource({ language: roundSettings().language, picked: state.round.tiles,
+      englishBagVersion: state.round.englishBagVersion })
+    : null;
   const tr = (el, en) => state.settings.language === "en" ? en : el;
   const defaultTitle = (language) => language === "en" ? "Letters & Numbers" : DEFAULT_SETTINGS.title;
   const activeTitle = () => state.settings.titleIsCustom ? state.settings.title : defaultTitle(state.settings.language);
@@ -206,7 +208,7 @@
       }
     }
     return seeded.length === bracket.teams.length && new Set(seeded).size === bracket.teams.length &&
-      ["matchFormat", "finalFormat"].every((key) => Object.hasOwn(T.FORMATS, bracket[key]) && bracket[key] !== "free") &&
+      T.isBracketFormat(bracket.matchFormat) && T.isBracketFormat(bracket.finalFormat) &&
       (bracket.headStarts == null || (Array.isArray(bracket.headStarts) && bracket.headStarts.length === bracket.teams.length &&
         bracket.headStarts.every((x) => Number.isSafeInteger(x) && x >= 0 && x <= 50)));
   }
@@ -225,7 +227,7 @@
   }
 
   function validSavedMatch(match) {
-    if (!isObject(match) || !pair(match.teams, (v) => string(v) && v.length <= 256) || !Object.hasOwn(T.FORMATS, match.format) ||
+    if (!isObject(match) || !pair(match.teams, (v) => string(v) && v.length <= 256) || !T.isMatchFormat(match.format) ||
         !Array.isArray(match.rounds) || !Array.isArray(match.history) || !pair(match.scores, safePoints)) return false;
     const planned = T.FORMATS[match.format].rounds;
     if (match.rounds.length !== planned.length || !match.rounds.every((type, i) => type === planned[i])) return false;
@@ -284,12 +286,15 @@
     return true;
   }
 
-  function validSavedSolution(round, settings) {
-    // An older snapshot without a solution can still be checked for exact
-    // reachability under its frozen bound. A legacy single tile target is valid.
+  function validateOrRestoreSolution(round, settings) {
+    // Keep the exact solution computed for a legacy draw so the presenter
+    // can show it after scoring. Never replace an explicitly invalid solution.
     if (round.solution == null) {
       if (round.numbers.includes(round.target)) return true;
-      return numbers.analyze(round.numbers, round.target, settings.maxOperations).has(round.target);
+      const exact = numbers.analyze(round.numbers, round.target, settings.maxOperations).get(round.target);
+      if (!exact) return false;
+      round.solution = { value: round.target, distance: 0, operations: exact.operations, steps: exact.steps };
+      return true;
     }
     const { steps, value, distance, operations } = round.solution;
     const positive = (v) => Number.isSafeInteger(v) && v > 0;
@@ -314,8 +319,8 @@
     return steps.length ? steps.at(-1).result === round.target : pool.includes(round.target);
   }
 
-  function validNumberDraw(round, settings) {
-    if (!Array.isArray(round.numbers)) return false;
+  function prepareNumberDraw(round, settings) {
+    if (!Array.isArray(round.numbers) || Object.hasOwn(round, "tiles")) return false;
     if (["choose", "working"].includes(round.phase)) return round.numbers.length === 0 && round.target === null && round.solution == null;
     if (round.numbers.length !== settings.numberCount ||
         !Number.isSafeInteger(round.target) || round.target < settings.targetMin || round.target > settings.targetMax) return false;
@@ -328,7 +333,7 @@
       if (numbers.LARGE.includes(n)) large += 1;
     }
     return large <= settings.maxLargeNumbers && (round.large == null || round.large === large) &&
-      validSavedSolution(round, settings);
+      validateOrRestoreSolution(round, settings);
   }
 
   function validReveal(round, match, settings) {
@@ -379,9 +384,9 @@
     return Number.isSafeInteger(deadline) && deadline > 0 && deadline <= Date.now() + seconds * 1000 + 1000;
   }
 
-  // This is the single semantic validator used by on-disk restore and import.
-  // It verifies consistency, not authenticity: an offline operator owns data.
-  function validSavedGame(saved) {
+  // Validate a freshly parsed snapshot for restore or import. The only derived
+  // data added to this private copy is a missing legacy numbers solution.
+  function prepareSavedGame(saved) {
     if (!isObject(saved) || Object.keys(saved).some((key) => !SAVE_STATE_FIELDS.has(key)) ||
         !boundedJson(saved, 0, {nodes: Infinity}) || !validImportedSettings(saved.settings)) return false;
     const { match, bracket, round, matchRef } = saved;
@@ -392,6 +397,10 @@
     if (saved.view != null && !["home", "setup-tournament", "setup-match", "bracket", "match", "result"].includes(saved.view)) return false;
     if (!listOf(saved.setupTeams, (value) => string(value) && value.length <= 256) ||
         !listOf(saved.setupHeadStarts, (value) => safePoints(value) && value <= 50)) return false;
+    for (const key of ["setupMatchFormat", "setupFinalFormat"]) {
+      if (Object.hasOwn(saved, key) && !T.isBracketFormat(saved[key])) return false;
+    }
+    if (Object.hasOwn(saved, "setupBracketDraw") && !["random", "fixed"].includes(saved.setupBracketDraw)) return false;
     if (match != null && !validSavedMatch(match)) return false;
     if (bracket != null && !validBracket(bracket)) return false;
     if (saved.view === "bracket" && !bracket) return false;
@@ -416,6 +425,11 @@
     const isLetters = round.type === T.LETTERS;
     if (!(isLetters ? ["pick", "ready", "running", "answers", "reveal"] : ["choose", "working", "ready", "running", "answers", "reveal"]).includes(round.phase)) return false;
     if (!Array.isArray(isLetters ? round.tiles : round.numbers)) return false;
+    // A legacy draw can supply its own count. Check its physical size before
+    // inferring settings or invoking the solver. Partial draws remain legal.
+    if (isLetters && round.phase !== "pick" && !validNumberSetting("letterCount", round.tiles.length)) return false;
+    if (!isLetters && !["choose", "working"].includes(round.phase) &&
+        !validNumberSetting("numberCount", round.numbers.length)) return false;
     if (saved.view === "result" && (round.phase !== "reveal" || T.winnerOf(match) === null)) return false;
     if (match.format !== "free" && round.type !== (match.rounds[match.history.length - Number(round.phase === "reveal")] || T.NUMBERS)) return false;
     if (round.phase !== "reveal" && round.points != null) return false;
@@ -433,7 +447,7 @@
     if (!validRoundDeadline(round, settings)) return false;
     if (isLetters ? !(round.overrides == null || pair(round.overrides, (v) =>
         v === null || ["accept", "accept-once", "accept-ordinary", "accept-classroom", "reject", "reject-forget"].includes(v))) ||
-        !validLetterDraw(round, settings) : round.overrides != null || !validNumberDraw(round, settings)) return false;
+        !validLetterDraw(round, settings) : round.overrides != null || !prepareNumberDraw(round, settings)) return false;
     if (round.phase === "reveal" && !validReveal(round, match, settings)) return false;
     return true;
   }
@@ -465,26 +479,23 @@
         const seconds = interrupted.type === T.LETTERS ? frozen.secondsLetters : frozen.secondsNumbers;
         const now = Date.now();
         if (interrupted.endsAt > now + seconds * 1000 + 1000 &&
-            validSavedGame({ ...saved, round: { ...interrupted, endsAt: now } })) {
+            prepareSavedGame({ ...saved, round: { ...interrupted, endsAt: now } })) {
           const ready = { ...interrupted, phase: "ready" };
           delete ready.endsAt;
           const candidate = { ...saved, round: ready };
-          if (validSavedGame(candidate)) {
+          if (prepareSavedGame(candidate)) {
             saved = candidate;
             clockRecovery = restoreProblem = true;
           }
         }
       }
-      if (validSavedGame(saved)) {
-        for (const key of ["view", "bracket", "matchRef", "match", "round"]) {
+      if (prepareSavedGame(saved)) {
+        for (const key of ["view", "bracket", "matchRef", "match", "round",
+          "setupBracketDraw", "setupMatchFormat", "setupFinalFormat"]) {
           if (Object.hasOwn(saved, key)) s[key] = saved[key];
         }
         for (const key of ["setupTeams", "setupHeadStarts"]) {
           if (Array.isArray(saved[key])) s[key] = saved[key];
-        }
-        if (["random", "fixed"].includes(saved.setupBracketDraw)) s.setupBracketDraw = saved.setupBracketDraw;
-        for (const key of ["setupMatchFormat", "setupFinalFormat"]) {
-          if (Object.hasOwn(T.FORMATS, saved[key])) s[key] = saved[key];
         }
       } else restoreProblem = true;
       if (!["home", "setup-tournament", "setup-match", "bracket", "match", "result"].includes(s.view)) s.view = "home";
@@ -538,7 +549,7 @@
       // A rejected snapshot remains byte-for-byte intact until explicit recovery.
       if (restoreProblem && !recover) return;
       const snapshot = JSON.stringify(currentSnapshot());
-      if (recover && !validSavedGame(JSON.parse(snapshot))) throw Error("Incompatible replacement game");
+      if (recover && !prepareSavedGame(JSON.parse(snapshot))) throw Error("Incompatible replacement game");
       localStorage.setItem(STORAGE_KEY, snapshot);
       lastSavedSnapshot = snapshot;
       restoreProblem = clockRecovery = false;
@@ -709,9 +720,12 @@
     const saved = hasFormat ? parsed.state : parsed;
     if (!isObject(saved) || !string(saved.view)) throw Error("Invalid game state");
     const { match, round } = saved;
+    // Keep the selected state unchanged. Restore can derive a missing solution
+    // in memory without enlarging the validated import at the size limit.
+    const snapshot = JSON.stringify(saved);
     // The usual restore path ignores an old orphaned match reference.
-    if (!validSavedGame(match == null && round == null ? { ...saved, matchRef: null } : saved)) throw Error("Invalid game");
-    return JSON.stringify(saved);
+    if (!prepareSavedGame(match == null && round == null ? { ...saved, matchRef: null } : saved)) throw Error("Invalid game");
+    return snapshot;
   }
 
   function openData(el) {

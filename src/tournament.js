@@ -41,8 +41,18 @@
     return match.format === "free";
   }
 
+  // An array such as ["free"] would pass a property lookup via coercion
+  // but fail the strict comparisons that govern winners and tiebreaks.
+  function isMatchFormat(id) {
+    return typeof id === "string" && Object.hasOwn(FORMATS, id);
+  }
+
+  function isBracketFormat(id) {
+    return isMatchFormat(id) && id !== "free";
+  }
+
   function formatById(id) {
-    return Object.hasOwn(FORMATS, id) ? FORMATS[id] : FORMATS.standard;
+    return isMatchFormat(id) ? FORMATS[id] : FORMATS.standard;
   }
 
   // ---------------------------------------------------------------------
@@ -195,7 +205,7 @@
     const opts = Object.assign({ matchFormat: "standard", finalFormat: "final" }, options);
     for (const id of [opts.matchFormat, opts.finalFormat]) {
       // Free play never has a winner, so its bracket could not advance.
-      if (!Object.hasOwn(FORMATS, id) || id === "free") throw new Error("Μη έγκυρη μορφή αγώνα τουρνουά.");
+      if (!isBracketFormat(id)) throw new Error("Μη έγκυρη μορφή αγώνα τουρνουά.");
     }
     const headStarts = kept.map((t) => Math.max(0, Math.round(Number((opts.headStarts || [])[t.i]) || 0)));
     const size = nextPowerOfTwo(names.length);
@@ -332,6 +342,8 @@
     BYE,
     MAX_TEAMS,
     FORMATS,
+    isMatchFormat,
+    isBracketFormat,
     formatById,
     isOpenEnded,
     createMatch,
